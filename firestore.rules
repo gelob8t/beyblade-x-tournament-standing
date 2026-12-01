@@ -24,6 +24,28 @@ service cloud.firestore {
     function tournamentPlayerPath(code, playerUid) {
       return /databases/$(database)/documents/tournamentInvites/$(code)/players/$(playerUid);
     }
+    function entryPath(code, uid) {
+      return /databases/$(database)/documents/users/$(uid)/tournamentEntries/$(code);
+    }
+    function waitlistPath(code, uid) {
+      return /databases/$(database)/documents/tournamentInvites/$(code)/waitlist/$(uid);
+    }
+    function waitlistEntryPath(code, uid) {
+      return /databases/$(database)/documents/tournamentWaitlists/$(uid)/events/$(code);
+    }
+    function rosterChangePath(code) {
+      return /databases/$(database)/documents/tournamentInvites/$(code)/rosterChanges/latest;
+    }
+    function canQueue(lobby) {
+      return lobby.open && lobby.inviteOnly && lobby.get('waitlistEnabled', false)
+        && !lobby.get('signupPaused', false) && lobby.get('waitlistCount', 0) < 64
+        && (lobby.count >= lobby.get('capacity', 32) || lobby.get('waitlistCount', 0) > 0);
+    }
+    function namedPlayer(data) {
+      return data.keys().hasOnly(['name', 'createdAt'])
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 80
+        && data.createdAt == request.time;
+    }
     function tournamentHost(code) {
       return signedIn() && get(tournamentInvitePath(code)).data.ownerUid == request.auth.uid;
     }
@@ -46,6 +68,7 @@ service cloud.firestore {
     match /tournamentInvites/{code} {
       function canAddPlayer() {
         return !resource.data.get('signupPaused', false)
+          && resource.data.get('waitlistCount', 0) == 0
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['count'])
           && request.resource.data.count == resource.data.count + 1
           && request.resource.data.count <= resource.data.get('capacity', 32);
@@ -53,12 +76,42 @@ service cloud.firestore {
 
       function validControls() {
         let settings = request.resource.data;
-        return settings.diff(resource.data).affectedKeys().hasOnly(['capacity', 'signupPaused'])
+        return settings.diff(resource.data).affectedKeys().hasOnly(['capacity', 'signupPaused', 'waitlistEnabled'])
           && settings.capacity is int && settings.capacity >= 2 && settings.capacity <= 32
           && settings.capacity >= resource.data.count
           && settings.signupPaused is bool
+          && settings.get('waitlistEnabled', false) is bool
+          && (!settings.get('waitlistEnabled', false) || resource.data.inviteOnly)
           && (!existsAfter(publicEventPath(code))
             || getAfter(publicEventPath(code)).data.get('signupPaused', false) == settings.signupPaused);
+      }
+
+      function updateOwnWaitlist() {
+        let item = waitlistPath(code, request.auth.uid);
+        let previous = resource.data.get('waitlistCount', 0);
+        let next = request.resource.data.get('waitlistCount', -1);
+        return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['waitlistCount'])
+          && next is int && next >= 0
+          && ((next == previous + 1 && canQueue(resource.data) && !exists(item) && existsAfter(item))
+            || (next == previous - 1 && exists(item) && !existsAfter(item)));
+      }
+
+      function hostPromotes() {
+        return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['count', 'waitlistCount'])
+          && !resource.data.get('signupPaused', false)
+          && request.resource.data.count == resource.data.count + 1
+          && request.resource.data.count <= resource.data.get('capacity', 32)
+          && request.resource.data.waitlistCount is int && request.resource.data.waitlistCount >= 0
+          && request.resource.data.waitlistCount == resource.data.get('waitlistCount', 0) - 1
+          && hostRosterChange('promote');
+      }
+
+      function hostRosterChange(action) {
+        let change = getAfter(rosterChangePath(code)).data;
+        let player = tournamentPlayerPath(code, change.playerUid);
+        return change.at == request.time && change.action == action
+          && (action == 'remove' ? exists(player) && !existsAfter(player)
+            : !exists(player) && existsAfter(player) && !existsAfter(waitlistPath(code, change.playerUid)));
       }
 
       // The code is a bearer invite. Knowing it exposes only registration metadata.
@@ -86,7 +139,8 @@ service cloud.firestore {
             && request.resource.data.deckRules.allowed.size() <= 200));
 
       allow update: if signedIn() && (
-        (resource.data.ownerUid == request.auth.uid
+        updateOwnWaitlist()
+        || (resource.data.ownerUid == request.auth.uid
           && !resource.data.open && resource.data.get('lineupPhase', '') == 'qualifying'
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lineupPhase'])
           && request.resource.data.lineupPhase == 'locked')
@@ -98,6 +152,10 @@ service cloud.firestore {
             && request.resource.data.get('lineupPhase', 'locked') in ['qualifying', 'locked'])
           || canAddPlayer()
           || validControls()
+          || hostPromotes()
+          || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['count'])
+            && request.resource.data.count == resource.data.count - 1 && request.resource.data.count >= 0
+            && hostRosterChange('remove'))
         ))
         || (resource.data.inviteOnly
           && canAddPlayer()
@@ -105,6 +163,31 @@ service cloud.firestore {
           && existsAfter(tournamentPlayerPath(code, request.auth.uid)))
         ))
       );
+
+      match /rosterChanges/latest {
+        allow get: if tournamentHost(code);
+        allow create, update: if tournamentHost(code) && registrationOpen(code)
+          && request.resource.data.keys().hasOnly(['action', 'at', 'playerUid'])
+          && request.resource.data.action in ['promote', 'remove']
+          && request.resource.data.at == request.time
+          && request.resource.data.playerUid is string;
+      }
+
+      match /waitlist/{playerUid} {
+        allow get: if signedIn() && (playerUid == request.auth.uid || tournamentHost(code));
+        allow list: if tournamentHost(code);
+        allow create: if signedIn() && playerUid == request.auth.uid && namedPlayer(request.resource.data)
+          && canQueue(get(tournamentInvitePath(code)).data)
+          && !existsAfter(tournamentPlayerPath(code, playerUid))
+          && getAfter(tournamentInvitePath(code)).data.waitlistCount == get(tournamentInvitePath(code)).data.get('waitlistCount', 0) + 1
+          && existsAfter(waitlistEntryPath(code, playerUid));
+        allow delete: if signedIn()
+          && ((playerUid == request.auth.uid && getAfter(tournamentInvitePath(code)).data.count == get(tournamentInvitePath(code)).data.count)
+            || (tournamentHost(code) && getAfter(rosterChangePath(code)).data.playerUid == playerUid
+              && existsAfter(tournamentPlayerPath(code, playerUid))))
+          && getAfter(tournamentInvitePath(code)).data.waitlistCount == get(tournamentInvitePath(code)).data.waitlistCount - 1
+          && !existsAfter(waitlistEntryPath(code, playerUid));
+      }
 
       match /checkInStaff/{staffUid} {
         allow read: if tournamentHost(code);
@@ -119,6 +202,9 @@ service cloud.firestore {
 
       // Staff can resolve a presented pass, but cannot browse passes or read the roster.
       match /checkInPasses/{pass} {
+        allow delete: if tournamentHost(code) && registrationOpen(code)
+          && exists(tournamentPlayerPath(code, resource.data.playerUid))
+          && !existsAfter(tournamentPlayerPath(code, resource.data.playerUid));
         allow get: if signedIn() && (tournamentHost(code) || activeCheckInStaff(code)
           || get(tournamentPlayerPath(code, request.auth.uid)).data.checkInPass == pass);
         allow create: if signedIn() && registrationOpen(code)
@@ -179,18 +265,37 @@ service cloud.firestore {
           return linked.playerUid == playerUid && linked.checkedInAt == request.resource.data.checkedInAt;
         }
         allow create: if signedIn()
-          && request.resource.data.keys().hasOnly(['name', 'createdAt'])
-          && request.resource.data.name is string
-          && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 80
-          && request.resource.data.createdAt == request.time
+          && namedPlayer(request.resource.data)
           && registrationOpen(code)
           && !get(tournamentInvitePath(code)).data.get('signupPaused', false)
           && (tournamentHost(code)
             || (get(tournamentInvitePath(code)).data.inviteOnly && playerUid == request.auth.uid))
           && getAfter(tournamentInvitePath(code)).data.open
           && getAfter(tournamentInvitePath(code)).data.count == get(tournamentInvitePath(code)).data.count + 1
-          && getAfter(tournamentInvitePath(code)).data.count <= getAfter(tournamentInvitePath(code)).data.get('capacity', 32);
+          && getAfter(tournamentInvitePath(code)).data.count <= getAfter(tournamentInvitePath(code)).data.get('capacity', 32)
+          && (get(tournamentInvitePath(code)).data.get('waitlistCount', 0) == 0
+            || (tournamentHost(code)
+              && getAfter(rosterChangePath(code)).data.playerUid == playerUid
+              && get(waitlistPath(code, playerUid)).data.name == request.resource.data.name
+              && !existsAfter(waitlistPath(code, playerUid))
+              && existsAfter(entryPath(code, playerUid))
+              && getAfter(tournamentInvitePath(code)).data.waitlistCount == get(tournamentInvitePath(code)).data.waitlistCount - 1));
+        allow delete: if tournamentHost(code) && registrationOpen(code)
+          && getAfter(rosterChangePath(code)).data.playerUid == playerUid
+          && getAfter(tournamentInvitePath(code)).data.count == get(tournamentInvitePath(code)).data.count - 1
+          && !existsAfter(entryPath(code, playerUid))
+          && (!('checkInPass' in resource.data) || !existsAfter(passPath(code, resource.data.checkInPass)));
       }
+    }
+
+    match /tournamentWaitlists/{playerUid}/events/{code} {
+      allow read: if signedIn() && request.auth.uid == playerUid;
+      allow create: if signedIn() && request.auth.uid == playerUid
+        && request.resource.data.keys().hasOnly(['name'])
+        && request.resource.data.name == get(tournamentInvitePath(code)).data.name
+        && existsAfter(waitlistPath(code, playerUid));
+      allow delete: if signedIn() && (request.auth.uid == playerUid || tournamentHost(code))
+        && !existsAfter(waitlistPath(code, playerUid));
     }
 
     match /publicTournamentEvents/{code} {
@@ -220,6 +325,7 @@ service cloud.firestore {
     }
 
     match /users/{playerUid}/tournamentEntries/{code} {
+      allow delete: if tournamentHost(code) && registrationOpen(code) && !existsAfter(tournamentPlayerPath(code, playerUid));
       allow create, update: if tournamentHost(code)
         && existsAfter(tournamentPlayerPath(code, playerUid))
         && request.resource.data.keys().hasOnly(['name'])

@@ -5,6 +5,8 @@ import {
   HOSTED_COLLECTION, addAccount, findBladers, createRegistration, getInviteDetails, joinRegistration,
   startRegistration, watchRegistrations, watchTournamentRegistration, registrationUnavailable,
   saveRegistrationControls, lineupPhase, updateLineupPhase, readMatchLineups,
+  normalizeInviteCode, joinWaitlist, leaveWaitlist, listMyWaitlists, watchWaitlist,
+  promoteNextWaitlistedPlayer, removeRegisteredPlayer,
   listMyTournamentEntries, watchMyTournamentEntries, setPlayerCheckIn, getMyLineup, saveMyLineup,
 } from "./tournament-registration.js";
 import { mountPassCheckIn, openCheckInAssignments, openCheckInStaff, passCheckInFields } from "./check-in.js";
@@ -468,6 +470,7 @@ export function openJoinTournament(modal, inviteCode = "") {
       </label>`}
     <p role="alert" class="muted" data-error hidden></p>
     <div class="form-actions"><button class="btn btn-primary">Join tournament</button></div>`;
+  let waitlist = false;
   form.onsubmit = async (e) => {
     e.preventDefault();
     const button = form.querySelector("button");
@@ -475,7 +478,8 @@ export function openJoinTournament(modal, inviteCode = "") {
     button.disabled = true;
     error.hidden = true;
     try {
-      const result = await joinRegistration(inviteCode || form.elements.code.value);
+      const code = inviteCode || form.elements.code.value;
+      const result = waitlist ? { name: await joinWaitlist(code) } : await joinRegistration(code);
       if (inviteCode) {
         const url = new URL(location.href);
         if (url.searchParams.get("tournament") === inviteCode) {
@@ -485,9 +489,18 @@ export function openJoinTournament(modal, inviteCode = "") {
       }
       if (!form.isConnected || form.closest("[hidden]")) return;
       const message = document.createElement("p");
-      message.textContent = result.joined ? `You joined ${result.name}.` : `You’re already registered for ${result.name}.`;
+      message.textContent = waitlist ? `You joined the waitlist for ${result.name}.`
+        : result.joined ? `You joined ${result.name}.` : `You’re already registered for ${result.name}.`;
       modal.open("Tournament registration", message);
     } catch (err) {
+      if (!inviteCode) {
+        const code = normalizeInviteCode(form.elements.code.value);
+        const details = code && await getInviteDetails(code).catch(() => null);
+        if (form.isConnected && (details?.waitlisted || details?.canWaitlist)) {
+          openJoinTournament(modal, code);
+          return;
+        }
+      }
       error.textContent = err.message;
       error.hidden = false;
     } finally {
@@ -499,15 +512,55 @@ export function openJoinTournament(modal, inviteCode = "") {
     const button = form.querySelector("button");
     const description = form.querySelector("[data-invite-name]");
     button.disabled = true;
-    getInviteDetails(inviteCode).then(({ name, unavailable, alreadyJoined }) => {
-      description.textContent = alreadyJoined ? `You’re already registered for ${name}.` : unavailable
-        ? `${name} · ${unavailable}`
+    getInviteDetails(inviteCode).then(({ name, unavailable, alreadyJoined, waitlisted, canWaitlist }) => {
+      waitlist = canWaitlist && !alreadyJoined;
+      description.textContent = alreadyJoined ? `You’re already registered for ${name}.`
+        : waitlisted ? `You’re on the waitlist for ${name}. View or leave it from My waitlists on your dashboard.`
+        : unavailable ? `${name} · ${unavailable}`
         : `Register for ${name} with your signed-in account.`;
-      button.disabled = Boolean(unavailable && !alreadyJoined);
+      if (waitlist) button.textContent = "Join waitlist";
+      button.disabled = waitlisted || Boolean(unavailable && !alreadyJoined && !waitlist);
     }).catch((err) => {
       description.textContent = err.message;
     });
   }
+}
+
+export function openMyWaitlists(modal) {
+  const body = document.createElement("div");
+  body.className = "entry-form";
+  async function load() {
+    body.textContent = "Loading waitlists…";
+    try {
+      const entries = await listMyWaitlists();
+      if (!entries.length) {
+        body.textContent = "You have no waitlist entries.";
+        return;
+      }
+      body.innerHTML = `<div class="card-list">${entries.map(({ name, open }, index) => `
+        <article class="card public-event-card"><div class="card-main"><h3>${esc(name)}</h3>
+          <p class="muted">${open ? "Waitlisted" : "Registration closed"}</p></div>
+          <button type="button" class="btn btn-ghost btn-sm" data-leave-waitlist="${index}" aria-label="Leave waitlist for ${esc(name)}">Leave waitlist</button>
+        </article>`).join("")}</div><p class="muted" role="status"></p>`;
+      const buttons = body.querySelectorAll("[data-leave-waitlist]");
+      for (const button of buttons) {
+        button.onclick = async () => {
+          buttons.forEach((action) => { action.disabled = true; });
+          try {
+            await leaveWaitlist(entries[Number(button.dataset.leaveWaitlist)].code);
+            await load();
+          } catch (error) {
+            body.querySelector("[role=status]").textContent = error.message || "Could not leave the waitlist.";
+            buttons.forEach((action) => { action.disabled = false; });
+          }
+        };
+      }
+    } catch {
+      body.textContent = "Could not load your waitlists.";
+    }
+  }
+  modal.open("My waitlists", body);
+  void load();
 }
 
 function openRegistrationControls(modal, code, registration, minimum, toast) {
@@ -518,20 +571,23 @@ function openRegistrationControls(modal, code, registration, minimum, toast) {
       <input type="number" name="capacity" min="${minimum}" max="${MAX_PLAYERS}" step="1" required>
     </label>
     <label class="field field--check"><input type="checkbox" name="signupPaused"><span>Pause new registrations</span></label>
+    ${registration.inviteOnly ? '<label class="field field--check"><input type="checkbox" name="waitlistEnabled"><span>Allow new waitlist entries</span></label>' : ""}
     <p class="muted">The limit includes guests. Registered players can still check in and update their lineups while registration is paused.</p>
+    ${registration.inviteOnly ? '<p class="muted">Open roster spots go to the waitlist first. Hosts promote the next player when a spot opens.</p>' : ""}
     <p class="muted" role="alert" hidden></p>
     <div class="form-actions"><button class="btn btn-primary">Save registration settings</button></div>`;
-  const { capacity, signupPaused } = form.elements;
+  const { capacity, signupPaused, waitlistEnabled } = form.elements;
   const error = form.querySelector("[role=alert]");
   const submit = form.querySelector("button");
   capacity.value = registration.capacity ?? MAX_PLAYERS;
   signupPaused.checked = Boolean(registration.signupPaused);
+  if (waitlistEnabled) waitlistEnabled.checked = Boolean(registration.waitlistEnabled);
   form.onsubmit = async (e) => {
     e.preventDefault();
     submit.disabled = true;
     error.hidden = true;
     try {
-      await saveRegistrationControls(code, capacity.valueAsNumber, signupPaused.checked);
+      await saveRegistrationControls(code, capacity.valueAsNumber, signupPaused.checked, Boolean(waitlistEnabled?.checked));
       if (form.isConnected && !form.closest("[hidden]")) modal.close();
       toast("Registration settings saved.");
     } catch (err) {
@@ -582,6 +638,11 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
         <p role="alert" class="muted" data-error hidden></p>
         <div class="form-actions"><button type="button" class="btn btn-primary" data-start disabled>Start tournament</button></div>
       </section>
+      ${event.inviteOnly ? `<section class="panel entry-form" data-waitlist hidden><h2>Waitlist</h2>
+        <p class="muted" data-waitlist-status role="status">Loading waitlist…</p>
+        <ol data-waitlist-players></ol>
+        <div class="form-actions"><button type="button" class="btn btn-ghost" data-promote disabled>Promote next player</button></div>
+      </section>` : ""}
     </div>`;
 
   main.querySelector("[data-back]").onclick = back;
@@ -616,11 +677,24 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
   const registrationStatus = main.querySelector("[data-registration-status]");
   const settings = main.querySelector("[data-registration-settings]");
   const error = main.querySelector("[data-error]");
+  const waitlistPanel = main.querySelector("[data-waitlist]");
+  const promote = waitlistPanel?.querySelector("[data-promote]");
+  const waitlistStatus = waitlistPanel?.querySelector("[data-waitlist-status]");
+  let currentRegistration;
+  let waiting;
+  let promoting = false;
   let starting = false;
   let playerCount = 0;
   const needed = event.format.endsWith("-cut") ? event.settings.cut : 2;
   form.hidden = true;
+  function renderWaitlist() {
+    if (!waitlistPanel || !currentRegistration) return;
+    const { count, capacity = MAX_PLAYERS, signupPaused, waitlistEnabled, waitlistCount = 0, open } = currentRegistration;
+    waitlistPanel.hidden = !waitlistEnabled && !waitlistCount;
+    promote.disabled = !open || signupPaused || count >= capacity || !waitlistCount || !waiting?.length || promoting;
+  }
   const stopRegistration = watchTournamentRegistration(code, (registration) => {
+    currentRegistration = registration;
     const unavailable = registrationUnavailable(registration);
     registrationStatus.textContent = unavailable || "Registration is open.";
     settings.disabled = !registration?.open;
@@ -629,11 +703,36 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
     if (registration) {
       settings.onclick = () => openRegistrationControls(modal, code, registration, Math.max(needed, registration.count), toast);
     }
+    renderWaitlist();
   }, () => {
     registrationStatus.textContent = "Could not load registration settings.";
     settings.disabled = true;
     form.hidden = true;
+    if (promote) promote.disabled = true;
   });
+  const stopWaitlist = waitlistPanel && watchWaitlist(code, (players) => {
+    waiting = players;
+    waitlistPanel.querySelector("[data-waitlist-players]").innerHTML = players.map(({ name }) => `<li>${esc(name)}</li>`).join("");
+    waitlistStatus.textContent = players.length ? "" : "No players are waiting.";
+    renderWaitlist();
+  }, () => {
+    waiting = null;
+    promote.disabled = true;
+    waitlistStatus.textContent = "Could not load the waitlist.";
+  });
+  if (promote) promote.onclick = async () => {
+    promoting = true;
+    renderWaitlist();
+    try {
+      const name = await promoteNextWaitlistedPlayer(code);
+      toast(`${name} moved to the roster.`);
+    } catch (err) {
+      waitlistStatus.textContent = err.message || "Could not promote the next player.";
+    } finally {
+      promoting = false;
+      renderWaitlist();
+    }
+  };
   function renderStartButton() {
     start.disabled = starting || playerCount < needed;
   }
@@ -644,6 +743,7 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
         <span>${esc(player.name)}</span>
         <label class="field field--check"><input type="checkbox" aria-label="Check in ${esc(player.name)}" data-check-in="${i}" ${player.checkedInAt ? "checked" : ""}>
           <span>Checked in</span></label>
+        <button type="button" class="btn btn-ghost btn-sm" data-remove-player="${i}" aria-label="Remove ${esc(player.name)}">Remove</button>
       </li>`).join("");
     main.querySelector("[data-check-in-count]").textContent =
       `${players.filter(({ checkedInAt }) => checkedInAt).length} of ${players.length} account players checked in`;
@@ -660,6 +760,23 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
           error.hidden = false;
         } finally {
           input.disabled = false;
+        }
+      };
+    }
+    for (const button of roster.querySelectorAll("[data-remove-player]")) {
+      button.onclick = async () => {
+        const player = players[Number(button.dataset.removePlayer)];
+        if (!window.confirm(`Remove ${player.name} from the roster and release their spot?`)) return;
+        button.disabled = true;
+        error.hidden = true;
+        try {
+          await removeRegisteredPlayer(code, player.uid);
+          toast(`${player.name} removed from the roster.`);
+        } catch (err) {
+          error.textContent = err.message || "Could not remove the player.";
+          error.hidden = false;
+        } finally {
+          button.disabled = false;
         }
       };
     }
@@ -744,6 +861,7 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
   return () => {
     stopPassCheckIn();
     stopRegistration();
+    stopWaitlist?.();
     stop();
   };
 }

@@ -119,6 +119,84 @@ async function verifyRules() {
     await assertFails(updateDoc(publicInvite, controls(4)));
     console.log("Public tournament discovery permissions passed.");
 
+    const waitCode = "EFGHJKLMNPQR";
+    const waitInvite = invite(host, waitCode);
+    const waitRow = (db, uid) => doc(invite(db, waitCode), "waitlist", uid);
+    const waitInbox = (db, uid) => doc(db, "tournamentWaitlists", uid, "events", waitCode);
+    const waitMembership = (db, uid) => doc(db, "users", uid, "tournamentEntries", waitCode);
+    const rosterChange = (db) => doc(invite(db, waitCode), "rosterChanges", "latest");
+    function queuePlayer(db, uid, count) {
+      const batch = writeBatch(db);
+      batch.set(waitRow(db, uid), entry());
+      batch.set(waitInbox(db, uid), { name: "Open" });
+      batch.update(invite(db, waitCode), { waitlistCount: count });
+      return batch.commit();
+    }
+    function leaveQueue(db, uid, count) {
+      const batch = writeBatch(db);
+      batch.delete(waitRow(db, uid));
+      batch.delete(waitInbox(db, uid));
+      batch.update(invite(db, waitCode), { waitlistCount: count });
+      return batch.commit();
+    }
+    await assertSucceeds(setDoc(waitInvite, ownerInvite));
+    await assertSucceeds(updateDoc(waitInvite, { ...controls(2), waitlistEnabled: true }));
+    await assertFails(queuePlayer(third, "third", 1));
+    await assertSucceeds(register(guest, "guest", 1, waitCode));
+    await assertSucceeds(register(other, "other", 2, waitCode));
+    await assertFails(queuePlayer(other, "other", 1));
+    await assertFails(updateDoc(invite(third, waitCode), { waitlistCount: 1 }));
+    await assertFails(setDoc(waitInbox(third, "third"), { name: "Open" }));
+    await assertSucceeds(queuePlayer(third, "third", 1));
+    await assertFails(queuePlayer(third, "third", 2));
+    await assertSucceeds(queuePlayer(fourth, "fourth", 2));
+    await assertFails(getDoc(waitRow(third, "fourth")));
+    await assertFails(getDoc(waitInbox(third, "fourth")));
+    await assertFails(getDoc(waitRow(anon, "third")));
+    await assertFails(getDocs(collection(invite(third, waitCode), "waitlist")));
+    await assertSucceeds(getDocs(collection(invite(host, waitCode), "waitlist")));
+    await assertFails(leaveQueue(third, "fourth", 1));
+    await assertSucceeds(leaveQueue(fourth, "fourth", 1));
+
+    const oldPass = "ABCDEFGHJKLMNPQR";
+    const guestTicket = (db) => doc(invite(db, waitCode), "checkInPasses", oldPass);
+    await assertSucceeds(setDoc(waitMembership(host, "guest"), { name: "Open" }));
+    const issueWaitPass = writeBatch(guest);
+    issueWaitPass.update(player(guest, "guest", waitCode), { checkInPass: oldPass });
+    issueWaitPass.set(guestTicket(guest), { playerUid: "guest", name: "Blader", checkedInAt: null });
+    await assertSucceeds(issueWaitPass.commit());
+    await assertFails(updateDoc(waitInvite, { count: 1 }));
+    await assertFails(deleteDoc(player(host, "guest", waitCode)));
+    const removeConfirmed = writeBatch(host);
+    removeConfirmed.delete(player(host, "guest", waitCode));
+    removeConfirmed.delete(waitMembership(host, "guest"));
+    removeConfirmed.delete(guestTicket(host));
+    removeConfirmed.set(rosterChange(host), { action: "remove", playerUid: "guest", at: serverTimestamp() });
+    removeConfirmed.update(waitInvite, { count: 1 });
+    await assertSucceeds(removeConfirmed.commit());
+    if ((await getDoc(guestTicket(host))).exists() || (await getDoc(waitMembership(guest, "guest"))).exists()) {
+      throw new Error("Removing a confirmed player left registration data behind.");
+    }
+    await assertFails(register(guest, "guest", 2, waitCode));
+    await assertFails(register(host, "guest", 2, waitCode));
+    await assertFails(updateDoc(waitInvite, { count: 2, waitlistCount: 0 }));
+    await assertFails(register(third, "third", 2, waitCode));
+    const promote = writeBatch(host);
+    promote.set(player(host, "third", waitCode), entry());
+    promote.set(waitMembership(host, "third"), { name: "Open" });
+    promote.set(rosterChange(host), { action: "promote", playerUid: "third", at: serverTimestamp() });
+    promote.delete(waitRow(host, "third"));
+    promote.delete(waitInbox(host, "third"));
+    promote.update(waitInvite, { count: 2, waitlistCount: 0 });
+    await assertSucceeds(promote.commit());
+    if ((await getDoc(waitInbox(third, "third"))).exists() || !(await getDoc(waitMembership(third, "third"))).exists()) {
+      throw new Error("Promotion did not update the player's registration.");
+    }
+    await assertSucceeds(queuePlayer(fourth, "fourth", 1));
+    await assertSucceeds(updateDoc(waitInvite, { open: false }));
+    await assertSucceeds(leaveQueue(fourth, "fourth", 0));
+    console.log("Tournament waitlist permissions passed.");
+
     const fullCode = "ACDEFGHJKLMN";
     await assertSucceeds(setDoc(invite(host, fullCode), { ...ownerInvite, count: 32 }));
     await assertFails(register(guest, "guest", 33, fullCode));
