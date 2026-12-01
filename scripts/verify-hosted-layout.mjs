@@ -34,7 +34,7 @@ const html = `<!doctype html><meta name="viewport" content="width=device-width, 
     renderHostedTournaments(main, options);
     window.switchTestAccount = (uid, eventId) => {
       leaveHostedTournaments();
-      auth.currentUser = { uid, displayName: uid === "avery" ? "Avery" : undefined };
+      auth.currentUser = { uid, displayName: { avery: "Avery", baker: "Baker", drew: "Drew" }[uid] };
       renderHostedTournaments(main, { ...options, eventId });
     };
     window.openTestPass = () => openPlayerCheckInPass(options.modal, "BCDEFGHJKLMN");
@@ -73,6 +73,7 @@ const firebase = `
   const checkInPlayer = { name: "Casey" };
   const roster = new Map([["casey", checkInPlayer]]);
   let publicEvent;
+  let ballotDraw;
   window.enableTestPublicListing = () => { registration.inviteOnly = checkInLobby.inviteOnly = true; };
   let rosterListener;
   let registrationListener;
@@ -102,6 +103,7 @@ const firebase = `
     waitlistInboxFor: path[0]?.waitlistInboxFor,
     playerCard: path[1] === "playerCards",
     publicCode: path[0] === "publicTournamentEvents" ? path.at(-1) : null,
+    ballotDraw: path[1] === "ballot",
   });
   export const orderBy = () => {};
   export const query = (source, filter) => {
@@ -114,6 +116,7 @@ const firebase = `
   export const getDoc = async (ref) => ({
     exists: () => {
       if (ref.publicCode) return Boolean(publicEvent);
+      if (ref.ballotDraw) return Boolean(ballotDraw);
       if (ref.checkInPlayer) return roster.has(ref.checkInPlayer);
       if (ref.waitUid) return waitlist.has(ref.waitUid);
       return !ref.pass || passes.has(ref.pass);
@@ -130,6 +133,7 @@ const firebase = `
       if (ref.waitUid) return waitlist.get(ref.waitUid);
       if (ref.playerCard) return undefined;
       if (ref.publicCode) return publicEvent;
+      if (ref.ballotDraw) return ballotDraw;
       return ref.judgePath ? assignments.get(ref.judgePath) : ref.id === "ABCDEFGHJKLM" ? lobby : player;
     },
   });
@@ -159,6 +163,7 @@ const firebase = `
         if (ref.judgePath) assignments.set(ref.judgePath, value);
         if (ref.pass) passes.set(ref.pass, value);
         if (ref.publicCode) publicEvent = value;
+        if (ref.ballotDraw) ballotDraw = value;
         if (ref.waitUid) waitlist.set(ref.waitUid, value);
         if (ref.waitlistInboxFor) waitlistInbox.set(ref.waitlistInboxFor, value);
         if (ref.checkInPlayer) roster.set(ref.checkInPlayer, value);
@@ -170,7 +175,7 @@ const firebase = `
         if (ref.checkInPlayer) roster.delete(ref.checkInPlayer);
         if (ref.pass) passes.delete(ref.pass);
       },
-      get: async (ref) => ref.playerCard || ref.waitUid || ref.publicCode || ref.pass || ref.checkInPlayer || ref.checkInLobby || ref.judgePath || ref.id === "ABCDEFGHJKLM"
+      get: async (ref) => ref.ballotDraw || ref.playerCard || ref.waitUid || ref.publicCode || ref.pass || ref.checkInPlayer || ref.checkInLobby || ref.judgePath || ref.id === "ABCDEFGHJKLM"
         ? getDoc(ref) : ({ exists: () => true, data: () => draft }),
       update(ref, updated) {
         if (ref.checkInPlayer) {
@@ -180,6 +185,8 @@ const firebase = `
           Object.assign(passes.get(ref.pass), updated);
         } else if (ref.publicCode) {
           Object.assign(publicEvent, updated);
+        } else if (ref.ballotDraw) {
+          Object.assign(ballotDraw, updated);
         } else if (ref.checkInLobby) {
           Object.assign(checkInLobby, updated);
           registrationListener?.();
@@ -581,7 +588,7 @@ try {
         await page.evaluate(() => window.openTestWaitlists());
         await modal.getByText("Waitlisted", { exact: true }).waitFor();
         await modal.getByRole("button", { name: "Leave waitlist" }).click();
-        await modal.getByText("You have no waitlist entries.").waitFor();
+        await modal.getByText("You have no waitlist or ballot entries.").waitFor();
         await joinWaitlist();
         await page.evaluate(() => {
           window.closeTestModal();
@@ -596,6 +603,60 @@ try {
         await promote.click();
         await page.getByRole("checkbox", { name: "Check in Avery" }).waitFor();
         await page.getByText("No players are waiting.", { exact: true }).waitFor();
+        if (width === 390) {
+          await settings.click();
+          await modal.getByRole("spinbutton", { name: "Player limit" }).fill("3");
+          await modal.getByRole("button", { name: "Save registration settings" }).click();
+          page.once("dialog", (dialog) => dialog.accept());
+          await page.getByRole("button", { name: "Open ballot entries" }).click();
+          await page.getByText("Ballot entries are open.", { exact: true }).waitFor();
+          for (const applicant of ["baker", "drew"]) {
+            await page.evaluate((uid) => {
+              window.switchTestAccount(uid);
+              window.openTestPublicEvents(true);
+            }, applicant);
+            await modal.getByRole("button", { name: "Enter ballot Check-in test" }).click();
+            await modal.getByRole("button", { name: "Enter ballot", exact: true }).click();
+            await modal.getByText("You entered the ballot for Check-in test.").waitFor();
+          }
+          await page.evaluate(() => window.openTestWaitlists());
+          await modal.getByText("Ballot entered", { exact: true }).waitFor();
+          await page.evaluate(() => {
+            window.closeTestModal();
+            window.switchTestAccount("host", "registration");
+          });
+          const start = page.getByRole("button", { name: "Start tournament", exact: true });
+          assert.equal(await start.isDisabled(), true);
+          page.once("dialog", (dialog) => dialog.accept());
+          await page.getByRole("button", { name: "Close ballot entries" }).click();
+          await page.getByText("Entries locked. The ballot is ready to draw.").waitFor();
+          assert.equal(await start.isDisabled(), true);
+          await page.evaluate(() => window.openTestPublicEvents(false));
+          await modal.getByText("Ballot closed. Draw pending.", { exact: true }).waitFor();
+          await page.evaluate(() => window.closeTestModal());
+          page.once("dialog", (dialog) => dialog.accept());
+          await page.getByRole("button", { name: "Draw ballot and fill spots" }).click();
+          await page.getByText("Draw recorded. 1 player confirmed.", { exact: true }).waitFor();
+          assert.equal(await page.getByRole("button", { name: "Draw ballot and fill spots" }).count(), 0);
+          assert.equal(await page.getByRole("checkbox", { name: /Check in (Baker|Drew)/ }).count(), 1);
+          assert.equal(await page.locator("[data-waitlist-players] > li").count(), 1);
+          const reserve = (await page.locator("[data-waitlist-players] > li").textContent()).toLowerCase();
+          await page.evaluate((uid) => {
+            window.switchTestAccount(uid);
+            window.openTestWaitlists();
+          }, reserve);
+          await modal.getByText("Ballot reserve", { exact: true }).waitFor();
+          await page.evaluate(() => {
+            window.closeTestModal();
+            window.switchTestAccount("host", "registration");
+          });
+          page.once("dialog", (dialog) => dialog.accept());
+          await page.getByRole("button", { name: "Remove Avery" }).click();
+          await page.getByRole("button", { name: "Confirm available ballot spots" }).click();
+          await page.getByRole("checkbox", { name: /Check in (Baker|Drew)/ }).nth(1).waitFor();
+          assert.equal(await page.locator("[data-waitlist-players] > li").count(), 0);
+          console.log("Ballot entry, one-time draw, private reserve, and promotion passed.");
+        }
         await page.getByRole("button", { name: "Public event listing" }).click();
         await modal.getByRole("button", { name: "Remove listing" }).click();
         await modal.getByText("Public listing removed.", { exact: true }).waitFor();

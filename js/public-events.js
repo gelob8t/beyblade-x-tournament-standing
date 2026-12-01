@@ -23,7 +23,7 @@ export function openPublicEvents(modal, onJoin) {
     const filter = search.value.trim().toLowerCase();
     const matches = [...events.values()].filter(({ name, venue, format }) =>
       `${name} ${venue} ${FORMATS[format]}`.toLowerCase().includes(filter));
-    list.replaceChildren(...matches.map(({ code, name, venue, format, date, signupPaused }) => {
+    list.replaceChildren(...matches.map(({ code, name, venue, format, date, signupPaused, ballotPhase }) => {
       const card = document.createElement("article");
       card.className = "card public-event-card";
       const text = document.createElement("div");
@@ -36,16 +36,17 @@ export function openPublicEvents(modal, onJoin) {
       details.textContent = [day, venue, FORMATS[format]].join(" · ");
       text.append(heading, details);
       card.append(text);
-      if (signupPaused) {
+      if (signupPaused || ballotPhase === "closed") {
         const paused = document.createElement("span");
         paused.className = "chip";
-        paused.textContent = "Registration paused";
+        paused.textContent = ballotPhase === "closed" ? "Ballot closed. Draw pending." : "Registration paused";
         card.append(paused);
         return card;
       }
       const join = document.createElement(onJoin ? "button" : "a");
       join.className = "btn btn-ghost btn-sm";
-      join.textContent = onJoin ? "Join" : "Sign in to join";
+      join.textContent = ballotPhase === "collecting" ? (onJoin ? "Enter ballot" : "Sign in to enter ballot")
+        : (onJoin ? "Join" : "Sign in to join");
       join.setAttribute("aria-label", `${join.textContent} ${name}`);
       if (onJoin) {
         join.type = "button";

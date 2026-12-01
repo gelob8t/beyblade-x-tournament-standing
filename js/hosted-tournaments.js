@@ -7,6 +7,7 @@ import {
   saveRegistrationControls, lineupPhase, updateLineupPhase, readMatchLineups,
   normalizeInviteCode, joinWaitlist, leaveWaitlist, listMyWaitlists, watchWaitlist,
   promoteNextWaitlistedPlayer, removeRegisteredPlayer,
+  advanceBallot, ballotAllowsStart, confirmDrawnPlayers, getBallotOrder,
   listMyTournamentEntries, watchMyTournamentEntries, setPlayerCheckIn, getMyLineup, saveMyLineup,
 } from "./tournament-registration.js";
 import { mountPassCheckIn, openCheckInAssignments, openCheckInStaff, passCheckInFields } from "./check-in.js";
@@ -470,7 +471,7 @@ export function openJoinTournament(modal, inviteCode = "") {
       </label>`}
     <p role="alert" class="muted" data-error hidden></p>
     <div class="form-actions"><button class="btn btn-primary">Join tournament</button></div>`;
-  let waitlist = false;
+  let queue = "";
   form.onsubmit = async (e) => {
     e.preventDefault();
     const button = form.querySelector("button");
@@ -479,7 +480,7 @@ export function openJoinTournament(modal, inviteCode = "") {
     error.hidden = true;
     try {
       const code = inviteCode || form.elements.code.value;
-      const result = waitlist ? { name: await joinWaitlist(code) } : await joinRegistration(code);
+      const result = queue ? { name: await joinWaitlist(code, queue === "ballot") } : await joinRegistration(code);
       if (inviteCode) {
         const url = new URL(location.href);
         if (url.searchParams.get("tournament") === inviteCode) {
@@ -489,7 +490,8 @@ export function openJoinTournament(modal, inviteCode = "") {
       }
       if (!form.isConnected || form.closest("[hidden]")) return;
       const message = document.createElement("p");
-      message.textContent = waitlist ? `You joined the waitlist for ${result.name}.`
+      message.textContent = queue === "ballot" ? `You entered the ballot for ${result.name}.`
+        : queue === "waitlist" ? `You joined the waitlist for ${result.name}.`
         : result.joined ? `You joined ${result.name}.` : `You’re already registered for ${result.name}.`;
       modal.open("Tournament registration", message);
     } catch (err) {
@@ -512,14 +514,16 @@ export function openJoinTournament(modal, inviteCode = "") {
     const button = form.querySelector("button");
     const description = form.querySelector("[data-invite-name]");
     button.disabled = true;
-    getInviteDetails(inviteCode).then(({ name, unavailable, alreadyJoined, waitlisted, canWaitlist }) => {
-      waitlist = canWaitlist && !alreadyJoined;
+    getInviteDetails(inviteCode).then(({ name, unavailable, alreadyJoined, waitlisted, canWaitlist, ballotPhase }) => {
+      const ballot = ballotPhase === "collecting";
+      queue = canWaitlist && !alreadyJoined ? (ballot ? "ballot" : "waitlist") : "";
       description.textContent = alreadyJoined ? `You’re already registered for ${name}.`
-        : waitlisted ? `You’re on the waitlist for ${name}. View or leave it from My waitlists on your dashboard.`
+        : waitlisted ? (ballotPhase ? `You entered the ballot for ${name}. See your entry on the dashboard.`
+          : `You’re on the waitlist for ${name}. See your entry on the dashboard.`)
         : unavailable ? `${name} · ${unavailable}`
         : `Register for ${name} with your signed-in account.`;
-      if (waitlist) button.textContent = "Join waitlist";
-      button.disabled = waitlisted || Boolean(unavailable && !alreadyJoined && !waitlist);
+      if (queue) button.textContent = ballot ? "Enter ballot" : "Join waitlist";
+      button.disabled = waitlisted || Boolean(unavailable && !alreadyJoined && !queue);
     }).catch((err) => {
       description.textContent = err.message;
     });
@@ -530,17 +534,20 @@ export function openMyWaitlists(modal) {
   const body = document.createElement("div");
   body.className = "entry-form";
   async function load() {
-    body.textContent = "Loading waitlists…";
+    body.textContent = "Loading entries…";
     try {
       const entries = await listMyWaitlists();
       if (!entries.length) {
-        body.textContent = "You have no waitlist entries.";
+        body.textContent = "You have no waitlist or ballot entries.";
         return;
       }
-      body.innerHTML = `<div class="card-list">${entries.map(({ name, open }, index) => `
+      body.innerHTML = `<div class="card-list">${entries.map(({ name, open, ballotPhase, hasOpenSpot }, index) => `
         <article class="card public-event-card"><div class="card-main"><h3>${esc(name)}</h3>
-          <p class="muted">${open ? "Waitlisted" : "Registration closed"}</p></div>
-          <button type="button" class="btn btn-ghost btn-sm" data-leave-waitlist="${index}" aria-label="Leave waitlist for ${esc(name)}">Leave waitlist</button>
+          <p class="muted">${!open ? "Registration closed" : ballotPhase === "collecting" ? "Ballot entered"
+            : ballotPhase === "closed" ? "Ballot closed. Draw pending."
+            : ballotPhase === "drawn" ? (hasOpenSpot ? "Draw complete. Awaiting confirmation." : "Ballot reserve") : "Waitlisted"}</p></div>
+          ${ballotPhase === "closed" ? "" : `<button type="button" class="btn btn-ghost btn-sm" data-leave-waitlist="${index}"
+            aria-label="${ballotPhase === "collecting" ? "Withdraw ballot entry" : "Leave waitlist"} for ${esc(name)}">${ballotPhase === "collecting" ? "Withdraw ballot entry" : "Leave waitlist"}</button>`}
         </article>`).join("")}</div><p class="muted" role="status"></p>`;
       const buttons = body.querySelectorAll("[data-leave-waitlist]");
       for (const button of buttons) {
@@ -556,24 +563,25 @@ export function openMyWaitlists(modal) {
         };
       }
     } catch {
-      body.textContent = "Could not load your waitlists.";
+      body.textContent = "Could not load your waitlist and ballot entries.";
     }
   }
-  modal.open("My waitlists", body);
+  modal.open("My waitlists and ballots", body);
   void load();
 }
 
 function openRegistrationControls(modal, code, registration, minimum, toast) {
   const form = document.createElement("form");
   form.className = "entry-form";
+  const canSetWaitlist = registration.inviteOnly && !registration.ballotPhase;
   form.innerHTML = `
     <label class="field"><span>Player limit</span>
       <input type="number" name="capacity" min="${minimum}" max="${MAX_PLAYERS}" step="1" required>
     </label>
     <label class="field field--check"><input type="checkbox" name="signupPaused"><span>Pause new registrations</span></label>
-    ${registration.inviteOnly ? '<label class="field field--check"><input type="checkbox" name="waitlistEnabled"><span>Allow new waitlist entries</span></label>' : ""}
+    ${canSetWaitlist ? '<label class="field field--check"><input type="checkbox" name="waitlistEnabled"><span>Allow new waitlist entries</span></label>' : ""}
     <p class="muted">The limit includes guests. Registered players can still check in and update their lineups while registration is paused.</p>
-    ${registration.inviteOnly ? '<p class="muted">Open roster spots go to the waitlist first. Hosts promote the next player when a spot opens.</p>' : ""}
+    ${canSetWaitlist ? '<p class="muted">Open roster spots go to the waitlist first. Hosts promote the next player when a spot opens.</p>' : ""}
     <p class="muted" role="alert" hidden></p>
     <div class="form-actions"><button class="btn btn-primary">Save registration settings</button></div>`;
   const { capacity, signupPaused, waitlistEnabled } = form.elements;
@@ -587,7 +595,8 @@ function openRegistrationControls(modal, code, registration, minimum, toast) {
     submit.disabled = true;
     error.hidden = true;
     try {
-      await saveRegistrationControls(code, capacity.valueAsNumber, signupPaused.checked, Boolean(waitlistEnabled?.checked));
+      await saveRegistrationControls(code, capacity.valueAsNumber, signupPaused.checked,
+        Boolean(waitlistEnabled?.checked ?? registration.waitlistEnabled));
       if (form.isConnected && !form.closest("[hidden]")) modal.close();
       toast("Registration settings saved.");
     } catch (err) {
@@ -614,7 +623,9 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
           <button type="button" class="btn btn-ghost" data-copy-code>Copy code</button>
           <button type="button" class="btn btn-ghost" data-copy-link>Copy link</button>
           <button type="button" class="btn btn-ghost" data-public-listing>Public event listing</button>
+          <button type="button" class="btn btn-ghost" data-ballot-action disabled>Open ballot entries</button>
         </div>
+        <p class="muted" data-ballot-status role="status" hidden></p>
       </section>` : ""}
       <section class="panel entry-form">
         <h2>Players <span data-count></span></h2>
@@ -638,7 +649,7 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
         <p role="alert" class="muted" data-error hidden></p>
         <div class="form-actions"><button type="button" class="btn btn-primary" data-start disabled>Start tournament</button></div>
       </section>
-      ${event.inviteOnly ? `<section class="panel entry-form" data-waitlist hidden><h2>Waitlist</h2>
+      ${event.inviteOnly ? `<section class="panel entry-form" data-waitlist hidden><h2 data-waitlist-heading>Waitlist</h2>
         <p class="muted" data-waitlist-status role="status">Loading waitlist…</p>
         <ol data-waitlist-players></ol>
         <div class="form-actions"><button type="button" class="btn btn-ghost" data-promote disabled>Promote next player</button></div>
@@ -678,20 +689,50 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
   const settings = main.querySelector("[data-registration-settings]");
   const error = main.querySelector("[data-error]");
   const waitlistPanel = main.querySelector("[data-waitlist]");
+  const ballotAction = main.querySelector("[data-ballot-action]");
+  const ballotStatus = main.querySelector("[data-ballot-status]");
   const promote = waitlistPanel?.querySelector("[data-promote]");
   const waitlistStatus = waitlistPanel?.querySelector("[data-waitlist-status]");
   let currentRegistration;
   let waiting;
+  let ballotOrder;
+  let loadingOrder = false;
+  let ballotWorking = false;
   let promoting = false;
   let starting = false;
   let playerCount = 0;
   const needed = event.format.endsWith("-cut") ? event.settings.cut : 2;
   form.hidden = true;
+  const ballotActions = {
+    "": { label: "Open ballot entries", next: "collecting", confirm: "Open ballot entries? Applicants will be entered in the draw. The event will keep its confirmed players." },
+    collecting: { label: "Close ballot entries", next: "closed", confirm: "Close and lock the ballot entries for the draw?" },
+    closed: { label: "Draw ballot and fill spots", next: "drawn", confirm: "Run the one-time ballot draw and confirm available spots?" },
+  };
   function renderWaitlist() {
     if (!waitlistPanel || !currentRegistration) return;
-    const { count, capacity = MAX_PLAYERS, signupPaused, waitlistEnabled, waitlistCount = 0, open } = currentRegistration;
-    waitlistPanel.hidden = !waitlistEnabled && !waitlistCount;
-    promote.disabled = !open || signupPaused || count >= capacity || !waitlistCount || !waiting?.length || promoting;
+    const { count, capacity = MAX_PLAYERS, signupPaused, waitlistEnabled, waitlistCount = 0, open, ballotPhase = "" } = currentRegistration;
+    const drawn = ballotPhase === "drawn";
+    const action = ballotActions[ballotPhase];
+    ballotAction.hidden = !action;
+    if (action) {
+      ballotAction.textContent = action.label;
+      ballotAction.disabled = !open || ballotWorking || (!ballotPhase && (waitlistCount > 0 || count >= capacity));
+    }
+    waitlistPanel.hidden = !ballotPhase && !waitlistEnabled && !waitlistCount;
+    waitlistPanel.querySelector("[data-waitlist-heading]").textContent = drawn ? "Ballot reserves" : ballotPhase ? "Ballot entries" : "Waitlist";
+    if (drawn && !ballotOrder && !loadingOrder) {
+      loadingOrder = true;
+      getBallotOrder(code).then((order) => {
+        ballotOrder = order;
+        renderWaitlist();
+      }).catch(() => { waitlistStatus.textContent = "Could not load the draw order. Reopen the event to try again."; });
+    }
+    const entries = new Map((waiting ?? []).map((row) => [row.uid, row]));
+    const ordered = drawn ? (ballotOrder ?? []).map((uid) => entries.get(uid)).filter(Boolean) : [...entries.values()];
+    waitlistPanel.querySelector("[data-waitlist-players]").innerHTML = ordered.map(({ name }) => `<li>${esc(name)}</li>`).join("");
+    promote.hidden = Boolean(ballotPhase && !drawn);
+    promote.textContent = drawn ? "Confirm available ballot spots" : "Promote next player";
+    promote.disabled = !open || signupPaused || count >= capacity || !waitlistCount || !waiting?.length || promoting || ballotWorking;
   }
   const stopRegistration = watchTournamentRegistration(code, (registration) => {
     currentRegistration = registration;
@@ -704,16 +745,43 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
       settings.onclick = () => openRegistrationControls(modal, code, registration, Math.max(needed, registration.count), toast);
     }
     renderWaitlist();
+    renderStartButton();
   }, () => {
     registrationStatus.textContent = "Could not load registration settings.";
     settings.disabled = true;
     form.hidden = true;
     if (promote) promote.disabled = true;
+    if (ballotAction) ballotAction.disabled = true;
+    currentRegistration = null;
+    renderStartButton();
   });
+  if (ballotAction) ballotAction.onclick = async () => {
+    const action = ballotActions[currentRegistration?.ballotPhase ?? ""];
+    if (!action || !window.confirm(action.confirm)) return;
+    ballotWorking = true;
+    ballotStatus.hidden = false;
+    ballotStatus.textContent = action.next === "drawn" ? "Recording the draw and confirming spots…" : "Updating the ballot…";
+    renderWaitlist();
+    renderStartButton();
+    try {
+      await advanceBallot(code, action.next);
+      if (action.next === "drawn") {
+        const confirmed = await confirmDrawnPlayers(code);
+        ballotStatus.textContent = `Draw recorded. ${confirmed} player${confirmed === 1 ? "" : "s"} confirmed.`;
+      } else {
+        ballotStatus.textContent = action.next === "collecting" ? "Ballot entries are open." : "Entries locked. The ballot is ready to draw.";
+      }
+    } catch (err) {
+      ballotStatus.textContent = err.message || "Could not update the ballot.";
+    } finally {
+      ballotWorking = false;
+      renderWaitlist();
+      renderStartButton();
+    }
+  };
   const stopWaitlist = waitlistPanel && watchWaitlist(code, (players) => {
     waiting = players;
-    waitlistPanel.querySelector("[data-waitlist-players]").innerHTML = players.map(({ name }) => `<li>${esc(name)}</li>`).join("");
-    waitlistStatus.textContent = players.length ? "" : "No players are waiting.";
+    waitlistStatus.textContent = players.length ? "" : currentRegistration?.ballotPhase ? "No ballot entries are waiting." : "No players are waiting.";
     renderWaitlist();
   }, () => {
     waiting = null;
@@ -723,18 +791,26 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
   if (promote) promote.onclick = async () => {
     promoting = true;
     renderWaitlist();
+    renderStartButton();
     try {
-      const name = await promoteNextWaitlistedPlayer(code);
-      toast(`${name} moved to the roster.`);
+      if (currentRegistration?.ballotPhase === "drawn") {
+        const confirmed = await confirmDrawnPlayers(code);
+        toast(`${confirmed} ballot spot${confirmed === 1 ? "" : "s"} confirmed.`);
+      } else {
+        const name = await promoteNextWaitlistedPlayer(code);
+        toast(`${name} moved to the roster.`);
+      }
     } catch (err) {
       waitlistStatus.textContent = err.message || "Could not promote the next player.";
     } finally {
       promoting = false;
       renderWaitlist();
+      renderStartButton();
     }
   };
   function renderStartButton() {
-    start.disabled = starting || playerCount < needed;
+    start.disabled = starting || ballotWorking || promoting || !currentRegistration?.open
+      || !ballotAllowsStart(currentRegistration) || playerCount < needed;
   }
   const stop = watchRegistrations(code, (players) => {
     const names = [...event.names, ...players.map((player) => player.name)];
