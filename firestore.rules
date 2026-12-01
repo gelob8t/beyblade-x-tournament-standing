@@ -147,6 +147,16 @@ service cloud.firestore {
       allow list: if false;
       allow write: if signedIn() && cardUid == request.auth.uid;
     }
+    match /bladerDirectory/{uid} {
+      allow list: if signedIn() && request.query.limit <= 20;
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['name', 'searchName', 'region'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 80
+        && request.resource.data.searchName is string && request.resource.data.searchName.size() <= 240
+        && request.resource.data.region is string && request.resource.data.region.size() <= 80;
+    }
+
     match /friendCodes/{code} {
       allow get, create: if signedIn();
       allow list: if false;

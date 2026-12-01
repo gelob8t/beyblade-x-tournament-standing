@@ -1,5 +1,5 @@
 import {
-  auth, db, collection, doc, getDoc, getDocs, onSnapshot, orderBy, query,
+  auth, db, collection, doc, getDoc, getDocs, onSnapshot, orderBy, query, where, limit,
   runTransaction, serverTimestamp, writeBatch,
 } from "./firebase.js";
 import { MAX_PLAYERS, normalizeManualPlayers, buildRegisteredTournament, validateTournamentLineup } from "./tournament.js";
@@ -50,7 +50,7 @@ export function watchRegistrations(code, onChange, onError) {
   }, onError);
 }
 
-async function register(code, manualCode) {
+async function register(code, selectedUid) {
   const user = signedInUser();
   const invite = inviteRef(code);
   return runTransaction(db, async (transaction) => {
@@ -58,11 +58,9 @@ async function register(code, manualCode) {
     if (!snap.exists()) throw new Error("Tournament invite code not found.");
     const lobby = snap.data();
     let player = user.uid;
-    if (manualCode) {
+    if (selectedUid) {
       if (lobby.ownerUid !== user.uid) throw new Error("Only the host can add another account.");
-      const account = await transaction.get(doc(db, "friendCodes", manualCode));
-      if (!account.exists()) throw new Error("No account matches that friend code.");
-      player = account.data().uid;
+      player = selectedUid;
     }
     const ref = doc(rosterRef(code), player);
     const existing = await transaction.get(ref);
@@ -72,10 +70,11 @@ async function register(code, manualCode) {
       return { name: lobby.name, joined: false };
     }
     if (!lobby.open) throw new Error("Registration is closed.");
-    if (!manualCode && !lobby.inviteOnly) throw new Error("This tournament uses a host-managed roster.");
+    if (!selectedUid && !lobby.inviteOnly) throw new Error("This tournament uses a host-managed roster.");
     if (lobby.count >= MAX_PLAYERS) throw new Error("This tournament is full.");
     const card = await transaction.get(doc(db, "playerCards", player));
-    const cardName = card.data()?.name;
+    if (selectedUid && !card.exists()) throw new Error("This player profile is unavailable.");
+    const cardName = card.data()?.bladerName ?? card.data()?.name;
     const fallback = player === user.uid ? user.displayName : "";
     const name = (typeof cardName === "string" && cardName.trim() || fallback || "Blader").trim().slice(0, 80);
     transaction.set(ref, { name: name || "Blader", createdAt: serverTimestamp() });
@@ -85,10 +84,18 @@ async function register(code, manualCode) {
   });
 }
 
-export function addAccount(code, rawFriendCode) {
-  const friendCode = String(rawFriendCode).trim().toUpperCase();
-  if (!/^[A-HJ-NP-Z2-9]{6}$/.test(friendCode)) throw new Error("Enter the player's six-character friend code.");
-  return register(code, friendCode);
+export async function findBladers(rawName) {
+  signedInUser();
+  const prefix = rawName.trim().toLowerCase();
+  if ([...prefix].length < 2) throw new Error("Enter at least two characters of the blader name.");
+  const results = await getDocs(query(collection(db, "bladerDirectory"),
+    where("searchName", ">=", prefix), where("searchName", "<=", prefix + "\u{10ffff}"),
+    orderBy("searchName"), limit(20)));
+  return results.docs.map((row) => ({ ...row.data(), uid: row.id }));
+}
+
+export function addAccount(code, playerUid) {
+  return register(code, playerUid);
 }
 
 export async function getInviteName(rawCode) {
@@ -159,11 +166,19 @@ export async function readMatchLineups(transaction, event, match) {
   return { a, b };
 }
 
-export async function listMyTournamentEntries() {
-  const { uid } = signedInUser();
-  const snapshot = await getDocs(collection(db, "users", uid, "tournamentEntries"));
+function tournamentEntries(snapshot) {
   return snapshot.docs.map((row) => ({ code: row.id, name: row.data().name }))
     .filter(({ code }) => normalizeInviteCode(code) === code);
+}
+
+export async function listMyTournamentEntries() {
+  const { uid } = signedInUser();
+  return tournamentEntries(await getDocs(collection(db, "users", uid, "tournamentEntries")));
+}
+
+export function watchMyTournamentEntries(onChange, onError) {
+  return onSnapshot(collection(db, "users", auth.currentUser.uid, "tournamentEntries"),
+    (snapshot) => onChange(tournamentEntries(snapshot)), onError);
 }
 
 export async function getMyLineup(code) {

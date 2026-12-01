@@ -2,9 +2,9 @@ import {
   auth, db, collection, doc, getDoc, getDocs, onSnapshot, orderBy, query, runTransaction, serverTimestamp,
 } from "./firebase.js";
 import {
-  HOSTED_COLLECTION, addAccount, createRegistration, getInviteName, joinRegistration,
+  HOSTED_COLLECTION, addAccount, findBladers, createRegistration, getInviteName, joinRegistration,
   startRegistration, watchRegistrations, lineupPhase, updateLineupPhase, readMatchLineups,
-  listMyTournamentEntries, getMyLineup, saveMyLineup,
+  listMyTournamentEntries, watchMyTournamentEntries, getMyLineup, saveMyLineup,
 } from "./tournament-registration.js";
 import {
   FORMATS, DEFAULT_POINTS, FINISH_LABELS, standings, queue,
@@ -66,6 +66,24 @@ export function mountHostedTournamentList(container, filter, onOpen) {
     bindHostedCards(container, onOpen);
   }, () => {
     container.innerHTML = '<p class="muted" role="alert">Could not load hosted tournaments.</p>';
+  });
+}
+
+export function mountJoinedTournamentList(container, filter, onOpen) {
+  container.innerHTML = '<p class="muted" role="status">Loading joined tournaments…</p>';
+  return watchMyTournamentEntries((entries) => {
+    const rows = entries.filter(({ name }) => (name ?? "").toLowerCase().includes(filter));
+    container.innerHTML = rows.length ? `<div class="card-list">${rows.map(({ name, code }) => `
+      <article class="card">
+        <div class="card-main"><h3>${esc(name || "Untitled tournament")}</h3></div>
+        <button type="button" class="btn btn-ghost" data-entry="${esc(code)}">View lineup</button>
+      </article>`).join("")}</div>` : `<p class="muted">${entries.length
+      ? "No joined tournaments match that search." : "No joined tournaments yet."}</p>`;
+    for (const button of container.querySelectorAll("[data-entry]")) {
+      button.onclick = () => onOpen(button.dataset.entry);
+    }
+  }, () => {
+    container.innerHTML = '<p class="muted" role="alert">Could not load joined tournaments.</p>';
   });
 }
 
@@ -203,7 +221,7 @@ export function renderHostedTournaments(main, { modal, toast, decks = [], eventI
   });
 }
 
-function openPlayerLineup(modal, decks) {
+export function openPlayerLineup(modal, decks, selectedCode) {
   const form = document.createElement("form");
   form.className = "entry-form";
   form.innerHTML = `
@@ -274,6 +292,7 @@ function openPlayerLineup(modal, decks) {
       return;
     }
     entry.replaceChildren(...entries.map(({ name, code }) => new Option(name, code)));
+    if (entries.some(({ code }) => code === selectedCode)) entry.value = selectedCode;
     entry.disabled = false;
     return loadEntry();
   }).catch((error) => { status.textContent = error.message; });
@@ -443,10 +462,11 @@ function renderRegistration(main, event, { back, toast }) {
         <p data-roster-status class="muted">Loading roster…</p>
         <ol data-roster></ol>
         <form class="entry-form" data-add-player>
-          <label class="field"><span>Player’s friend code</span>
-            <input name="friendCode" maxlength="6" required autocomplete="off" autocapitalize="characters">
+          <label class="field"><span>Blader name</span>
+            <input name="bladerName" minlength="2" maxlength="80" required autocomplete="off">
           </label>
-          <div class="form-actions"><button class="btn btn-ghost">Add account</button></div>
+          <div class="form-actions"><button class="btn btn-ghost">Search players</button></div>
+          <div class="card-list" data-player-results aria-live="polite"></div>
         </form>
         <p role="alert" class="muted" data-error hidden></p>
         <div class="form-actions"><button type="button" class="btn btn-primary" data-start disabled>Start tournament</button></div>
@@ -501,16 +521,52 @@ function renderRegistration(main, event, { back, toast }) {
     renderStartButton();
   });
 
+  const results = form.querySelector("[data-player-results]");
+  const input = form.elements.bladerName;
+  let searchVersion = 0;
+  input.oninput = () => { searchVersion++; results.replaceChildren(); };
   form.onsubmit = async (e) => {
     e.preventDefault();
     const button = form.querySelector("button");
+    const version = ++searchVersion;
     button.disabled = true;
     error.hidden = true;
+    results.textContent = "Searching…";
     try {
-      const result = await addAccount(code, form.elements.friendCode.value);
-      form.reset();
-      toast(result.joined ? "Player added." : "That player is already registered.");
+      const players = await findBladers(input.value);
+      if (version !== searchVersion || !form.isConnected) return;
+      results.replaceChildren();
+      if (!players.length) results.textContent = "No matching blader names.";
+      for (const { name, uid, region } of players) {
+        const card = document.createElement("article");
+        card.className = "card";
+        const label = document.createElement("div");
+        label.className = "card-main";
+        label.textContent = [name, region, `Account …${uid.slice(-6)}`].filter(Boolean).join(" · ");
+        const add = document.createElement("button");
+        add.type = "button";
+        add.className = "btn btn-ghost";
+        add.textContent = "Add player";
+        add.setAttribute("aria-label", `Add ${label.textContent}`);
+        add.onclick = async () => {
+          add.disabled = true;
+          error.hidden = true;
+          try {
+            const result = await addAccount(code, uid);
+            add.textContent = "Added";
+            toast(result.joined ? "Player added." : "That player is already registered.");
+          } catch (err) {
+            error.textContent = err.message;
+            error.hidden = false;
+            add.disabled = false;
+          }
+        };
+        card.append(label, add);
+        results.append(card);
+      }
     } catch (err) {
+      if (version !== searchVersion || !form.isConnected) return;
+      results.replaceChildren();
       error.textContent = err.message;
       error.hidden = false;
     } finally {

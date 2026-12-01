@@ -19,7 +19,7 @@ import * as catalog from "./catalog.js";
 import * as challonge from "./challonge.js";
 import * as sharecard from "./sharecard.js";
 import * as decks from "./decks.js";
-import { renderHostedTournaments, leaveHostedTournaments, mountHostedTournamentList, openJoinTournament } from "./hosted-tournaments.js";
+import { renderHostedTournaments, leaveHostedTournaments, mountHostedTournamentList, mountJoinedTournamentList, openPlayerLineup, openJoinTournament } from "./hosted-tournaments.js";
 import {
   FINISHES, finishLabel, finishPts,
   matchScore, matchResult, ordinal, groupRecord, streaks, achievements,
@@ -997,11 +997,19 @@ function updateTabBadges() {
   tab.classList.toggle("has-badge", n > 0);
 }
 
-let stopHostedTournamentList;
+function tournamentDecks() {
+  return state.decks.map((deck) => ({
+    name: deck.name, combos: (deck.combos ?? []).filter((combo) => decks.comboKeys(combo).some(([key]) => combo[key]))
+      .map((combo) => [...decks.comboKeys(combo).slice(0, -2).map(([key]) => combo[key]).filter(Boolean),
+        combo.ratchet || (decks.ratchetIntegrated(combo, catalogPart) ? "Integrated" : ""), combo.bit].join(" · ")),
+  }));
+}
+
+let stopTournamentLists;
 
 function render(hostedEventId) {
-  stopHostedTournamentList?.();
-  stopHostedTournamentList = undefined;
+  stopTournamentLists?.();
+  stopTournamentLists = undefined;
   const main = $("#main");
   updateTabBadges();
   if (!state.loaded || state.view !== "hosted") leaveHostedTournaments();
@@ -1010,11 +1018,7 @@ function render(hostedEventId) {
   ({
     dashboard: renderDashboard,
     tournaments: renderTournaments,
-    hosted: () => renderHostedTournaments(main, { modal, toast, eventId: hostedEventId, decks: state.decks.map((deck) => ({
-      name: deck.name, combos: (deck.combos ?? []).filter((combo) => decks.comboKeys(combo).some(([key]) => combo[key]))
-        .map((combo) => [...decks.comboKeys(combo).slice(0, -2).map(([key]) => combo[key]).filter(Boolean),
-          combo.ratchet || (decks.ratchetIntegrated(combo, catalogPart) ? "Integrated" : ""), combo.bit].join(" · ")),
-    })) }),
+    hosted: () => renderHostedTournaments(main, { modal, toast, eventId: hostedEventId, decks: tournamentDecks() }),
     matches: renderMatches,
     collection: renderCollection,
     decks: renderDecks,
@@ -1812,6 +1816,10 @@ function renderTournaments(main) {
       <h2 id="hosted-tournaments-heading">Hosted tournaments</h2>
       <div id="hosted-tournament-list"></div>
     </section>
+    <section class="panel" aria-labelledby="joined-tournaments-heading">
+      <h2 id="joined-tournaments-heading">Joined tournaments</h2>
+      <div id="joined-tournament-list"></div>
+    </section>
     <section aria-labelledby="logged-tournaments-heading">
       <h2 id="logged-tournaments-heading">Logged tournaments</h2>
     ${all.length === 0 ? `<div class="empty">No logged tournaments yet.</div>`
@@ -1839,9 +1847,13 @@ function renderTournaments(main) {
     </div>`}
     </section>
   `;
-  stopHostedTournamentList = mountHostedTournamentList(
+  const stopHosted = mountHostedTournamentList(
     $("#hosted-tournament-list", main), q, (id) => switchView("hosted", id)
   );
+  const stopJoined = mountJoinedTournamentList(
+    $("#joined-tournament-list", main), q, (code) => openPlayerLineup(modal, tournamentDecks(), code)
+  );
+  stopTournamentLists = () => { stopHosted(); stopJoined(); };
   $("#add-tournament").addEventListener("click", () => tournamentForm());
   $("#import-challonge").addEventListener("click", () => challongeImport());
   $$("[data-edit]", main).forEach((b) =>
@@ -4732,8 +4744,8 @@ if (!isConfigured) {
       state.loaded = false;
       state.deckDraft = null;
       leaveHostedTournaments();
-      stopHostedTournamentList?.();
-      stopHostedTournamentList = undefined;
+      stopTournamentLists?.();
+      stopTournamentLists = undefined;
       $("#shell").hidden = true;
       // keep the auth card up if the user was mid sign-in, else show landing
       if (tournamentInvite()) showAuth("signin");
