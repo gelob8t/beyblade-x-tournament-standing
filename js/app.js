@@ -21,6 +21,7 @@ import * as sharecard from "./sharecard.js";
 import * as decks from "./decks.js";
 import { openPlayerCheckInPass } from "./check-in.js";
 import { openPublicEvents } from "./public-events.js";
+import { openHostedPlayerRecords } from "./hosted-player-records.js";
 import { bindMatchAlertControls, watchBackgroundMatchAlerts } from "./match-alerts.js";
 import { mountVenueDisplay, venueEventId } from "./venue-display.js";
 import { watchMyTournamentEntries, watchTournamentRegistration } from "./tournament-registration.js";
@@ -1182,7 +1183,10 @@ function renderDashboard(main) {
       </section>
       <section class="panel"><h2>Upcoming joined events</h2><div id="dashboard-upcoming-events">
         <p class="muted" role="status">Loading joined events…</p></div>
-        <div class="form-actions"><button type="button" class="btn btn-ghost btn-sm" id="dashboard-waitlists">My waitlists and ballots</button></div>
+        <div class="form-actions">
+          <button type="button" class="btn btn-ghost btn-sm" id="dashboard-waitlists">My waitlists and ballots</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="dashboard-hosted-records">Hosted tournament records</button>
+        </div>
       </section>
     </div>
 
@@ -1213,6 +1217,7 @@ function renderDashboard(main) {
   bindMatchAlertControls($("#match-alert-toggle", main), $("#match-alert-status", main), auth.currentUser.uid);
   stopDashboardEvents = mountDashboardEvents($("#dashboard-upcoming-events", main));
   $("#dashboard-waitlists", main).onclick = () => openMyWaitlists(modal);
+  $("#dashboard-hosted-records", main).onclick = () => openHostedPlayerRecords(modal);
   wireFeedClicks(main);
   $("#share-stats").addEventListener("click", () => shareStatsCard());
   const gs = $("#go-stats");

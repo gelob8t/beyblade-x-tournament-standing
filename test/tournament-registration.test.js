@@ -1,12 +1,27 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  buildRegisteredTournament, DEFAULT_POINTS, normalizeManualPlayers, queue,
+  buildRegisteredTournament, DEFAULT_POINTS, hostedPlayerRecords, normalizeManualPlayers, queue,
 } from "../js/tournament.js";
 
 test("guest names are trimmed and duplicates are rejected for registration", () => {
   assert.deepEqual(normalizeManualPlayers([" Alice ", "", "  ", "Bea"]), ["Alice", "Bea"]);
   assert.throws(() => normalizeManualPlayers(["Alice", "alice"]), /different name/);
+});
+
+test("private hosted records count played matches across phases and skip guests and byes", () => {
+  const event = { playerUids: ["alice", null, "cam"], champion: 2, matches: [
+    { a: 0, b: null, winner: 0 },
+    { a: 0, b: 1, winner: 0 },
+    { a: 0, b: 2, winner: 2, phase: "cut" },
+    { a: 1, b: 2, winner: null },
+  ] };
+  assert.deepEqual(hostedPlayerRecords(event), [
+    { uid: "alice", player: 0, champion: false, wins: 1, losses: 1 },
+    { uid: "cam", player: 2, champion: true, wins: 1, losses: 0 },
+  ]);
+  assert.deepEqual(hostedPlayerRecords({ ...event, champion: null }), []);
+  assert.deepEqual(hostedPlayerRecords({ ...event, playerUids: undefined }), []);
 });
 
 test("registered accounts retain identity and duplicate display names are distinguished in the bracket", () => {

@@ -13,6 +13,26 @@ service cloud.firestore {
       allow read, write: if signedIn() && request.auth.uid == userId;
     }
 
+    match /hostedPlayerRecords/{playerUid}/events/{recordId} {
+      allow read: if signedIn() && playerUid == request.auth.uid;
+      allow create: if signedIn() && validRecord();
+
+      function validRecord() {
+        let row = request.resource.data;
+        let event = getAfter(/databases/$(database)/documents/users/$(request.auth.uid)/hostedTournaments/$(row.eventId)).data;
+        return row.keys().hasOnly(['eventId', 'name', 'format', 'player', 'wins', 'losses', 'champion', 'publishedAt'])
+          && recordId == request.auth.uid + '_' + row.eventId
+          && !event.get('draft', false) && event.champion is int && event.recordsPublishedAt == request.time
+          && row.publishedAt == request.time
+          && row.player is int && row.player >= 0 && row.player < event.playerUids.size()
+          && event.playerUids[row.player] == playerUid
+          && row.name == event.name && row.format == event.format
+          && row.champion == (row.player == event.champion)
+          && row.wins is int && row.wins >= 0
+          && row.losses is int && row.losses >= 0 && row.wins + row.losses <= event.matches.size();
+      }
+    }
+
     function streamOwnerPath(token) {
       return /databases/$(database)/documents/streamOverlayOwners/$(token);
     }

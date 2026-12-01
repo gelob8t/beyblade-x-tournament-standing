@@ -12,6 +12,7 @@ import {
 } from "./tournament-registration.js";
 import { mountPassCheckIn, openCheckInAssignments, openCheckInStaff, passCheckInFields } from "./check-in.js";
 import { openPublicEventSettings } from "./public-events.js";
+import { writeHostedPlayerRecords } from "./hosted-player-records.js";
 import { streamProjection } from "./stream-projection.js";
 import {
   FORMATS, DEFAULT_POINTS, FINISH_LABELS, standings, queue,
@@ -132,6 +133,17 @@ export function renderHostedTournaments(main, { modal, toast, decks = [], eventI
         back() { currentId = null; draw(); },
         editGuests() { openGuestLineups(event, modal, mutate); },
         showStats() { openTournamentStats(owner, event, modal); },
+        async publishRecords() {
+          const ref = doc(db, "users", owner, HOSTED_COLLECTION, event.id);
+          await runTransaction(db, async (transaction) => {
+            const latest = (await transaction.get(ref)).data();
+            if (!latest || latest.draft) throw new Error("Tournament unavailable.");
+            if (writeHostedPlayerRecords(transaction, owner, event.id, latest)) {
+              transaction.update(ref, { recordsPublishedAt: latest.recordsPublishedAt });
+            }
+          });
+          toast("Player records shared with participants.");
+        },
         streamOverlay() { openStreamSettings(owner, event, modal); },
         editStadiums() { openStadiumSettings(event, modal, mutate, toast); },
         assignJudge(stadium) { openJudgeAssignment(event, stadium, modal, mutate, toast, getFriendCards); },
@@ -249,6 +261,7 @@ export function renderHostedTournaments(main, { modal, toast, decks = [], eventI
           transaction.set(doc(db, "streamOverlays", overlay.token), projection);
         }
       }
+      if (result) writeHostedPlayerRecords(transaction, owner, eventId, event);
       transaction.update(ref, event);
       updateLineupPhase(transaction, event, previousPhase);
       const noticeRef = (uid, match) => doc(db, "matchCalls", uid, "items", `${owner}_${eventId}_${match.id}`);
@@ -1229,7 +1242,7 @@ function openStreamSettings(owner, event, modal) {
   modal.open("Stream overlay", form);
 }
 
-function renderEvent(main, event, { back, editStadiums, editGuests, showStats, streamOverlay, score, assignJudge, setAutoDispatch, mutate, toast }) {
+function renderEvent(main, event, { back, editStadiums, editGuests, showStats, publishRecords, streamOverlay, score, assignJudge, setAutoDispatch, mutate, toast }) {
   const existing = main.querySelector("[data-host-event]");
   const round = existing?.dataset.hostEvent === event.id
     ? existing.querySelector('[data-round-select][data-follow-current="false"]')?.value
@@ -1267,7 +1280,10 @@ function renderEvent(main, event, { back, editStadiums, editGuests, showStats, s
       <button type="button" class="btn btn-ghost btn-sm" data-stream-overlay>Stream overlay</button>
     </nav>
     <div class="host-layout" data-host-event="${esc(event.id)}">
-      ${event.champion === null ? "" : `<section class="panel"><h2>Champion</h2><p>${esc(event.players[event.champion])}</p></section>`}
+      ${event.champion == null ? "" : `<section class="panel"><h2>Champion</h2><p>${esc(event.players[event.champion])}</p>
+        ${event.recordsPublishedAt ? '<p class="muted">Player records shared with participants.</p>'
+          : event.playerUids?.some(Boolean) ? '<button type="button" class="btn btn-ghost" data-publish-records>Share player records</button>' : ""}
+      </section>`}
       <div class="host-console-live">
       <section class="panel host-console-target" id="host-stadiums" tabindex="-1" aria-labelledby="host-stadiums-title">
         <div class="host-section-head"><h2 id="host-stadiums-title">Live stadium board</h2>
@@ -1349,6 +1365,13 @@ function renderEvent(main, event, { back, editStadiums, editGuests, showStats, s
   const guestButton = main.querySelector("[data-guest-lineups]");
   if (guestButton) guestButton.onclick = editGuests;
   main.querySelector("[data-tournament-stats]").onclick = showStats;
+  const recordsButton = main.querySelector("[data-publish-records]");
+  if (recordsButton) recordsButton.onclick = async () => {
+    recordsButton.disabled = true;
+    try { await publishRecords(); }
+    catch (error) { toast(error.message || "Could not share player records.", "warn"); }
+    finally { recordsButton.disabled = false; }
+  };
   main.querySelector("[data-stream-overlay]").onclick = streamOverlay;
   main.querySelector("[data-back]").onclick = back;
   main.querySelector("[data-edit-stadiums]").onclick = editStadiums;

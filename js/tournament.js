@@ -392,6 +392,20 @@ export function validateTournamentLineup(lineup, rules) {
   }
 }
 
+export function hostedPlayerRecords(event) {
+  if (event.champion == null) return [];
+  const records = event.playerUids?.map((uid, player) => uid
+    ? { uid, player, champion: event.champion === player, wins: 0, losses: 0 } : null) ?? [];
+  for (const { a, b, winner } of event.matches) {
+    if (b == null || winner == null) continue;
+    const won = records[winner];
+    const lost = records[winner === a ? b : a];
+    if (won) won.wins++;
+    if (lost) lost.losses++;
+  }
+  return records.filter(Boolean);
+}
+
 export function tournamentGameStats(event, logs) {
   const players = event.players.map((name) => ({ name, wins: 0, losses: 0, finishes: {}, combos: new Map() }));
   for (const { matchId, games } of logs) {

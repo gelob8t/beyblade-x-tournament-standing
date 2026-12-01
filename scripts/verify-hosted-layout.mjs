@@ -22,6 +22,7 @@ const html = `<!doctype html><meta name="viewport" content="width=device-width, 
     import { openPublicEvents } from "/js/public-events.js";
     import { openPlayerCheckInPass } from "/js/check-in.js";
     import { mountVenueDisplay } from "/js/venue-display.js";
+    import { openHostedPlayerRecords } from "/js/hosted-player-records.js";
     const main = document.querySelector("main");
     let modalCleanup;
     const options = { modal: {
@@ -49,6 +50,7 @@ const html = `<!doctype html><meta name="viewport" content="width=device-width, 
     };
     window.closeTestVenue = () => stopVenue?.();
     window.openTestWaitlists = () => openMyWaitlists(options.modal);
+    window.openTestRecords = () => openHostedPlayerRecords(options.modal);
     window.closeTestModal = () => options.modal.close();
     window.openTestPublicEvents = (signedIn) => openPublicEvents(options.modal,
       signedIn ? (code) => openJoinTournament(options.modal, code) : undefined);
@@ -75,6 +77,11 @@ const firebase = `
   const waitlistInbox = new Map();
   const passes = new Map();
   const overlays = new Map();
+  const hostedRecords = new Map();
+  window.linkTestFinalPlayer = () => {
+    const player = event.matches.find((match) => match.table === 1 && match.winner === null).a;
+    event.playerUids = event.players.map((_, i) => i === player ? "record-player" : null);
+  };
   window.readTestOverlay = (token) => overlays.get(token);
   export const isConfigured = true;
   const checkInCode = "BCDEFGHJKLMN";
@@ -100,7 +107,8 @@ const firebase = `
   export const db = {};
   export const collection = (...path) => path.at(-1) === "players" && path[0]?.checkInLobby
     ? "check-in-roster" : path[1] === "checkInAssignments" ? { staffInboxFor: path[2] }
-    : path[1] === "tournamentWaitlists" ? { waitlistInboxFor: path[2] } : path.at(-1);
+    : path[1] === "tournamentWaitlists" ? { waitlistInboxFor: path[2] }
+    : path[1] === "hostedPlayerRecords" ? { recordsFor: path[2] } : path.at(-1);
   export const where = (...args) => args;
   export const limit = () => {};
   export const startAfter = () => {};
@@ -119,11 +127,12 @@ const firebase = `
     ballotDraw: path[1] === "ballot",
     venueOwner: path[1] === "users" && path[3] === "hostedTournaments" ? path[2] : null,
     overlayToken: path[1] === "streamOverlays" ? path[2] : null,
+    recordUid: path[1] === "hostedPlayerRecords" ? path[2] : null,
   });
   export const orderBy = () => {};
   export const query = (source, filter) => {
     if (source === "check-in-roster") return filter?.[0] === "checkInPass" ? { pass: filter[2] } : source;
-    return ["bladerDirectory", "publicTournamentEvents", "waitlist"].includes(source) ? source : undefined;
+    return source?.recordsFor || ["bladerDirectory", "publicTournamentEvents", "waitlist"].includes(source) ? source : undefined;
   };
   const lobby = { open: false, lineupPhase: "qualifying" };
   const player = { lineup: [] };
@@ -160,6 +169,8 @@ const firebase = `
     : source?.staffInboxFor
     ? { docs: staffInbox.has(source.staffInboxFor)
         ? [{ id: checkInCode, data: () => staffInbox.get(source.staffInboxFor) }] : [] }
+    : source?.recordsFor
+    ? { docs: hostedRecords.has(source.recordsFor) ? [{ data: () => hostedRecords.get(source.recordsFor) }] : [] }
     : source?.waitlistInboxFor
     ? { docs: waitlistInbox.has(source.waitlistInboxFor)
         ? [{ id: checkInCode, data: () => waitlistInbox.get(source.waitlistInboxFor) }] : [] }
@@ -180,6 +191,7 @@ const firebase = `
         if (ref.publicCode) publicEvent = value;
         if (ref.ballotDraw) ballotDraw = value;
         if (ref.overlayToken) overlays.set(ref.overlayToken, value);
+        if (ref.recordUid) hostedRecords.set(ref.recordUid, value);
         if (ref.waitUid) waitlist.set(ref.waitUid, value);
         if (ref.waitlistInboxFor) waitlistInbox.set(ref.waitlistInboxFor, value);
         if (ref.checkInPlayer) roster.set(ref.checkInPlayer, value);
@@ -464,7 +476,10 @@ try {
       await modal.getByRole("button", { name: "Burst +2", exact: true }).first().click();
       await modal.getByRole("button", { name: "Submit to host" }).click();
       await page.waitForFunction(() => !document.querySelector("#modal").children.length);
-      await page.evaluate(() => window.switchTestAccount("host", "open"));
+      await page.evaluate(() => {
+        window.linkTestFinalPlayer();
+        window.switchTestAccount("host", "open");
+      });
       await stadium.getByRole("button", { name: "Review / score" }).click();
       await modal.getByText("Review the judge’s submitted score before saving.").waitFor();
       await modal.getByRole("button", { name: "Save result" }).click();
@@ -479,6 +494,20 @@ try {
         assert.equal(await page.evaluate((token) => window.readTestOverlay(token), overlayToken), undefined);
         await page.evaluate(() => window.closeTestModal());
       }
+      await page.getByText("Player records shared with participants.", { exact: true }).waitFor();
+      await page.evaluate(() => {
+        window.switchTestAccount("record-player");
+        window.openTestRecords();
+      });
+      await modal.getByRole("heading", { name: "Championship", exact: true }).waitFor();
+      await modal.getByText("Champion", { exact: true }).waitFor();
+      assert.match(await modal.innerText(), /Swiss \+ Top Cut · \d+ wins · \d+ losses/);
+      await page.evaluate(() => {
+        window.switchTestAccount("judge-account");
+        window.openTestRecords();
+      });
+      await modal.getByText("You have no completed hosted tournament records yet.", { exact: true }).waitFor();
+      await page.evaluate(() => window.closeTestModal());
       console.log(`Hosted tournament layout and match calls passed at ${width}px.`);
       if (width === 390) {
         await page.evaluate(() => window.switchTestAccount("casey", "registration"));
