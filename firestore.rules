@@ -13,6 +13,23 @@ service cloud.firestore {
       allow read, write: if signedIn() && request.auth.uid == userId;
     }
 
+    match /tournamentAudit/{ownerUid}/events/{eventId}/entries/{entryId} {
+      allow list: if signedIn() && request.auth.uid == ownerUid && request.query.limit <= 30;
+      allow create: if signedIn() && request.auth.uid == ownerUid
+        && existsAfter(/databases/$(database)/documents/users/$(ownerUid)/hostedTournaments/$(eventId))
+        && validAuditEntry();
+
+      function validAuditEntry() {
+        let entry = request.resource.data;
+        return entry.keys().hasOnly(['action', 'at', 'match', 'stadium'])
+          && entry.at == request.time
+          && entry.action in ['created', 'started', 'completed', 'called', 'returned', 'sides-swapped',
+            'result-saved', 'stadiums-edited', 'judge-assigned', 'judge-removed', 'auto-enabled', 'auto-disabled']
+          && (entry.match == null || (entry.match is int && entry.match >= 1 && entry.match <= 1024))
+          && (entry.stadium == null || (entry.stadium is int && entry.stadium >= 1 && entry.stadium <= 16));
+      }
+    }
+
     match /hostedPlayerRecords/{playerUid}/events/{recordId} {
       allow read: if signedIn() && playerUid == request.auth.uid;
       allow create: if signedIn() && validRecord();
