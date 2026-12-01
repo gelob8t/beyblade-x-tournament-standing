@@ -178,12 +178,20 @@ try {
       assert.equal(sizing.tableScrolls, width < 700);
       assert.match(await page.locator(".host-event-head").innerText(), /First to 5 points/);
       await page.getByRole("checkbox", { name: "Voice calls on this device" }).check();
-      await page.getByRole("button", { name: "Call match" }).first().click();
+      const stadium = page.getByRole("article", { name: "Stadium 1" });
+      await stadium.getByText("Available", { exact: true }).waitFor();
+      await stadium.getByRole("button", { name: "Call next match to Stadium 1" }).click();
+      await stadium.getByText("Called", { exact: true }).waitFor();
+      await stadium.getByRole("button", { name: "Score match" }).waitFor();
       await page.waitForFunction(() => window.calls.length === 1);
       const first = await page.evaluate(() => window.calls[0]);
       assert.match(first, /^.+ and .+, please report to Stadium 1\.$/);
       await page.getByRole("button", { name: "Announce again" }).click();
       assert.deepEqual(await page.evaluate(() => window.calls), [first, first]);
+      await stadium.getByRole("button", { name: "Return to queue" }).click();
+      await stadium.getByText("Available", { exact: true }).waitFor();
+      await page.getByRole("button", { name: "Call match", exact: true }).first().click();
+      await stadium.getByText("Called", { exact: true }).waitFor();
       console.log(`Hosted tournament layout and match calls passed at ${width}px.`);
     } finally {
       await page.close();
