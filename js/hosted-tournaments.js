@@ -819,7 +819,7 @@ function renderEvent(main, event, { back, editStadiums, editGuests, showStats, s
               <span class="chip${match ? " chip--accent" : ""}">${match ? "Called" : "Available"}</span>
             </div>
             ${stadium.name ? `<p class="muted">${esc(OFFICIAL_ROLES[stadium.role])} ${esc(stadium.name)}</p>` : ""}
-            ${match ? `<p><strong>${esc(event.players[match.a])} vs ${esc(event.players[match.b])}</strong></p>
+            ${match ? `<p><strong>${sidesLabel(event, match)}</strong></p>
               <p class="muted">${esc(match.lane)} · Round ${match.round}</p>
               <div class="head-actions host-queue-actions">
               ${canSpeak ? `<button type="button" class="btn btn-ghost" data-announce="${match.id}">Announce again</button>` : ""}
