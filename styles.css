@@ -1080,3 +1080,10 @@ fieldset.host-fields { border: 1px solid var(--line); border-radius: 8px; }
 .host-round li > * { display: block; }
 .host-score-buttons { display: grid; gap: .35rem; }
 .host-score h3 { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem; }
+.host-section-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .5rem; }
+.host-stadium-list { list-style: none; padding: 0; margin: .5rem 0 0; }
+.host-stadium-list li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem .75rem; padding: .4rem 0; }
+.host-stadium-fields { display: grid; gap: .5rem; }
+.host-call { align-items: end; }
+.host-call .field { min-width: 0; }
+.host-call select { width: 100%; }

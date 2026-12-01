@@ -4,7 +4,8 @@ import {
 import { create } from "./store.js";
 import {
   FORMATS, DEFAULT_POINTS, FINISH_LABELS, createTournament, standings, queue,
-  changeTable, tally, recordResult,
+  MAX_STADIUMS, OFFICIAL_ROLES, stadiums, configureStadiums, matchSides,
+  changeTable, swapSides, tally, recordResult,
 } from "./tournament.js";
 
 const COLLECTION = "hostedTournaments";
@@ -48,6 +49,7 @@ export function renderHostedTournaments(main, { modal, toast }) {
     if (event) {
       renderEvent(main, event, {
         back() { currentId = null; draw(); },
+        editStadiums() { openStadiumSettings(event, modal, mutate, toast); },
         score(match) { openScorer(event, match, modal, mutate, toast); },
         mutate,
         toast,
@@ -126,7 +128,7 @@ function openSetup(modal, toast, onCreate) {
       <label class="field"><span>Top Cut size</span><select name="cut">
         ${[2, 4, 8, 16].map((size) => `<option>${size}</option>`).join("")}
       </select></label>
-      ${numberField("tables", "Tables", 1, 16)}
+      ${numberField("tables", "Number of stadiums", 1, MAX_STADIUMS)}
       ${numberField("target", "Points to win a match", 4, 99)}
     </div>
     <fieldset class="host-fields"><legend>Points per finish</legend>
@@ -185,6 +187,78 @@ function openSetup(modal, toast, onCreate) {
   modal.open("Create tournament", form);
 }
 
+function stadiumLabel(stadium) {
+  return `Stadium ${stadium.number}${stadium.name ? ` · ${OFFICIAL_ROLES[stadium.role]} ${stadium.name}` : ""}`;
+}
+
+function openStadiumSettings(event, modal, mutate, toast) {
+  const original = stadiums(event);
+  const settings = original.map((stadium) => ({ ...stadium }));
+  const form = document.createElement("form");
+  form.className = "entry-form";
+  form.innerHTML = `
+    ${numberField("count", "Number of stadiums", settings.length, MAX_STADIUMS)}
+    <div class="host-stadium-fields" data-officials></div>
+    <p class="muted" role="alert" data-error hidden></p>
+    <div class="form-actions"><button class="btn btn-primary">Save stadiums</button></div>`;
+
+  const count = form.elements.count;
+  const rows = form.querySelector("[data-officials]");
+  function draw() {
+    if (!count.validity.valid) return;
+    const total = Number(count.value);
+    while (rows.children.length > total) rows.lastElementChild.remove();
+    for (let index = rows.children.length; index < total; index++) {
+      const stadium = settings[index] ??= { name: "", role: "referee" };
+      const row = document.createElement("fieldset");
+      row.className = "host-fields";
+      row.innerHTML = `
+        <legend>Stadium ${index + 1}</legend>
+        <label class="field"><span>Role</span><select>
+          ${Object.entries(OFFICIAL_ROLES).map(([value, label]) => `
+            <option value="${value}" ${stadium.role === value ? "selected" : ""}>${label}</option>`).join("")}
+        </select></label>
+        <label class="field"><span>Official name (optional)</span>
+          <input maxlength="80" value="${esc(stadium.name)}">
+        </label>`;
+      row.querySelector("select").onchange = (e) => { stadium.role = e.target.value; };
+      row.querySelector("input").oninput = (e) => { stadium.name = e.target.value; };
+      rows.append(row);
+    }
+  }
+
+  count.oninput = draw;
+  draw();
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const button = form.querySelector("button");
+    const error = form.querySelector("[data-error]");
+    const saved = settings.slice(0, Number(count.value)).map((stadium) => ({ ...stadium }));
+    button.disabled = true;
+    error.hidden = true;
+    try {
+      await mutate(event.id, (latest) => {
+        if (JSON.stringify(stadiums(latest)) !== JSON.stringify(original)) {
+          throw new Error("Stadium settings have changed. Reopen settings to edit the latest assignments.");
+        }
+        configureStadiums(latest, saved);
+      });
+      if (form.isConnected && !form.closest("[hidden]")) modal.close();
+      toast("Stadiums saved.");
+    } catch (err) {
+      error.textContent = err.message;
+      error.hidden = false;
+    } finally {
+      button.disabled = false;
+    }
+  };
+  modal.open("Edit stadiums", form);
+}
+
+function sidesLabel(event, match) {
+  return matchSides(match).map(({ label, player }) => `${label} side: ${esc(event.players[player])}`).join(" · ");
+}
+
 function standingsTable(event, title, phase) {
   const swiss = phase === "qualifying" && event.format.startsWith("swiss");
   return `<section class="panel"><h2>${title}</h2>
@@ -214,18 +288,21 @@ function bracket(event, queued) {
       <section class="host-round"><h3>${esc(round)}</h3>
       <ul>${matches.map((match) => `
         <li>
-          <span>${esc(event.players[match.a])}${match.b === null ? " · Bye" : ` vs ${esc(event.players[match.b])}`}</span>
+          <span>${match.b === null ? `${esc(event.players[match.a])} · Bye`
+            : match.table !== null || match.winner !== null ? sidesLabel(event, match)
+              : `${esc(event.players[match.a])} vs ${esc(event.players[match.b])}`}</span>
           <small class="muted">${match.b === null ? "" : match.winner !== null
-            ? `${match.scoreA}–${match.scoreB} · ${esc(event.players[match.winner])} wins`
-            : match.table !== null ? `Table ${match.table}` : queuedIds.has(match.id) ? "Queued" : "Upcoming"}</small>
+            ? `${matchSides(match).map(({ scoreIndex }) => [match.scoreA, match.scoreB][scoreIndex]).join("–")} · ${esc(event.players[match.winner])} wins${match.playedAtStadium ? ` · Stadium ${match.playedAtStadium}` : ""}`
+            : match.table !== null ? `Stadium ${match.table}` : queuedIds.has(match.id) ? "Queued" : "Upcoming"}</small>
         </li>`).join("")}</ul></section>`).join("")}</div>
   </section>`;
 }
 
-function renderEvent(main, event, { back, score, mutate, toast }) {
+function renderEvent(main, event, { back, editStadiums, score, mutate, toast }) {
   const queued = queue(event);
   const occupied = new Set(queued.map((match) => match.table));
-  const free = Array.from({ length: event.tables }, (_, index) => index + 1).filter((table) => !occupied.has(table));
+  const stations = stadiums(event);
+  const free = stations.filter(({ number }) => !occupied.has(number));
   const phase = event.phase === "cut" ? "Top Cut" : event.phase === "elimination" ? "Elimination" : "Qualifying";
   main.innerHTML = `
     <div class="view-head"><div><h1>${esc(event.name)}</h1>
@@ -233,20 +310,37 @@ function renderEvent(main, event, { back, score, mutate, toast }) {
     </div><button type="button" class="btn btn-ghost" data-back>All hosted tournaments</button></div>
     <div class="host-layout">
       ${event.champion === null ? "" : `<section class="panel"><h2>Champion</h2><p>${esc(event.players[event.champion])}</p></section>`}
+      <section class="panel">
+        <div class="host-section-head"><h2>Stadiums</h2>
+          <button type="button" class="btn btn-ghost" data-edit-stadiums>Edit stadiums</button>
+        </div>
+        <ul class="host-stadium-list">${stations.map((stadium) => `<li>
+          <strong>${esc(stadiumLabel(stadium))}</strong>
+          <span class="muted">${occupied.has(stadium.number) ? "In use" : "Available"}${stadium.name ? "" : " · No official assigned"}</span>
+        </li>`).join("")}</ul>
+      </section>
       <section class="panel"><h2>Match queue</h2>
         ${queued.length ? queued.slice().sort((a, b) =>
           (a.table ?? Infinity) - (b.table ?? Infinity)).map((match) => `
           <div class="host-queue-row">
-            <div><strong>${esc(event.players[match.a])} vs ${esc(event.players[match.b])}</strong>
-            <p class="muted">${match.lane} · Round ${match.round}${match.table === null ? "" : ` · Table ${match.table}`}</p></div>
+            <div><strong>${match.table === null
+              ? `${esc(event.players[match.a])} vs ${esc(event.players[match.b])}`
+              : sidesLabel(event, match)}</strong>
+            <p class="muted">${match.lane} · Round ${match.round}${match.table === null ? ""
+              : ` · ${esc(stadiumLabel(stations[match.table - 1]))}`}</p></div>
             ${match.table !== null ? `<div class="head-actions">
+              <button type="button" class="btn btn-ghost" data-swap="${match.id}">Swap sides</button>
               <button type="button" class="btn btn-ghost" data-release="${match.id}">Return to queue</button>
               <button type="button" class="btn btn-primary" data-score="${match.id}">Score match</button>
-            </div>` : free.length ? `<form class="head-actions" data-assign="${match.id}">
-              <select name="table" aria-label="Table for ${esc(event.players[match.a])} vs ${esc(event.players[match.b])}">
-                ${free.map((table) => `<option value="${table}">Table ${table}</option>`).join("")}
-              </select><button class="btn btn-ghost">Call match</button>
-            </form>` : '<span class="muted">Waiting for a table</span>'}
+            </div>` : free.length ? `<form class="head-actions host-call" data-assign="${match.id}">
+              <label class="field"><span>Stadium</span><select name="stadium">
+                ${free.map((stadium) => `<option value="${stadium.number}">${esc(stadiumLabel(stadium))}</option>`).join("")}
+              </select></label>
+              <label class="field"><span>B side</span><select name="bSide">
+                ${[match.a, match.b].map((player, index) => `<option value="${index}" ${index === (match.bSide ?? 0) ? "selected" : ""}>${esc(event.players[player])}</option>`).join("")}
+              </select></label>
+              <button class="btn btn-ghost">Call match</button>
+            </form>` : '<span class="muted">Waiting for a stadium</span>'}
           </div>`).join("") : '<p class="muted">No matches in the queue.</p>'}
       </section>
       ${standingsTable(event, event.champion === null ? "Live standings" : "Final standings", event.phase)}
@@ -254,10 +348,11 @@ function renderEvent(main, event, { back, score, mutate, toast }) {
       ${bracket(event, queued)}
     </div>`;
   main.querySelector("[data-back]").onclick = back;
-  async function assign(id, table, button, expectedAssignment) {
+  main.querySelector("[data-edit-stadiums]").onclick = editStadiums;
+  async function runQueueAction(button, update) {
     button.disabled = true;
     try {
-      await mutate(event.id, (latest) => changeTable(latest, id, table, expectedAssignment));
+      await mutate(event.id, update);
     } catch (error) {
       toast(error.message, "err");
     } finally {
@@ -268,12 +363,19 @@ function renderEvent(main, event, { back, score, mutate, toast }) {
     form.onsubmit = (e) => {
       e.preventDefault();
       const match = queued.find(({ id }) => id === Number(form.dataset.assign));
-      assign(match.id, Number(form.elements.table.value), form.querySelector("button"), match.assignment);
+      const stadium = Number(form.elements.stadium.value);
+      const bSide = Number(form.elements.bSide.value);
+      runQueueAction(form.querySelector("button"), (latest) =>
+        changeTable(latest, match.id, stadium, match.assignment, bSide));
     };
   }
   for (const button of main.querySelectorAll("[data-release]")) {
     const match = queued.find(({ id }) => id === Number(button.dataset.release));
-    button.onclick = () => assign(match.id, null, button, match.assignment);
+    button.onclick = () => runQueueAction(button, (latest) => changeTable(latest, match.id, null, match.assignment));
+  }
+  for (const button of main.querySelectorAll("[data-swap]")) {
+    const match = queued.find(({ id }) => id === Number(button.dataset.swap));
+    button.onclick = () => runQueueAction(button, (latest) => swapSides(latest, match.id, match.assignment));
   }
   for (const button of main.querySelectorAll("[data-score]")) {
     button.onclick = () => score(queued.find(({ id }) => id === Number(button.dataset.score)));
@@ -283,16 +385,17 @@ function renderEvent(main, event, { back, score, mutate, toast }) {
 function openScorer(event, match, modal, mutate, toast) {
   const body = document.createElement("div");
   const games = [];
-  const names = [event.players[match.a], event.players[match.b]];
+  const sides = matchSides(match);
+  const stadium = stadiums(event)[match.table - 1];
   function draw() {
     const scores = tally(event, games);
     const complete = Math.max(...scores) >= event.target;
     body.innerHTML = `
-      <p class="muted">Table ${match.table} · First to ${event.target} points</p>
-      <div class="host-score">${names.map((name, side) => `
-        <section class="panel"><h3>${esc(name)} <span aria-live="polite">${scores[side]}</span></h3>
+      <p class="muted">${esc(stadiumLabel(stadium))} · First to ${event.target} points</p>
+      <div class="host-score">${sides.map(({ label, player, scoreIndex }) => `
+        <section class="panel"><h3>${label} side: ${esc(event.players[player])} <span aria-live="polite">${scores[scoreIndex]}</span></h3>
           <div class="host-score-buttons">${Object.entries(event.points).map(([finish, points]) => `
-            <button type="button" class="btn btn-ghost" data-side="${side}" data-finish="${finish}" ${complete ? "disabled" : ""}>
+            <button type="button" class="btn btn-ghost" data-side="${scoreIndex}" data-finish="${finish}" ${complete ? "disabled" : ""}>
               ${FINISH_LABELS[finish]} +${points}
             </button>`).join("")}</div>
         </section>`).join("")}

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  FORMATS, DEFAULT_POINTS, createTournament, queue, changeTable, recordResult, standings, tally,
+  FORMATS, DEFAULT_POINTS, createTournament, queue, changeTable, recordResult, standings, tally, stadiums, configureStadiums, matchSides, swapSides,
 } from "../js/tournament.js";
 
 function tournament(format, count, settings = {}) {
@@ -82,9 +82,9 @@ test("table assignments are exclusive and stale scoring attempts cannot save", (
   assert.throws(() => changeTable(event, second.id, 1, 0), /already in use/);
   changeTable(event, first.id, null, 1);
   changeTable(event, first.id, 1, 2);
-  assert.throws(() => recordResult(event, first.id, 1, winningGames(0)), /no longer/);
+  assert.throws(() => recordResult(event, first.id, 1, winningGames(0)), /stadium or player sides have changed/);
   recordResult(event, first.id, 3, winningGames(0));
-  assert.throws(() => recordResult(event, first.id, 3, winningGames(0)), /no longer/);
+  assert.throws(() => recordResult(event, first.id, 3, winningGames(0)), /stadium or player sides have changed/);
 });
 
 test("custom finish points use the target score and allow a winning finish to overshoot it", () => {
@@ -97,4 +97,46 @@ test("custom finish points use the target score and allow a winning finish to ov
   assert.throws(() => recordResult(event, match.id, 1, games.slice(0, 1)), /target score/);
   recordResult(event, match.id, 1, games);
   assert.equal(event.champion, match.a);
+});
+
+test("hosts can add stadiums and assign a referee or judge independently", () => {
+  const event = tournament("single", 4);
+  assert.deepEqual(stadiums(event), [
+    { number: 1, role: "referee", name: "" },
+    { number: 2, role: "referee", name: "" },
+  ]);
+  configureStadiums(event, [
+    { role: "referee", name: " Ana " }, { role: "judge", name: "Ben" }, { role: "judge", name: "" },
+  ]);
+  assert.deepEqual(stadiums(event), [
+    { number: 1, role: "referee", name: "Ana" },
+    { number: 2, role: "judge", name: "Ben" },
+    { number: 3, role: "judge", name: "" },
+  ]);
+  const [match] = queue(event);
+  changeTable(event, match.id, 3, 0);
+  assert.throws(() => configureStadiums(event, stadiums(event).slice(0, 2)), /Return active matches/);
+  assert.equal(stadiums(event).length, 3);
+  changeTable(event, match.id, null, 1);
+  configureStadiums(event, stadiums(event).slice(0, 2));
+  assert.equal(stadiums(event).length, 2);
+  assert.throws(() => changeTable(event, match.id, 3, 2), /stadium is unavailable/);
+});
+
+test("choosing and swapping B and X sides preserves score attribution", () => {
+  const event = tournament("single", 2);
+  const [match] = queue(event);
+  changeTable(event, match.id, 2, 0, 1);
+  assert.deepEqual(matchSides(match), [
+    { label: "B", player: match.b, scoreIndex: 1 },
+    { label: "X", player: match.a, scoreIndex: 0 },
+  ]);
+  swapSides(event, match.id, 1);
+  assert.throws(() => recordResult(event, match.id, 1, winningGames(1)), /player sides have changed/);
+  const [bSide, xSide] = matchSides(match);
+  assert.equal(bSide.player, match.a);
+  assert.equal(xSide.player, match.b);
+  recordResult(event, match.id, 2, winningGames(xSide.scoreIndex));
+  assert.equal(event.champion, xSide.player);
+  assert.equal(match.playedAtStadium, 2);
 });

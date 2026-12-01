@@ -10,6 +10,9 @@ export const FORMATS = {
 export const DEFAULT_POINTS = { xtreme: 3, burst: 2, over: 2, spin: 1 };
 export const FINISH_LABELS = { xtreme: "Extreme", burst: "Burst", over: "Over", spin: "Spin" };
 
+export const MAX_STADIUMS = 16;
+export const OFFICIAL_ROLES = { referee: "Referee", judge: "Judge" };
+
 const integer = (value, min, max) => Number.isInteger(value) && value >= min && value <= max;
 
 export function createTournament({ name, format, names, points, target, rounds, cut, tables }) {
@@ -22,9 +25,9 @@ export function createTournament({ name, format, names, points, target, rounds, 
   if (new Set(players.map((name) => name.toLowerCase())).size !== players.length) {
     throw new Error("Each player needs a unique name.");
   }
-  if (!integer(target, 1, 99) || !integer(tables, 1, 16) ||
+  if (!integer(target, 1, 99) || !integer(tables, 1, MAX_STADIUMS) ||
       Object.keys(DEFAULT_POINTS).some((finish) => !integer(points[finish], 1, 9))) {
-    throw new Error("Check the target score, finish points, and number of tables.");
+    throw new Error("Check the target score, finish points, and number of stadiums.");
   }
   if (format.startsWith("swiss") && !integer(rounds, 1, players.length - (players.length % 2 === 0 ? 1 : 0))) {
     throw new Error("Swiss rounds must be between 1 and the number of possible pairing rounds.");
@@ -233,15 +236,62 @@ export function queue(event) {
   return pending.filter((match) => match.round === round);
 }
 
-export function changeTable(event, id, table, expectedAssignment) {
+export function stadiums(event) {
+  return Array.from({ length: event.tables }, (_, index) => ({
+    number: index + 1, role: "referee", name: "", ...event.officials?.[index],
+  }));
+}
+
+export function configureStadiums(event, settings) {
+  if (!integer(settings.length, 1, MAX_STADIUMS)) {
+    throw new Error(`Choose between 1 and ${MAX_STADIUMS} stadiums.`);
+  }
+  if (queue(event).some((match) => match.table > settings.length)) {
+    throw new Error("Return active matches to the queue before removing their stadiums.");
+  }
+  const officials = settings.map(({ role, name }) => {
+    if (!Object.hasOwn(OFFICIAL_ROLES, role) || name.trim().length > 80) {
+      throw new Error("Choose Referee or Judge and enter a name up to 80 characters.");
+    }
+    return { role, name: name.trim() };
+  });
+  event.tables = officials.length;
+  event.officials = officials;
+}
+
+export function matchSides(match) {
+  const reversed = match.bSide === 1;
+  return [
+    { label: "B", player: reversed ? match.b : match.a, scoreIndex: reversed ? 1 : 0 },
+    { label: "X", player: reversed ? match.a : match.b, scoreIndex: reversed ? 0 : 1 },
+  ];
+}
+
+function scheduledMatch(event, id, expectedAssignment) {
   const match = queue(event).find((match) => match.id === id);
   if (!match) throw new Error("This match is no longer in the queue.");
-  if (match.assignment !== expectedAssignment) throw new Error("The match table has changed.");
-  if (table !== null && (match.table !== null || !integer(table, 1, event.tables) ||
-      queue(event).some((other) => other.table === table))) {
-    throw new Error("That match or table is already in use.");
+  if (match.assignment !== expectedAssignment) throw new Error("The stadium or player sides have changed.");
+  return match;
+}
+
+export function changeTable(event, id, table, expectedAssignment, bSide = 0) {
+  const match = scheduledMatch(event, id, expectedAssignment);
+  if (table !== null && !integer(table, 1, event.tables)) {
+    throw new Error("That stadium is unavailable.");
   }
+  if (table !== null && (match.table !== null || queue(event).some((other) => other.table === table))) {
+    throw new Error("That match or stadium is already in use.");
+  }
+  if (!integer(bSide, 0, 1)) throw new Error("Choose a player for B side.");
   match.table = table;
+  if (table !== null) match.bSide = bSide;
+  match.assignment++;
+}
+
+export function swapSides(event, id, expectedAssignment) {
+  const match = scheduledMatch(event, id, expectedAssignment);
+  if (match.table === null) throw new Error("Call the match to a stadium before swapping sides.");
+  match.bSide = match.bSide === 1 ? 0 : 1;
   match.assignment++;
 }
 
@@ -258,10 +308,10 @@ export function tally(event, games) {
 export function recordResult(event, id, assignment, games) {
   const match = queue(event).find((match) => match.id === id);
   if (!match || match.table === null || match.assignment !== assignment) {
-    throw new Error("This match is no longer at that table.");
+    throw new Error("The stadium or player sides have changed. Reopen scoring from the queue.");
   }
   const [scoreA, scoreB] = tally(event, games);
   if (Math.max(scoreA, scoreB) < event.target) throw new Error("A player must reach the target score.");
-  Object.assign(match, { scoreA, scoreB, winner: scoreA >= event.target ? match.a : match.b, table: null });
+  Object.assign(match, { scoreA, scoreB, playedAtStadium: match.table, winner: scoreA >= event.target ? match.a : match.b, table: null });
   advance(event);
 }
