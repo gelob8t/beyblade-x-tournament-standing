@@ -221,7 +221,7 @@ export function renderHostedTournaments(main, { modal, toast, decks = [], eventI
       if (!snap.exists()) throw new Error("Tournament unavailable.");
       const event = snap.data();
       const overlay = event.streamOverlay;
-      const beforeOverlay = overlay && streamProjection(event, overlay.stadium);
+      const beforeOverlay = overlay && streamProjection(event, overlay.stadium, overlay.lastMatchId);
       const previousPhase = lineupPhase(event);
       const oldJudges = judgeAssignments(event);
       const previouslyCalled = queue(event).filter(({ table }) => table !== null).map((match) => ({ ...match }));
@@ -240,13 +240,16 @@ export function renderHostedTournaments(main, { modal, toast, decks = [], eventI
       if (result) {
         transaction.set(doc(ref, "gameLogs", String(result.matchId)), result);
       }
-      transaction.update(ref, event);
       if (overlay) {
-        const projection = streamProjection(event, overlay.stadium);
+        if (result && event.matches[result.matchId]?.playedAtStadium === overlay.stadium) {
+          overlay.lastMatchId = result.matchId;
+        }
+        const projection = streamProjection(event, overlay.stadium, overlay.lastMatchId);
         if (JSON.stringify(projection) !== JSON.stringify(beforeOverlay)) {
           transaction.set(doc(db, "streamOverlays", overlay.token), projection);
         }
       }
+      transaction.update(ref, event);
       updateLineupPhase(transaction, event, previousPhase);
       const noticeRef = (uid, match) => doc(db, "matchCalls", uid, "items", `${owner}_${eventId}_${match.id}`);
       for (const previous of previouslyCalled) {
@@ -1197,9 +1200,10 @@ function openStreamSettings(owner, event, modal) {
         if (stadium > latest.tables) throw new Error("That stadium is no longer available.");
         const token = expectedToken ?? candidate;
         if (!existing) transaction.set(doc(db, "streamOverlayOwners", token), { uid: owner });
-        transaction.set(doc(db, "streamOverlays", token), streamProjection(latest, stadium));
-        transaction.update(ref, { streamOverlay: { token, stadium } });
-        return { token, stadium };
+        const settings = existing?.stadium === stadium ? existing : { token, stadium };
+        transaction.set(doc(db, "streamOverlays", token), streamProjection(latest, stadium, settings.lastMatchId));
+        transaction.update(ref, { streamOverlay: settings });
+        return settings;
       });
       showSettings();
       status.textContent = current ? "The browser source is ready." : "Overlay disabled. Its previous URL no longer works.";
