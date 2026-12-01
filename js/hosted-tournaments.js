@@ -8,7 +8,7 @@ import {
 import {
   FORMATS, DEFAULT_POINTS, FINISH_LABELS, standings, queue,
   MAX_STADIUMS, OFFICIAL_ROLES, stadiums, configureStadiums, matchSides,
-  changeTable, swapSides, tally, recordResult,
+  changeTable, swapSides, tally, matchTarget, recordResult,
 } from "./tournament.js";
 
 let unsubscribeRoster;
@@ -19,6 +19,7 @@ let events = [];
 let currentId = null;
 let loadError = "";
 let loading = true;
+let voiceCalls = false;
 
 function esc(value) {
   return String(value ?? "").replace(/[&<>"']/g, (char) => ({
@@ -152,6 +153,8 @@ function openSetup(modal, toast, onCreate) {
       </select></label>
       ${numberField("tables", "Number of stadiums", 1, MAX_STADIUMS)}
       ${numberField("target", "Points to win a match", 4, 99)}
+      ${numberField("cutTarget", "Top Cut points to win", 4, 99)}
+      ${numberField("finalTarget", "Final points to win", 4, 99)}
     </div>
     <fieldset class="host-fields"><legend>Points per finish</legend>
       ${Object.keys(DEFAULT_POINTS).map((id) => numberField(id, FINISH_LABELS[id], DEFAULT_POINTS[id], 9)).join("")}
@@ -159,12 +162,18 @@ function openSetup(modal, toast, onCreate) {
     <p class="muted" role="alert" data-error hidden></p>
     <div class="form-actions"><button class="btn btn-primary">Create tournament</button></div>`;
 
-  const { format, rounds, cut, players } = form.elements;
+  const { format, rounds, cut, players, target, cutTarget, finalTarget } = form.elements;
   function updateOptions() {
     rounds.disabled = !format.value.startsWith("swiss");
     cut.disabled = !format.value.endsWith("-cut");
     rounds.closest("label").hidden = rounds.disabled;
     cut.closest("label").hidden = cut.disabled;
+    for (const field of [cutTarget, finalTarget]) {
+      field.disabled = cut.disabled;
+      field.closest("label").hidden = field.disabled;
+    }
+    target.labels[0].querySelector("span").textContent = cut.disabled ? "Points to win a match"
+      : format.value.startsWith("swiss") ? "Swiss points to win" : "Round Robin points to win";
   }
   format.onchange = updateOptions;
   updateOptions();
@@ -181,6 +190,7 @@ function openSetup(modal, toast, onCreate) {
         name: data.get("name"), format: format.value,
         rounds: Number(data.get("rounds")), cut: Number(data.get("cut")),
         target: Number(data.get("target")), tables: Number(data.get("tables")),
+        ...(cut.disabled ? {} : { cutTarget: Number(cutTarget.value), finalTarget: Number(finalTarget.value) }),
         points: Object.fromEntries(Object.keys(DEFAULT_POINTS).map((id) => [id, Number(data.get(id))])),
       };
       const id = await createRegistration(settings, players.value.split("\n"), data.get("registration") === "invite");
@@ -532,6 +542,22 @@ function bindBracket(main) {
   showRound();
 }
 
+function matchCall(event, match, stadium) {
+  const [b, x] = matchSides(match);
+  return `Stadium ${stadium}. ${event.players[b.player]}, B side. ${event.players[x.player]}, X side.`;
+}
+
+function speakCall(message, toast) {
+  const announcement = new SpeechSynthesisUtterance(message);
+  announcement.lang = "en";
+  announcement.onerror = () => toast("Voice unavailable. Match call: " + message, "warn");
+  try {
+    window.speechSynthesis.speak(announcement);
+  } catch {
+    toast("Voice unavailable. Match call: " + message, "warn");
+  }
+}
+
 function renderEvent(main, event, { back, editStadiums, score, mutate, toast }) {
   const existing = main.querySelector("[data-host-event]");
   const round = existing?.dataset.hostEvent === event.id
@@ -541,10 +567,13 @@ function renderEvent(main, event, { back, editStadiums, score, mutate, toast }) 
   const occupied = new Set(queued.map((match) => match.table));
   const stations = stadiums(event);
   const free = stations.filter(({ number }) => !occupied.has(number));
-  const phase = event.phase === "cut" ? "Top Cut" : event.phase === "elimination" ? "Elimination" : "Qualifying";
+  const canSpeak = Boolean(window.speechSynthesis && window.SpeechSynthesisUtterance);
+  const firstMatch = queued[0];
+  const final = firstMatch?.phase === "cut" && firstMatch.round === Math.log2(event.cut);
+  const phase = final ? "Final" : event.phase === "cut" ? "Top Cut" : event.phase === "elimination" ? "Elimination" : "Qualifying";
   main.innerHTML = `
     <div class="view-head host-event-head"><div><h1>${esc(event.name)}</h1>
-      <p class="muted">${FORMATS[event.format]} · ${phase} · First to ${event.target} points</p>
+      <p class="muted">${FORMATS[event.format]} · ${phase}${firstMatch ? ` · First to ${matchTarget(event, firstMatch)} points` : ""}</p>
     </div><button type="button" class="btn btn-ghost" data-back>All hosted tournaments</button></div>
     <div class="host-layout" data-host-event="${esc(event.id)}">
       ${event.champion === null ? "" : `<section class="panel"><h2>Champion</h2><p>${esc(event.players[event.champion])}</p></section>`}
@@ -557,7 +586,11 @@ function renderEvent(main, event, { back, editStadiums, score, mutate, toast }) 
           <span class="muted">${occupied.has(stadium.number) ? "In use" : "Available"}${stadium.name ? "" : " · No official assigned"}</span>
         </li>`).join("")}</ul>
       </section>
-      <section class="panel"><h2>Match queue</h2>
+      <section class="panel">
+        <div class="host-section-head"><h2>Match queue</h2>
+          ${canSpeak ? `<label class="field field--check"><input type="checkbox" data-voice-calls ${voiceCalls ? "checked" : ""}>
+            <span>Voice calls on this device</span></label>` : ""}
+        </div>
         ${queued.length ? queued.slice().sort((a, b) =>
           (a.table ?? Infinity) - (b.table ?? Infinity)).map((match) => `
           <div class="host-queue-row">
@@ -567,6 +600,7 @@ function renderEvent(main, event, { back, editStadiums, score, mutate, toast }) 
             <p class="muted">${match.lane} · Round ${match.round}${match.table === null ? ""
               : ` · ${esc(stadiumLabel(stations[match.table - 1]))}`}</p></div>
             ${match.table !== null ? `<div class="head-actions host-queue-actions">
+              ${canSpeak ? `<button type="button" class="btn btn-ghost" data-announce="${match.id}">Announce again</button>` : ""}
               <button type="button" class="btn btn-ghost" data-swap="${match.id}">Swap sides</button>
               <button type="button" class="btn btn-ghost" data-release="${match.id}">Return to queue</button>
               <button type="button" class="btn btn-primary" data-score="${match.id}">Score match</button>
@@ -588,10 +622,17 @@ function renderEvent(main, event, { back, editStadiums, score, mutate, toast }) 
   bindBracket(main);
   main.querySelector("[data-back]").onclick = back;
   main.querySelector("[data-edit-stadiums]").onclick = editStadiums;
-  async function runQueueAction(button, update) {
+  const voiceToggle = main.querySelector("[data-voice-calls]");
+  if (voiceToggle) voiceToggle.onchange = () => { voiceCalls = voiceToggle.checked; };
+  for (const button of main.querySelectorAll("[data-announce]")) {
+    const match = queued.find(({ id }) => id === Number(button.dataset.announce));
+    button.onclick = () => speakCall(matchCall(event, match, match.table), toast);
+  }
+  async function runQueueAction(button, update, onSuccess) {
     button.disabled = true;
     try {
       await mutate(event.id, update);
+      onSuccess?.();
     } catch (error) {
       toast(error.message, "err");
     } finally {
@@ -605,7 +646,11 @@ function renderEvent(main, event, { back, editStadiums, score, mutate, toast }) 
       const stadium = Number(form.elements.stadium.value);
       const bSide = Number(form.elements.bSide.value);
       runQueueAction(form.querySelector("button"), (latest) =>
-        changeTable(latest, match.id, stadium, match.assignment, bSide));
+        changeTable(latest, match.id, stadium, match.assignment, bSide), () => {
+          const message = matchCall(event, { ...match, bSide }, stadium);
+          toast(message);
+          if (canSpeak && voiceCalls) speakCall(message, toast);
+        });
     };
   }
   for (const button of main.querySelectorAll("[data-release]")) {
@@ -624,13 +669,14 @@ function renderEvent(main, event, { back, editStadiums, score, mutate, toast }) 
 function openScorer(event, match, modal, mutate, toast) {
   const body = document.createElement("div");
   const games = [];
+  const target = matchTarget(event, match);
   const sides = matchSides(match);
   const stadium = stadiums(event)[match.table - 1];
   function draw() {
-    const scores = tally(event, games);
-    const complete = Math.max(...scores) >= event.target;
+    const scores = tally(event, games, match);
+    const complete = Math.max(...scores) >= target;
     body.innerHTML = `
-      <p class="muted">${esc(stadiumLabel(stadium))} · First to ${event.target} points</p>
+      <p class="muted">${esc(stadiumLabel(stadium))} · First to ${target} points</p>
       <div class="host-score">${sides.map(({ label, player, scoreIndex }) => `
         <section class="panel"><h3>${label} side: ${esc(event.players[player])} <span aria-live="polite">${scores[scoreIndex]}</span></h3>
           <div class="host-score-buttons">${Object.entries(event.points).map(([finish, points]) => `

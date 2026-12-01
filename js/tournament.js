@@ -16,7 +16,7 @@ export const OFFICIAL_ROLES = { referee: "Referee", judge: "Judge" };
 
 const integer = (value, min, max) => Number.isInteger(value) && value >= min && value <= max;
 
-export function createTournament({ name, format, names, points, target, rounds, cut, tables }) {
+export function createTournament({ name, format, names, points, target, cutTarget = target, finalTarget = cutTarget, rounds, cut, tables }) {
   const players = names.map((name) => name.trim()).filter(Boolean);
   if (!name.trim() || name.trim().length > 100) throw new Error("Enter a tournament name (up to 100 characters).");
   if (!Object.hasOwn(FORMATS, format)) throw new Error("Choose a tournament format.");
@@ -26,7 +26,8 @@ export function createTournament({ name, format, names, points, target, rounds, 
   if (new Set(players.map((name) => name.toLowerCase())).size !== players.length) {
     throw new Error("Each player needs a unique name.");
   }
-  if (!integer(target, 1, 99) || !integer(tables, 1, MAX_STADIUMS) ||
+  if (!integer(target, 1, 99) ||
+      (format.endsWith("-cut") && (!integer(cutTarget, 1, 99) || !integer(finalTarget, 1, 99))) || !integer(tables, 1, MAX_STADIUMS) ||
       Object.keys(DEFAULT_POINTS).some((finish) => !integer(points[finish], 1, 9))) {
     throw new Error("Check the target score, finish points, and number of stadiums.");
   }
@@ -39,6 +40,7 @@ export function createTournament({ name, format, names, points, target, rounds, 
 
   const event = {
     name: name.trim(), format, players, points, target, rounds, cut, tables,
+    ...(format.endsWith("-cut") ? { cutTarget, finalTarget } : {}),
     phase: ["single", "double"].includes(format) ? "elimination" : "qualifying",
     round: 0, matches: [], bracket: [], champion: null,
   };
@@ -296,11 +298,18 @@ export function swapSides(event, id, expectedAssignment) {
   match.assignment++;
 }
 
-export function tally(event, games) {
+export function matchTarget(event, match) {
+  if (match?.phase !== "cut") return event.target;
+  const cutTarget = event.cutTarget ?? event.target;
+  return match.round === Math.log2(event.cut) ? event.finalTarget ?? cutTarget : cutTarget;
+}
+
+export function tally(event, games, match) {
+  const target = matchTarget(event, match);
   const scores = [0, 0];
   for (const { side, finish } of games) {
     if (!integer(side, 0, 1) || !Object.hasOwn(event.points, finish) ||
-        scores.some((score) => score >= event.target)) throw new Error("Invalid game sequence.");
+        scores.some((score) => score >= target)) throw new Error("Invalid game sequence.");
     scores[side] += event.points[finish];
   }
   return scores;
@@ -311,9 +320,10 @@ export function recordResult(event, id, assignment, games) {
   if (!match || match.table === null || match.assignment !== assignment) {
     throw new Error("The stadium or player sides have changed. Reopen scoring from the queue.");
   }
-  const [scoreA, scoreB] = tally(event, games);
-  if (Math.max(scoreA, scoreB) < event.target) throw new Error("A player must reach the target score.");
-  Object.assign(match, { scoreA, scoreB, playedAtStadium: match.table, winner: scoreA >= event.target ? match.a : match.b, table: null });
+  const target = matchTarget(event, match);
+  const [scoreA, scoreB] = tally(event, games, match);
+  if (Math.max(scoreA, scoreB) < target) throw new Error("A player must reach the target score.");
+  Object.assign(match, { scoreA, scoreB, playedAtStadium: match.table, winner: scoreA >= target ? match.a : match.b, table: null });
   advance(event);
 }
 
