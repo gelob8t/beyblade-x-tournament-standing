@@ -19,7 +19,7 @@ import * as catalog from "./catalog.js";
 import * as challonge from "./challonge.js";
 import * as sharecard from "./sharecard.js";
 import * as decks from "./decks.js";
-import { renderHostedTournaments, leaveHostedTournaments, openJoinTournament } from "./hosted-tournaments.js";
+import { renderHostedTournaments, leaveHostedTournaments, mountHostedTournamentList, openJoinTournament } from "./hosted-tournaments.js";
 import {
   FINISHES, finishLabel, finishPts,
   matchScore, matchResult, ordinal, groupRecord, streaks, achievements,
@@ -964,11 +964,11 @@ function importData() {
   modal.open("Import / restore", box);
 }
 
-function switchView(view) {
+function switchView(view, hostedEventId) {
   state.view = view;
   state.openFriend = null;
   $$("#tabs .tab").forEach((t) => t.classList.toggle("is-active", t.dataset.view === view));
-  render();
+  render(hostedEventId);
   if (view === "team" && state.loaded) {
     refreshTeam().then(() => { if (state.view === "team" && state.loaded) render(); });
   }
@@ -997,7 +997,11 @@ function updateTabBadges() {
   tab.classList.toggle("has-badge", n > 0);
 }
 
-function render() {
+let stopHostedTournamentList;
+
+function render(hostedEventId) {
+  stopHostedTournamentList?.();
+  stopHostedTournamentList = undefined;
   const main = $("#main");
   updateTabBadges();
   if (!state.loaded || state.view !== "hosted") leaveHostedTournaments();
@@ -1006,7 +1010,7 @@ function render() {
   ({
     dashboard: renderDashboard,
     tournaments: renderTournaments,
-    hosted: () => renderHostedTournaments(main, { modal, toast, decks: state.decks.map((deck) => ({
+    hosted: () => renderHostedTournaments(main, { modal, toast, eventId: hostedEventId, decks: state.decks.map((deck) => ({
       name: deck.name, combos: (deck.combos ?? []).filter((combo) => decks.comboKeys(combo).some(([key]) => combo[key]))
         .map((combo) => [...decks.comboKeys(combo).slice(0, -2).map(([key]) => combo[key]).filter(Boolean),
           combo.ratchet || (decks.ratchetIntegrated(combo, catalogPart) ? "Integrated" : ""), combo.bit].join(" · ")),
@@ -1800,12 +1804,17 @@ function renderTournaments(main) {
         <button class="btn btn-primary" id="add-tournament">+ Add tournament</button>
       </div>
     </div>
-    ${all.length === 0 ? "" : `
     <div class="filter-bar">
-      <input id="tq" placeholder="Search name / location / notes" value="${esc(tournamentQuery)}" />
+      <input id="tq" aria-label="Search tournaments" placeholder="Search tournaments" value="${esc(tournamentQuery)}" />
       ${q ? `<button class="btn-link" id="tq-clear">clear</button>` : ""}
-    </div>`}
-    ${all.length === 0 ? `<div class="empty">No tournaments yet.</div>`
+    </div>
+    <section class="panel" aria-labelledby="hosted-tournaments-heading">
+      <h2 id="hosted-tournaments-heading">Hosted tournaments</h2>
+      <div id="hosted-tournament-list"></div>
+    </section>
+    <section aria-labelledby="logged-tournaments-heading">
+      <h2 id="logged-tournaments-heading">Logged tournaments</h2>
+    ${all.length === 0 ? `<div class="empty">No logged tournaments yet.</div>`
       : rows.length === 0 ? `<div class="empty">No tournaments match that search.</div>` : `
     <div class="card-list">
       ${rows.map((t) => {
@@ -1828,7 +1837,11 @@ function renderTournaments(main) {
         </article>`;
       }).join("")}
     </div>`}
+    </section>
   `;
+  stopHostedTournamentList = mountHostedTournamentList(
+    $("#hosted-tournament-list", main), q, (id) => switchView("hosted", id)
+  );
   $("#add-tournament").addEventListener("click", () => tournamentForm());
   $("#import-challonge").addEventListener("click", () => challongeImport());
   $$("[data-edit]", main).forEach((b) =>
@@ -4719,6 +4732,8 @@ if (!isConfigured) {
       state.loaded = false;
       state.deckDraft = null;
       leaveHostedTournaments();
+      stopHostedTournamentList?.();
+      stopHostedTournamentList = undefined;
       $("#shell").hidden = true;
       // keep the auth card up if the user was mid sign-in, else show landing
       if (tournamentInvite()) showAuth("signin");
