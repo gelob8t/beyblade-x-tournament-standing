@@ -664,6 +664,73 @@ try {
         await modal.getByText("No public events are listed.", { exact: true }).waitFor();
         console.log(`Public discovery, registration controls, and waitlists passed at ${width}px.`);
       }
+      if (width === 1440) {
+        await page.evaluate(async () => {
+          const { bindMatchAlertControls, watchBackgroundMatchAlerts } = await import("/js/match-alerts.js");
+          document.querySelector("#modal").innerHTML = '<button id="alert-toggle"></button><p id="alert-status"></p>';
+          let visibility = "hidden";
+          Object.defineProperty(document, "visibilityState", { get: () => visibility });
+          window.showTestAlertPage = () => { visibility = "visible"; };
+          window.hideTestAlertPage = () => { visibility = "hidden"; };
+          window.testAlertMessages = [];
+          window.testPermissionRequests = 0;
+          const fakeNotifications = {
+            permission: "default",
+            requestPermission() {
+              window.testPermissionRequests++;
+              this.permission = "granted";
+              return Promise.resolve("granted");
+            },
+          };
+          Object.defineProperty(window, "Notification", { value: fakeNotifications });
+          Object.defineProperty(navigator, "serviceWorker", { value: {
+            getRegistration: async () => ({
+              active: { postMessage: (message) => window.testAlertMessages.push(message) },
+            }),
+          } });
+          bindMatchAlertControls(document.querySelector("#alert-toggle"), document.querySelector("#alert-status"), "test-player");
+          const watch = () => watchBackgroundMatchAlerts("test-player", () => true);
+          let receive = watch();
+          window.restartTestMatchCalls = () => { receive = watch(); };
+          const at = Date.now();
+          window.emitTestMatchCalls = (ids, { fromCache = false, pending = "" } = {}) => receive({
+            metadata: { fromCache },
+            docs: ids.map((id) => ({
+              id, metadata: { hasPendingWrites: id === pending },
+              data: () => ({ createdAt: { toMillis: () => at }, eventName: "Private event", opponent: "Private opponent" }),
+            })),
+          });
+          window.emitTestMatchCalls(["existing"]);
+        });
+        assert.equal(await page.evaluate(() => window.testPermissionRequests), 0);
+        await modal.getByRole("button", { name: "Turn on match alerts" }).click();
+        await modal.getByRole("button", { name: "Turn off match alerts" }).waitFor();
+        await page.evaluate(() => {
+          window.restartTestMatchCalls();
+          window.emitTestMatchCalls(["existing"]);
+          window.emitTestMatchCalls(["existing", "cached"], { fromCache: true });
+          window.emitTestMatchCalls(["existing", "pending"], { pending: "pending" });
+        });
+        assert.equal(await page.evaluate(() => window.testAlertMessages.length), 0);
+        const confirmed = ["existing", "confirmed"];
+        await page.evaluate((ids) => window.emitTestMatchCalls(ids), confirmed);
+        await page.waitForFunction(() => window.testAlertMessages.length === 1);
+        const [message] = await page.evaluate(() => window.testAlertMessages);
+        assert.equal(message.type, "match-call-alerts");
+        assert.match(message.alerts[0].tag, /^[a-f0-9]{64}$/);
+        assert.doesNotMatch(JSON.stringify(message), /test-player|confirmed|Private/);
+        await page.evaluate((ids) => {
+          window.showTestAlertPage();
+          window.emitTestMatchCalls([...ids, "visible"]);
+          window.hideTestAlertPage();
+          window.emitTestMatchCalls([...ids, "visible"]);
+        }, confirmed);
+        await modal.getByRole("button", { name: "Turn off match alerts" }).click();
+        await modal.getByRole("button", { name: "Turn on match alerts" }).waitFor();
+        await page.evaluate((ids) => window.emitTestMatchCalls([...ids, "visible", "disabled"]), confirmed);
+        assert.equal(await page.evaluate(() => window.testAlertMessages.length), 1);
+        console.log("Match alert opt-in, background delivery, and suppression passed.");
+      }
     } finally {
       await page.close();
     }

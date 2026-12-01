@@ -21,6 +21,7 @@ import * as sharecard from "./sharecard.js";
 import * as decks from "./decks.js";
 import { openPlayerCheckInPass } from "./check-in.js";
 import { openPublicEvents } from "./public-events.js";
+import { bindMatchAlertControls, watchBackgroundMatchAlerts } from "./match-alerts.js";
 import { watchMyTournamentEntries, watchTournamentRegistration } from "./tournament-registration.js";
 import { renderHostedTournaments, leaveHostedTournaments, mountHostedTournamentList, mountJoinedTournamentList, openPlayerLineup, openJoinTournament, openMyWaitlists } from "./hosted-tournaments.js";
 import {
@@ -1174,7 +1175,10 @@ function renderDashboard(main) {
     </div>
 
     <div class="panel-row">
-      <section class="panel"><h2>Next match</h2><div id="dashboard-match-calls" aria-live="polite"></div></section>
+      <section class="panel"><h2>Next match</h2><div id="dashboard-match-calls" aria-live="polite"></div>
+        <div class="form-actions"><button type="button" class="btn btn-ghost btn-sm" id="match-alert-toggle">Turn on match alerts</button></div>
+        <p class="muted small" id="match-alert-status" role="status"></p>
+      </section>
       <section class="panel"><h2>Upcoming joined events</h2><div id="dashboard-upcoming-events">
         <p class="muted" role="status">Loading joined events…</p></div>
         <div class="form-actions"><button type="button" class="btn btn-ghost btn-sm" id="dashboard-waitlists">My waitlists and ballots</button></div>
@@ -1205,6 +1209,7 @@ function renderDashboard(main) {
   `;
 
   updateDashboardCalls();
+  bindMatchAlertControls($("#match-alert-toggle", main), $("#match-alert-status", main), auth.currentUser.uid);
   stopDashboardEvents = mountDashboardEvents($("#dashboard-upcoming-events", main));
   $("#dashboard-waitlists", main).onclick = () => openMyWaitlists(modal);
   wireFeedClicks(main);
@@ -4793,7 +4798,8 @@ let stopMatchCalls;
 const seenMatchCalls = new Map();
 function watchMatchCalls(uid) {
   const recent = query(collection(db, "matchCalls", uid, "items"), orderBy("createdAt", "desc"), limit(10));
-  return onSnapshot(recent, (snapshot) => {
+  const checkBackgroundAlerts = watchBackgroundMatchAlerts(uid, () => auth.currentUser?.uid === uid);
+  return onSnapshot(recent, { includeMetadataChanges: true }, (snapshot) => {
     if (auth.currentUser?.uid !== uid) return;
     dashboardCalls = snapshot.docs.map((row) => row.data()).filter(({ eventName }) => Boolean(eventName));
     updateDashboardCalls();
@@ -4806,8 +4812,15 @@ function watchMatchCalls(uid) {
       return [`Stadium ${stadium}`];
     });
     if (calls.length) toast(`You’ve been called to ${calls.join(" and ")}.`);
+    checkBackgroundAlerts(snapshot);
   }, (error) => console.error("Match notifications unavailable", error));
 }
+
+navigator.serviceWorker?.addEventListener("message", (event) => {
+  if (event.source === navigator.serviceWorker.controller && event.data?.type === "show-match-calls" && auth?.currentUser) {
+    switchView("dashboard");
+  }
+});
 
 if (!isConfigured) {
   showLanding();

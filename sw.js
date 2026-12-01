@@ -28,6 +28,7 @@ const SHELL = [
   "./js/tournament-registration.js",
   "./js/check-in.js",
   "./js/public-events.js",
+  "./js/match-alerts.js",
   "./data/meta.json",
   "./data/parts.json",
   "./data/part-stats.json",
@@ -51,6 +52,75 @@ self.addEventListener("activate", (e) => {
       await self.clients.claim();
     })()
   );
+});
+
+const APP_URL = new URL("./", self.registration.scope);
+const ALERT_HISTORY = new URL("./_match-alert-history", APP_URL).href;
+const MATCH_ALERT = "match-call-alert";
+const ALERT_MAX_AGE = 5 * 60_000;
+let deliveringAlerts = Promise.resolve();
+let recentAlerts = {};
+
+function appWindow(client) {
+  if (client?.type !== "window") return false;
+  const url = new URL(client.url);
+  return url.origin === APP_URL.origin
+    && (url.pathname === APP_URL.pathname || url.pathname === `${APP_URL.pathname}index.html`);
+}
+
+async function showMatchAlerts(alerts) {
+  const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+  if (windows.some((client) => appWindow(client) && client.visibilityState === "visible")) return;
+  let cache;
+  try {
+    cache = await caches.open(CACHE);
+    const saved = await cache.match(ALERT_HISTORY);
+    if (saved) recentAlerts = { ...recentAlerts, ...await saved.json() };
+  } catch { /* Keep deduplicating in memory if cache storage is unavailable. */ }
+  const now = Date.now();
+  recentAlerts = Object.fromEntries(Object.entries(recentAlerts).filter(([, at]) => now - at < ALERT_MAX_AGE));
+  for (const alert of alerts) {
+    const { tag, at } = alert ?? {};
+    if (!/^[a-f0-9]{64}$/.test(tag) || !Number.isSafeInteger(at) || at > now + 60_000
+      || now - at >= ALERT_MAX_AGE || Object.hasOwn(recentAlerts, tag)) continue;
+    const notificationTag = `${MATCH_ALERT}:${tag}`;
+    const existing = await self.registration.getNotifications({ tag: notificationTag });
+    if (!existing.length) {
+      await self.registration.showNotification("Beyblade X Journey", {
+        body: "You have a match call. Open the app to see where to play.",
+        icon: new URL("./icons/icon-192.png", APP_URL).href,
+        tag: notificationTag,
+        data: { type: MATCH_ALERT },
+      });
+    }
+    recentAlerts[tag] = at;
+  }
+  try {
+    await cache?.put(ALERT_HISTORY, new Response(JSON.stringify(recentAlerts)));
+  } catch { /* Browser notifications still work in memory. */ }
+}
+
+self.addEventListener("message", (e) => {
+  const { type, alerts } = e.data ?? {};
+  if (type !== "match-call-alerts" || !appWindow(e.source) || e.source.visibilityState !== "hidden"
+    || !Array.isArray(alerts) || !alerts.length || alerts.length > 10) return;
+  deliveringAlerts = deliveringAlerts.catch(() => {}).then(() => showMatchAlerts(alerts));
+  e.waitUntil(deliveringAlerts.catch(() => {}));
+});
+
+self.addEventListener("notificationclick", (e) => {
+  if (e.notification.data?.type !== MATCH_ALERT) return;
+  e.notification.close();
+  e.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    const app = windows.find(appWindow);
+    if (app) {
+      await app.focus();
+      app.postMessage({ type: "show-match-calls" });
+    } else {
+      await self.clients.openWindow(APP_URL.href);
+    }
+  })());
 });
 
 self.addEventListener("fetch", (e) => {
