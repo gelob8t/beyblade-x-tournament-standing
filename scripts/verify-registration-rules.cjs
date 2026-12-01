@@ -1,6 +1,6 @@
 // Run from the repository root inside firebase emulators:exec.
 const { initializeTestEnvironment, assertSucceeds, assertFails } = require("@firebase/rules-unit-testing");
-const { doc, collection, getDoc, getDocs, query, where, limit, setDoc, updateDoc, writeBatch, serverTimestamp } = require("firebase/firestore");
+const { doc, collection, getDoc, getDocs, query, where, limit, deleteDoc, setDoc, updateDoc, writeBatch, serverTimestamp } = require("firebase/firestore");
 
 async function verifyRules() {
   const env = await initializeTestEnvironment({ projectId: "demo-beyblade-rules" });
@@ -129,6 +129,33 @@ async function verifyRules() {
     const delivered = await assertSucceeds(getDoc(call(guest, "guest")));
     if (delivered.data().stadium !== 2) throw new Error("Wrong stadium in match call.");
     await assertFails(getDoc(call(other, "guest")));
+    const assignment = (db) => doc(db, "judgeAssignments", "guest", "stadiums", "host_event_2");
+    const share = {
+      ownerUid: "host", eventId: "event", stadium: 2, stadiumKey: "2",
+      match: { id: 0, assignment: 1 },
+    };
+    await assertFails(setDoc(assignment(host), share));
+    const assignJudge = writeBatch(host);
+    assignJudge.update(hosted, {
+      judges: { "2": { uid: "guest" } },
+      matches: [{ a: 0, b: 1, table: 2, winner: null, assignment: 1 }],
+    });
+    assignJudge.set(assignment(host), share);
+    await assertSucceeds(assignJudge.commit());
+    await assertSucceeds(getDoc(assignment(guest)));
+    await assertFails(getDoc(assignment(other)));
+    const score = { games: [{ side: 0, finish: "burst" }], submittedAt: serverTimestamp() };
+    await assertFails(updateDoc(assignment(other), score));
+    await assertFails(updateDoc(assignment(guest), { ...score, stadium: 3 }));
+    await assertSucceeds(updateDoc(assignment(guest), score));
+    await assertFails(updateDoc(assignment(guest), score));
+    await assertSucceeds(getDoc(assignment(host)));
+    await assertSucceeds(setDoc(assignment(host), share));
+    await assertSucceeds(updateDoc(hosted, { matches: [{ a: 0, b: 1, table: null, winner: null, assignment: 2 }] }));
+    await assertFails(updateDoc(assignment(guest), score));
+    await assertSucceeds(deleteDoc(assignment(host)));
+    console.log("Stadium judge permissions passed.");
+
     console.log("Player match call rules passed.");
   } finally {
     await env.cleanup();

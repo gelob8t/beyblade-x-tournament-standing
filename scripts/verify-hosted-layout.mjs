@@ -18,12 +18,18 @@ const html = `<!doctype html><meta name="viewport" content="width=device-width, 
   <link rel="stylesheet" href="/styles.css"><main id="main" class="main"></main><div id="modal"></div>
   <script type="module">
     import { renderHostedTournaments, leaveHostedTournaments, mountHostedTournamentList, mountJoinedTournamentList, openPlayerLineup } from "/js/hosted-tournaments.js";
+    import { auth } from "/js/firebase.js";
     const main = document.querySelector("main");
     const options = { modal: {
       open(title, body) { document.querySelector("#modal").replaceChildren(body); },
       close() { document.querySelector("#modal").replaceChildren(); },
-    }, toast() {}, decks: [{ name: "Tournament deck", combos: ["Dran Sword 3-60 Flat"] }] };
+    }, toast() {}, getFriendCards: () => ({ "judge-account": { bladerName: "Judge Test", region: "Manila" } }), decks: [{ name: "Tournament deck", combos: ["Dran Sword 3-60 Flat"] }] };
     renderHostedTournaments(main, options);
+    window.switchTestAccount = (uid, eventId) => {
+      leaveHostedTournaments();
+      auth.currentUser = { uid };
+      renderHostedTournaments(main, { ...options, eventId });
+    };
     let stopDirectory;
     window.showTournamentDirectory = (filter = "") => {
       stopDirectory?.();
@@ -40,26 +46,36 @@ const html = `<!doctype html><meta name="viewport" content="width=device-width, 
   </script>`;
 const firebase = `
   const event = ${JSON.stringify(event)};
+  const assignments = new Map();
   export const auth = { currentUser: { uid: "host" } };
   export const db = {};
   export const collection = (...path) => path.at(-1);
   export const where = () => {};
   export const limit = () => {};
-  export const doc = (...path) => ({ id: path.at(-1) === "ABCDEFGHJKLM" ? path.at(-1) : "new-tournament" });
+  export const doc = (...path) => ({
+    id: path.at(-1) === "ABCDEFGHJKLM" ? path.at(-1) : "new-tournament",
+    judgePath: path[1] === "judgeAssignments" ? path.at(-1) : undefined,
+  });
   export const orderBy = () => {};
   export const query = (source) => source === "bladerDirectory" ? source : undefined;
   const lobby = { open: false, lineupPhase: "qualifying" };
   const player = { lineup: [] };
   window.lockTestLineup = () => { lobby.lineupPhase = "locked"; };
   export const getDoc = async (ref) => ({
-    exists: () => true, data: () => ref.id === "ABCDEFGHJKLM" ? lobby : player,
+    exists: () => true, data: () => ref.judgePath ? assignments.get(ref.judgePath) : ref.id === "ABCDEFGHJKLM" ? lobby : player,
   });
-  export const getDocs = async (source) => ({ docs: source === "bladerDirectory" ? []
+  export const getDocs = async (source) => source === "stadiums"
+    ? { docs: [...assignments].map(([judgePath, data]) => ({ ref: { judgePath }, data: () => data })) }
+    : ({ docs: source === "bladerDirectory" ? []
     : [{ id: "ABCDEFGHJKLM", data: () => ({ name: "Joined Open" }) }] });
   export async function runTransaction(_, callback) {
     const draft = structuredClone(event);
-    const result = await callback({ set() {}, get: async (ref) => ref.id === "ABCDEFGHJKLM" ? getDoc(ref) : ({ exists: () => true, data: () => draft }),
-      update: (_, updated) => Object.assign(updated.lineup ? player : event, updated) });
+    const result = await callback({
+      set(ref, value) { if (ref.judgePath) assignments.set(ref.judgePath, value); },
+      delete(ref) { assignments.delete(ref.judgePath); },
+      get: async (ref) => ref.judgePath || ref.id === "ABCDEFGHJKLM" ? getDoc(ref) : ({ exists: () => true, data: () => draft }),
+      update: (ref, updated) => Object.assign(ref.judgePath ? assignments.get(ref.judgePath) : updated.lineup ? player : event, updated),
+    });
     window.refreshTournament();
     return result;
   }
@@ -209,6 +225,27 @@ try {
       }
       await stadium.getByText("Called", { exact: true }).waitFor();
       assert.match(await page.locator(".host-event-head").innerText(), /First to 7 points/);
+      await stadium.getByRole("button", { name: "Assign judge" }).click();
+      await modal.getByRole("textbox", { name: "Judge’s blader name" }).fill("Judge Test");
+      await modal.getByRole("button", { name: "Search players" }).click();
+      await modal.getByRole("button", { name: /Judge Test · Manila/ }).click();
+      await stadium.getByText("Scoring judge: Judge Test").waitFor();
+      await page.evaluate(() => window.switchTestAccount("judge-account"));
+      await page.getByRole("button", { name: "My judging assignments" }).click();
+      await modal.getByRole("button", { name: "Score match" }).click();
+      const judgeCombos = modal.getByRole("textbox", { name: "Combo used for this game" });
+      await judgeCombos.nth(0).fill("Wizard Rod · 5-60 · Ball");
+      await judgeCombos.nth(1).fill("Dran Sword · 3-60 · Flat");
+      await modal.getByRole("button", { name: "Extreme +3", exact: true }).first().click();
+      await modal.getByRole("button", { name: "Burst +2", exact: true }).first().click();
+      await modal.getByRole("button", { name: "Burst +2", exact: true }).first().click();
+      await modal.getByRole("button", { name: "Submit to host" }).click();
+      await page.waitForFunction(() => !document.querySelector("#modal").children.length);
+      await page.evaluate(() => window.switchTestAccount("host", "open"));
+      await stadium.getByRole("button", { name: "Review / score" }).click();
+      await modal.getByText("Review the judge’s submitted score before saving.").waitFor();
+      await modal.getByRole("button", { name: "Save result" }).click();
+      await page.getByRole("heading", { name: "Champion", exact: true }).waitFor();
       console.log(`Hosted tournament layout and match calls passed at ${width}px.`);
     } finally {
       await page.close();

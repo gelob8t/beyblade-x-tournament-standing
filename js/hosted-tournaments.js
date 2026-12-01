@@ -126,7 +126,20 @@ export function renderHostedTournaments(main, { modal, toast, decks = [], eventI
         editGuests() { openGuestLineups(event, modal, mutate); },
         showStats() { openTournamentStats(owner, event, modal); },
         editStadiums() { openStadiumSettings(event, modal, mutate, toast); },
+        assignJudge(stadium) { openJudgeAssignment(event, stadium, modal, mutate, toast, getFriendCards); },
         async score(match) {
+          let review;
+          const judge = event.judges?.[match.table];
+          if (judge) {
+            try {
+              const packet = (await getDoc(judgeAssignmentRef(judge.uid, owner, event.id, match.table))).data();
+              if (packet?.match?.id === match.id && packet.match.assignment === match.assignment && packet.games) {
+                review = packet.games;
+              }
+            } catch (error) {
+              toast(error.message || "Could not load the judge submission.", "warn");
+            }
+          }
           let lineups;
           if (event.registrationCode) {
             try {
@@ -141,7 +154,19 @@ export function renderHostedTournaments(main, { modal, toast, decks = [], eventI
             return;
           }
           if (activeMain === main && currentId === event.id && auth.currentUser?.uid === owner) {
-            openScorer(event, match, modal, mutate, toast, lineups, dispatchAvailable);
+            openScorer(event, match, modal, lineups, {
+              initialGames: review,
+              async submit(games) {
+                const autoDispatch = await mutate(event.id, (latest) => {
+                  if (review && latest.judges?.[match.table]?.uid !== judge.uid) {
+                    throw new Error("The assigned judge changed. Reopen scoring.");
+                  }
+                  recordResult(latest, match.id, match.assignment, games);
+                }, undefined, { matchId: match.id, games });
+                toast("Result saved.");
+                if (autoDispatch) void dispatchAvailable(event.id);
+              },
+            });
           }
         },
         async setAutoDispatch(enabled) {
@@ -156,6 +181,7 @@ export function renderHostedTournaments(main, { modal, toast, decks = [], eventI
     main.innerHTML = `
       <div class="view-head"><h1>Host Tournaments</h1>
         <div class="head-actions host-queue-actions">
+          <button type="button" class="btn btn-ghost" data-judge-assignments>My judging assignments</button>
           <button type="button" class="btn btn-ghost" data-my-lineup>My tournament lineups</button>
           <button type="button" class="btn btn-ghost" data-join>Join tournament</button>
           <button type="button" class="btn btn-primary" data-create>+ Create tournament</button>
@@ -165,6 +191,7 @@ export function renderHostedTournaments(main, { modal, toast, decks = [], eventI
       ${loadError ? `<p class="empty" role="alert">${esc(loadError)}</p>` : ""}
       ${!loading && !loadError && !events.length ? '<p class="empty">No hosted tournaments yet.</p>' : ""}
       ${hostedCards(events)}`;
+    main.querySelector("[data-judge-assignments]").onclick = () => openJudgeInbox(modal, toast);
     main.querySelector("[data-my-lineup]").onclick = () => openPlayerLineup(modal, decks);
     main.querySelector("[data-join]").onclick = () => openJoinTournament(modal);
     main.querySelector("[data-create]").onclick = () => openSetup(modal, toast, (id) => {
@@ -184,6 +211,7 @@ export function renderHostedTournaments(main, { modal, toast, decks = [], eventI
       if (!snap.exists()) throw new Error("Tournament unavailable.");
       const event = snap.data();
       const previousPhase = lineupPhase(event);
+      const oldJudges = judgeAssignments(event);
       const call = dispatch ? dispatchNextMatch(event) : null;
       if (dispatch && !call) return null;
       if (!dispatch) update(event);
@@ -192,10 +220,10 @@ export function renderHostedTournaments(main, { modal, toast, decks = [], eventI
         // A qualifier with a bye may not have been called to a stadium yet.
         await Promise.all(queue(event).map((match) => readMatchLineups(transaction, event, match)));
       }
-      if (calledMatch !== undefined && event.registrationCode) {
-        const lineups = await readMatchLineups(transaction, event, event.matches[calledMatch]);
-        transaction.set(doc(ref, "lineups", String(calledMatch)), lineups);
-      }
+      const calledLineups = calledMatch !== undefined && event.registrationCode
+        ? await readMatchLineups(transaction, event, event.matches[calledMatch]) : null;
+      await syncJudgeAssignments(transaction, ref, owner, eventId, event, oldJudges, calledMatch, calledLineups);
+      if (calledLineups) transaction.set(doc(ref, "lineups", String(calledMatch)), calledLineups);
       if (result) {
         transaction.set(doc(ref, "gameLogs", String(result.matchId)), result);
       }
@@ -669,6 +697,11 @@ function openStadiumSettings(event, modal, mutate, toast) {
           throw new Error("Stadium settings have changed. Reopen settings to edit the latest assignments.");
         }
         configureStadiums(latest, saved);
+        if (latest.judges) {
+          for (const number of Object.keys(latest.judges)) {
+            if (Number(number) > latest.tables) delete latest.judges[number];
+          }
+        }
       });
       if (form.isConnected && !form.closest("[hidden]")) modal.close();
       toast("Stadiums saved.");
@@ -800,7 +833,7 @@ function speakCall(message, toast) {
   }
 }
 
-function renderEvent(main, event, { back, editStadiums, editGuests, showStats, score, setAutoDispatch, mutate, toast }) {
+function renderEvent(main, event, { back, editStadiums, editGuests, showStats, score, assignJudge, setAutoDispatch, mutate, toast }) {
   const existing = main.querySelector("[data-host-event]");
   const round = existing?.dataset.hostEvent === event.id
     ? existing.querySelector('[data-round-select][data-follow-current="false"]')?.value
@@ -842,21 +875,24 @@ function renderEvent(main, event, { back, editStadiums, editGuests, showStats, s
         <p class="muted">${assigned.size} of ${stations.length} stadiums in use · ${waiting.length} waiting</p>
         <div class="host-stadium-board">${stations.map((stadium) => {
           const match = assigned.get(stadium.number);
+          const judge = event.judges?.[stadium.number];
           return `<article class="host-stadium-card" aria-label="Stadium ${stadium.number}">
             <div class="host-section-head"><h3>Stadium ${stadium.number}</h3>
               <span class="chip${match ? " chip--accent" : ""}">${match ? "Called" : "Available"}</span>
             </div>
-            ${stadium.name ? `<p class="muted">${esc(OFFICIAL_ROLES[stadium.role])} ${esc(stadium.name)}</p>` : ""}
+            ${judge ? `<p class="muted">Scoring judge: ${esc(judge.name)}</p>` : stadium.name ? `<p class="muted">${esc(OFFICIAL_ROLES[stadium.role])} ${esc(stadium.name)}</p>` : ""}
             ${match ? `<p><strong>${sidesLabel(event, match)}</strong></p>
               <p class="muted">${esc(match.lane)} · Round ${match.round}</p>
               <div class="head-actions host-queue-actions">
               ${canSpeak ? `<button type="button" class="btn btn-ghost" data-announce="${match.id}">Announce again</button>` : ""}
               <button type="button" class="btn btn-ghost" data-swap="${match.id}">Swap sides</button>
               <button type="button" class="btn btn-ghost" data-release="${match.id}">Return to queue</button>
-              <button type="button" class="btn btn-primary" data-score="${match.id}">Score match</button>
+              <button type="button" class="btn btn-primary" data-score="${match.id}">${judge ? "Review / score" : "Score match"}</button>
             </div>` : waiting.length ? `
               <button type="button" class="btn btn-primary" data-call-next="${stadium.number}"
                 aria-label="Call next match to Stadium ${stadium.number}">Call next match</button>` : ""}
+            ${event.champion === null ? `<button type="button" class="btn btn-ghost" data-assign-judge="${stadium.number}">
+              ${judge ? "Change judge" : "Assign judge"}</button>` : ""}
           </article>`;
         }).join("")}</div>
       </section>
@@ -890,6 +926,9 @@ function renderEvent(main, event, { back, editStadiums, editGuests, showStats, s
   main.querySelector("[data-tournament-stats]").onclick = showStats;
   main.querySelector("[data-back]").onclick = back;
   main.querySelector("[data-edit-stadiums]").onclick = editStadiums;
+  for (const button of main.querySelectorAll("[data-assign-judge]")) {
+    button.onclick = () => assignJudge(Number(button.dataset.assignJudge));
+  }
   const auto = main.querySelector("[data-auto-dispatch]");
   if (auto) auto.onchange = async () => {
     auto.disabled = true;
@@ -950,10 +989,11 @@ function renderEvent(main, event, { back, editStadiums, editGuests, showStats, s
   }
 }
 
-function openScorer(event, match, modal, mutate, toast, lineups, dispatchAvailable) {
+function openScorer(event, match, modal, lineups, { initialGames, submit, judgeMode = false }) {
   const body = document.createElement("div");
-  const games = [];
-  const chosen = ["", ""];
+  const games = validScoreGames(event, initialGames, match, lineups)
+    ? initialGames.map(({ side, finish, combos }) => ({ side, finish, combos: [...combos] })) : [];
+  const chosen = [...(games.at(-1)?.combos ?? ["", ""])];
   const target = matchTarget(event, match);
   const sides = matchSides(match);
   const stadium = stadiums(event)[match.table - 1];
@@ -961,6 +1001,7 @@ function openScorer(event, match, modal, mutate, toast, lineups, dispatchAvailab
     const scores = tally(event, games, match);
     const complete = Math.max(...scores) >= target;
     body.innerHTML = `
+      ${initialGames ? `<p class="muted">${games.length ? "Review the judge’s submitted score before saving." : "The judge’s submission could not be loaded. Enter the result below."}</p>` : ""}
       <p class="muted">${esc(stadiumLabel(stadium))} · First to ${target} points</p>
       <div class="host-score">${sides.map(({ label, player, scoreIndex }) => `
         <section class="panel"><h3>${label} side: ${esc(event.players[player])} <span aria-live="polite">${scores[scoreIndex]}</span></h3>
@@ -979,7 +1020,7 @@ function openScorer(event, match, modal, mutate, toast, lineups, dispatchAvailab
       <p class="muted" data-error hidden role="alert"></p>
       <div class="form-actions">
         <button type="button" class="btn btn-ghost" data-undo ${games.length ? "" : "disabled"}>Undo last finish</button>
-        <button type="button" class="btn btn-primary" data-save ${complete ? "" : "disabled"}>Save result</button>
+        <button type="button" class="btn btn-primary" data-save ${complete ? "" : "disabled"}>${judgeMode ? "Submit to host" : "Save result"}</button>
       </div>`;
     const error = body.querySelector("[data-error]");
     const comboInputs = [...body.querySelectorAll("[data-combo-side]")];
@@ -1006,10 +1047,8 @@ function openScorer(event, match, modal, mutate, toast, lineups, dispatchAvailab
     body.querySelector("[data-save]").onclick = async () => {
       for (const button of body.querySelectorAll("button")) button.disabled = true;
       try {
-        const autoDispatch = await mutate(event.id, (latest) => recordResult(latest, match.id, match.assignment, games), undefined, { matchId: match.id, games });
+        await submit(games);
         if (body.isConnected && !body.closest("[hidden]")) modal.close();
-        toast("Result saved.");
-        if (autoDispatch) await dispatchAvailable(event.id);
       } catch (err) {
         draw();
         const error = body.querySelector("[data-error]");
@@ -1107,4 +1146,173 @@ function openTournamentStats(owner, event, modal) {
             : '<p class="muted">No Beyblade results recorded yet.</p>'}
         </section>`).join("")}`;
   }).catch((error) => { body.textContent = error.message || "Could not load tournament stats."; });
+}
+
+const judgeAssignmentRef = (judge, owner, event, stadium) =>
+  doc(db, "judgeAssignments", judge, "stadiums", `${owner}_${event}_${stadium}`);
+
+function judgeAssignments(event) {
+  if (event.champion !== null) return new Map();
+  const called = new Map(queue(event).filter(({ table }) => table !== null).map((match) => [match.table, match]));
+  return new Map(stadiums(event).flatMap(({ number }) => {
+    const judge = event.judges?.[number];
+    const match = called.get(number);
+    return judge ? [[number, { judge, match: match && { ...match } }]] : [];
+  }));
+}
+
+async function syncJudgeAssignments(transaction, eventRef, owner, eventId, event, old, calledMatch, calledLineups) {
+  const next = judgeAssignments(event);
+  const updates = await Promise.all([...next].map(async ([stadium, { judge, match }]) => {
+    const before = old.get(stadium);
+    if (before?.judge.uid === judge.uid && before.match?.id === match?.id &&
+        before.match?.assignment === match?.assignment) return null;
+    const lineups = match && event.registrationCode
+      ? (match.id === calledMatch ? calledLineups
+        : (await transaction.get(doc(eventRef, "lineups", String(match.id)))).data()) : null;
+    return { stadium, judge, match, lineups };
+  }));
+  for (const [stadium, { judge }] of old) {
+    if (next.get(stadium)?.judge.uid !== judge.uid) {
+      transaction.delete(judgeAssignmentRef(judge.uid, owner, eventId, stadium));
+    }
+  }
+  for (const update of updates.filter(Boolean)) {
+    const { judge, stadium, match, lineups } = update;
+    transaction.set(judgeAssignmentRef(judge.uid, owner, eventId, stadium), {
+      ownerUid: owner, eventId, eventName: event.name, stadium, stadiumKey: String(stadium),
+      match: match ? { id: match.id, assignment: match.assignment, bSide: match.bSide ?? 0 } : null,
+      players: match ? [event.players[match.a], event.players[match.b]] : [],
+      points: event.points,
+      target: match ? matchTarget(event, match) : event.target,
+      lineups: lineups ?? null,
+    });
+  }
+}
+
+function openJudgeAssignment(event, stadium, modal, mutate, toast, getFriendCards) {
+  const body = document.createElement("div");
+  body.className = "entry-form";
+  body.innerHTML = `
+    <form class="entry-form">
+      <label class="field"><span>Judge’s blader name</span>
+        <input name="nameSearch" minlength="2" maxlength="80" required autocomplete="off">
+      </label>
+      <button class="btn btn-ghost">Search players</button>
+    </form>
+    <div data-results class="card-list"></div>
+    <p data-status role="status"></p>
+    ${event.judges?.[stadium] ? '<button type="button" class="btn btn-ghost" data-unassign>Remove judge</button>' : ""}`;
+  const form = body.querySelector("form");
+  const results = body.querySelector("[data-results]");
+  const status = body.querySelector("[data-status]");
+  async function save(judge) {
+    for (const button of body.querySelectorAll("button")) button.disabled = true;
+    try {
+      await mutate(event.id, (latest) => {
+        if (latest.champion !== null || !stadiums(latest).some(({ number }) => number === stadium)) {
+          throw new Error("This stadium is unavailable.");
+        }
+        latest.judges = { ...latest.judges };
+        if (judge) latest.judges[stadium] = judge;
+        else delete latest.judges[stadium];
+      });
+      if (body.isConnected && !body.closest("[hidden]")) modal.close();
+      toast(judge ? "Judge assigned." : "Judge removed.");
+    } catch (error) {
+      status.textContent = error.message;
+    } finally {
+      for (const button of body.querySelectorAll("button")) button.disabled = false;
+    }
+  }
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const search = form.querySelector("button");
+    search.disabled = true;
+    results.replaceChildren();
+    status.textContent = "Searching…";
+    try {
+      const players = await findBladers(form.elements.nameSearch.value, getFriendCards());
+      status.textContent = players.length ? "" : "No matching blader names.";
+      for (const { uid, name, region } of players) {
+        const option = document.createElement("button");
+        option.type = "button";
+        option.className = "btn btn-ghost";
+        option.textContent = [name, region, `Account …${uid.slice(-6)}`].filter(Boolean).join(" · ");
+        option.onclick = () => save({ uid, name });
+        results.append(option);
+      }
+    } catch (error) {
+      status.textContent = error.message;
+    } finally {
+      search.disabled = false;
+    }
+  };
+  const remove = body.querySelector("[data-unassign]");
+  if (remove) remove.onclick = () => save(null);
+  modal.open(`Assign judge · Stadium ${stadium}`, body);
+}
+
+function openJudgeInbox(modal, toast) {
+  const uid = auth.currentUser.uid;
+  const body = document.createElement("div");
+  body.className = "entry-form";
+  modal.open("My judging assignments", body);
+  async function load() {
+    body.textContent = "Loading assignments…";
+    try {
+      const snapshot = await getDocs(collection(db, "judgeAssignments", uid, "stadiums"));
+      body.innerHTML = `<button type="button" class="btn btn-ghost" data-refresh>Refresh assignments</button>
+        ${snapshot.empty ? '<p class="muted">No stadiums assigned yet.</p>' : ""}
+        <div class="card-list">${snapshot.docs.map((row, i) => {
+          const entry = row.data();
+          return `<article class="card"><div class="card-main"><h3>${esc(entry.eventName)} · Stadium ${entry.stadium}</h3>
+            <p class="muted">${entry.match ? esc(entry.players.join(" vs ")) : "Waiting for a match"}</p></div>
+            ${entry.match ? (entry.games ? '<span class="chip">Awaiting host review</span>'
+              : `<button type="button" class="btn btn-primary" data-judge-score="${i}">Score match</button>`) : ""}
+          </article>`;
+        }).join("")}</div>`;
+      body.querySelector("[data-refresh]").onclick = load;
+      for (const button of body.querySelectorAll("[data-judge-score]")) {
+        const row = snapshot.docs[Number(button.dataset.judgeScore)];
+        button.onclick = () => {
+          const entry = row.data();
+          const match = { ...entry.match, a: 0, b: 1, table: entry.stadium };
+          const scoring = { players: entry.players, points: entry.points, target: entry.target, tables: entry.stadium };
+          openScorer(scoring, match, modal, entry.lineups, {
+            judgeMode: true,
+            async submit(games) {
+              if (!validScoreGames(scoring, games, match, entry.lineups)) throw new Error("Check the scores and combos.");
+              await runTransaction(db, async (transaction) => {
+                const current = (await transaction.get(row.ref)).data();
+                if (current?.match?.id !== match.id || current.match.assignment !== match.assignment || current.games) {
+                  throw new Error("This match changed or already has a submission. Reopen judging assignments.");
+                }
+                transaction.update(row.ref, { games, submittedAt: serverTimestamp() });
+              });
+              toast("Score submitted for host review.");
+            },
+          });
+        };
+      }
+    } catch (error) {
+      body.textContent = error.message || "Could not load judging assignments.";
+    }
+  }
+  void load();
+}
+
+function validScoreGames(event, games, match, lineups) {
+  if (!Array.isArray(games) || !games.length || games.length > 197) return false;
+  if (games.some((game) => !game || !Array.isArray(game.combos) || game.combos.length !== 2 ||
+      game.combos.some((combo, i) => {
+        const lineup = lineups?.[i === 0 ? "a" : "b"];
+        return typeof combo !== "string" || !combo.trim() || combo.length > 160 ||
+          (lineup?.length && !lineup.includes(combo));
+      }))) return false;
+  try {
+    return Math.max(...tally(event, games, match)) >= matchTarget(event, match);
+  } catch {
+    return false;
+  }
 }
