@@ -96,8 +96,74 @@ async function verifyRules() {
     await assertSucceeds(updateDoc(checkedInRow, { checkedInAt: serverTimestamp() }));
     await assertSucceeds(updateDoc(checkedInRow, { checkedInAt: null }));
     await assertFails(updateDoc(checkedInRow, { checkedInAt: serverTimestamp(), name: "Updated" }));
+
+    const staffDb = env.authenticatedContext("check-in-staff").firestore();
+    const staffRole = (db, code = privateCode) => doc(invite(db, code), "checkInStaff", "check-in-staff");
+    const staffInbox = (db, code = privateCode) => doc(db, "checkInAssignments", "check-in-staff", "events", code);
+    const passDoc = (db, code = privateCode) => doc(invite(db, code), "checkInPasses", pass);
+    function assignStaff(db, assign = true, code = privateCode) {
+      const batch = writeBatch(db);
+      if (assign) {
+        batch.set(staffRole(db, code), { name: "Desk Staff" });
+        batch.set(staffInbox(db, code), { eventName: "Open" });
+      } else {
+        batch.delete(staffRole(db, code));
+        batch.delete(staffInbox(db, code));
+      }
+      return batch.commit();
+    }
+    function usePass(db, checkedInAt = serverTimestamp()) {
+      const batch = writeBatch(db);
+      batch.update(passDoc(db), { checkedInAt });
+      batch.update(player(db, "guest", privateCode), { checkedInAt });
+      return batch.commit();
+    }
+    await assertFails(assignStaff(other));
+    await assertFails(setDoc(staffRole(host), { name: "Desk Staff" }));
+    await assertFails(setDoc(staffInbox(host), { eventName: "Open" }));
+    await assertSucceeds(assignStaff(host));
+    await assertSucceeds(getDoc(staffInbox(staffDb)));
+    await assertFails(getDoc(staffInbox(other)));
+    await assertFails(getDoc(invite(staffDb, privateCode)));
+    await assertFails(getDoc(player(staffDb, "guest", privateCode)));
+    await assertFails(getDocs(privateRoster(staffDb)));
+    await assertFails(getDocs(collection(invite(staffDb, privateCode), "checkInPasses")));
+    const freshPass = "BCDEFGHJKLMNPQRS";
+    const issue = writeBatch(other);
+    issue.update(player(other, "other"), { checkInPass: freshPass });
+    issue.set(doc(invite(other), "checkInPasses", freshPass), { playerUid: "other", name: "Blader", checkedInAt: null });
+    await assertFails(issue.commit());
+    await assertSucceeds(register(host, "other", 2, privateCode));
+    const issuePrivatePass = writeBatch(other);
+    issuePrivatePass.update(player(other, "other", privateCode), { checkInPass: freshPass });
+    issuePrivatePass.set(doc(invite(other, privateCode), "checkInPasses", freshPass), {
+      playerUid: "other", name: "Blader", checkedInAt: null,
+    });
+    await assertSucceeds(issuePrivatePass.commit());
+    await assertFails(setDoc(passDoc(guest), { playerUid: "guest", name: "Changed", checkedInAt: null }));
+    await assertSucceeds(setDoc(passDoc(guest), { playerUid: "guest", name: "Blader", checkedInAt: null }));
+    await assertFails(getDoc(passDoc(other)));
+    await assertFails(getDoc(passDoc(staffDb, lineupCode)));
+    await assertSucceeds(getDoc(passDoc(staffDb)));
+    await assertFails(updateDoc(passDoc(staffDb), { checkedInAt: serverTimestamp() }));
+    await assertFails(updateDoc(player(staffDb, "guest", privateCode), { checkedInAt: serverTimestamp() }));
+    await assertSucceeds(usePass(staffDb));
+    const checkedIn = (await getDoc(checkedInRow)).data().checkedInAt;
+    if (!checkedIn.isEqual((await getDoc(passDoc(host))).data().checkedInAt)) throw new Error("Check-in status is out of sync.");
+    await assertFails(usePass(staffDb));
+    await assertFails(usePass(staffDb, null));
+    await assertFails(updateDoc(checkedInRow, { checkedInAt: null }));
+    await assertSucceeds(usePass(host, null));
+    await assertFails(deleteDoc(staffRole(host)));
+    await assertSucceeds(assignStaff(host, false));
+    await assertFails(getDoc(passDoc(staffDb)));
+    console.log("Tournament check-in staff permissions passed.");
+    await assertFails(usePass(staffDb));
+    await assertSucceeds(assignStaff(host));
     await assertSucceeds(updateDoc(invite(host, privateCode), { open: false }));
     await assertFails(updateDoc(checkedInRow, { checkedInAt: serverTimestamp() }));
+    await assertFails(usePass(staffDb));
+    await assertFails(getDoc(passDoc(staffDb)));
 
     const directory = (db) => collection(db, "bladerDirectory");
     const profile = { name: "Casey", searchName: "casey", region: "Manila" };
