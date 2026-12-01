@@ -487,6 +487,29 @@ async function verifyRules() {
     await assertSucceeds(getDocs(games(host)));
     await assertFails(getDocs(games(guest)));
     await assertFails(getDocs(games(anon)));
+    const auditEntries = (db, owner = "host", event = "event") =>
+      collection(db, "tournamentAudit", owner, "events", event, "entries");
+    const auditEntry = (db, event = "event") => doc(auditEntries(db, "host", event), "first");
+    const activity = { action: "called", match: 1, stadium: 2, at: serverTimestamp() };
+    await assertFails(setDoc(auditEntry(guest), activity));
+    await assertFails(setDoc(auditEntry(host, "missing"), activity));
+    await assertFails(setDoc(auditEntry(host), { ...activity, text: "Private details" }));
+    await assertFails(setDoc(auditEntry(host), { ...activity, action: "unknown" }));
+    await assertFails(setDoc(auditEntry(host), { ...activity, stadium: 0 }));
+    const auditBatch = writeBatch(host);
+    auditBatch.set(doc(host, "users", "host", "hostedTournaments", "audit-draft"), { draft: true });
+    auditBatch.set(auditEntry(host, "audit-draft"), {
+      action: "created", match: null, stadium: null, at: serverTimestamp(),
+    });
+    await assertSucceeds(auditBatch.commit());
+    await assertSucceeds(setDoc(auditEntry(host), activity));
+    await assertSucceeds(getDocs(query(auditEntries(host), limit(25))));
+    await assertFails(getDocs(auditEntries(host)));
+    await assertFails(getDocs(query(auditEntries(guest), limit(25))));
+    await assertFails(getDocs(query(auditEntries(anon), limit(25))));
+    await assertFails(updateDoc(auditEntry(host), { action: "returned" }));
+    await assertFails(deleteDoc(auditEntry(host)));
+    console.log("Private append-only tournament activity permissions passed.");
     const resultEvent = doc(host, "users", "host", "hostedTournaments", "records");
     const participants = Array.from({ length: 32 }, (_, i) => i === 0 ? "guest" : `entrant-${i}`);
     const resultRef = (db, uid = "guest") => doc(db, "hostedPlayerRecords", uid, "events", "host_records");
@@ -501,6 +524,9 @@ async function verifyRules() {
       const batch = writeBatch(host);
       batch.update(resultEvent, { champion, recordsPublishedAt: serverTimestamp() });
       for (const [uid, record] of rows) batch.set(resultRef(host, uid), record);
+      batch.set(doc(auditEntries(host, "host", "records")), {
+        action: "completed", match: 1, stadium: 2, at: serverTimestamp(),
+      });
       return batch.commit();
     }
     await assertFails(setDoc(resultRef(host), resultData(0)));

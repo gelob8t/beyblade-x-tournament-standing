@@ -81,6 +81,7 @@ const firebase = `
   const overlays = new Map();
   const hostedRecords = new Map();
   const gameLogs = new Map();
+  const auditLog = [];
   const chat = new Map();
   let chatMode;
   let chatSettingsListener;
@@ -146,11 +147,12 @@ const firebase = `
     overlayToken: path[1] === "streamOverlays" ? path[2] : null,
     recordUid: path[1] === "hostedPlayerRecords" ? path[2] : null,
     gameLog: path[1] === "gameLogs" ? path[2] : undefined,
+    auditEntry: path[0] === "entries",
   });
   export const orderBy = () => {};
   export const query = (source, filter) => {
     if (source === "check-in-roster") return filter?.[0] === "checkInPass" ? { pass: filter[2] } : source;
-    return source?.recordsFor || ["bladerDirectory", "publicTournamentEvents", "waitlist", "chatMessages"].includes(source) ? source : undefined;
+    return source?.recordsFor || ["bladerDirectory", "publicTournamentEvents", "waitlist", "chatMessages", "entries"].includes(source) ? source : undefined;
   };
   const lobby = { open: false, lineupPhase: "qualifying" };
   const player = { lineup: [] };
@@ -192,6 +194,8 @@ const firebase = `
     ? { docs: hostedRecords.has(source.recordsFor) ? [{ data: () => hostedRecords.get(source.recordsFor) }] : [] }
     : source === "gameLogs"
     ? { docs: [...gameLogs.values()].map((value) => ({ data: () => value })) }
+    : source === "entries"
+    ? { docs: auditLog.toReversed().map((value) => ({ data: () => value })) }
     : source?.waitlistInboxFor
     ? { docs: waitlistInbox.has(source.waitlistInboxFor)
         ? [{ id: checkInCode, data: () => waitlistInbox.get(source.waitlistInboxFor) }] : [] }
@@ -214,6 +218,7 @@ const firebase = `
         if (ref.overlayToken) overlays.set(ref.overlayToken, value);
         if (ref.recordUid) hostedRecords.set(ref.recordUid, value);
         if (ref.gameLog !== undefined) gameLogs.set(ref.gameLog, value);
+        if (ref.auditEntry) auditLog.push(value);
         if (ref.chatMessage) chat.set(ref.chatMessage, value);
         if (ref.waitUid) waitlist.set(ref.waitUid, value);
         if (ref.waitlistInboxFor) waitlistInbox.set(ref.waitlistInboxFor, value);
@@ -545,6 +550,16 @@ try {
         await page.evaluate(() => window.closeTestModal());
       }
       await page.getByText("Player records shared with participants.", { exact: true }).waitFor();
+      await page.getByRole("button", { name: "Tournament audit log" }).click();
+      const audit = modal.getByRole("article");
+      await audit.getByRole("heading", { name: /Tournament completed/ }).waitFor();
+      assert.match(await audit.first().innerText(), /Final result saved · Tournament completed/);
+      assert.match(await audit.first().innerText(), /Match \d+ · Stadium 1/);
+      await audit.getByRole("heading", { name: "Judge assigned", exact: true }).waitFor();
+      await audit.getByRole("heading", { name: "Match returned to the queue", exact: true }).waitFor();
+      await audit.getByRole("heading", { name: "Automatic match calls enabled", exact: true }).waitFor();
+      assert.ok(await audit.getByRole("heading", { name: "Match called", exact: true }).count() > 1);
+      await page.evaluate(() => window.closeTestModal());
       await page.getByRole("button", { name: "Tournament analytics", exact: true }).click();
       await modal.getByRole("heading", { name: "Event summary" }).waitFor();
       await modal.getByRole("heading", { name: "Finish breakdown" }).waitFor();

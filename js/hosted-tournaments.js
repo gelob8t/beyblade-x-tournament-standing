@@ -15,6 +15,7 @@ import { openPublicEventSettings } from "./public-events.js";
 import { writeHostedPlayerRecords } from "./hosted-player-records.js";
 import { openEventChat } from "./event-chat.js";
 import { tournamentAnalytics } from "./tournament-analytics.js";
+import { openTournamentAudit, writeTournamentAudit } from "./tournament-audit.js";
 import { streamProjection } from "./stream-projection.js";
 import {
   FORMATS, DEFAULT_POINTS, FINISH_LABELS, standings, queue,
@@ -143,6 +144,7 @@ export function renderHostedTournaments(main, { modal, toast, decks = [], eventI
         editGuests() { openGuestLineups(event, modal, mutate); },
         showStats() { openTournamentStats(owner, event, modal); },
         showAnalytics() { openTournamentAnalytics(owner, event, modal); },
+        showAudit() { openTournamentAudit(modal, owner, event.id); },
         chat() { openEventChat(modal, event.registrationCode, event.name, true); },
         async publishRecords() {
           const ref = doc(db, "users", owner, HOSTED_COLLECTION, event.id);
@@ -193,7 +195,7 @@ export function renderHostedTournaments(main, { modal, toast, decks = [], eventI
                     throw new Error("The assigned judge changed. Reopen scoring.");
                   }
                   recordResult(latest, match.id, match.assignment, games);
-                }, undefined, { matchId: match.id, games });
+                }, { result: { matchId: match.id, games } });
                 toast("Result saved.");
                 if (autoDispatch) void dispatchAvailable(event.id);
               },
@@ -201,7 +203,9 @@ export function renderHostedTournaments(main, { modal, toast, decks = [], eventI
           }
         },
         async setAutoDispatch(enabled) {
-          await mutate(event.id, (latest) => { latest.autoDispatch = enabled; });
+          await mutate(event.id, (latest) => { latest.autoDispatch = enabled; }, {
+            audit: { action: enabled ? "auto-enabled" : "auto-disabled" },
+          });
           if (enabled) await dispatchAvailable(event.id);
         },
         mutate,
@@ -235,7 +239,7 @@ export function renderHostedTournaments(main, { modal, toast, decks = [], eventI
     bindHostedCards(main, (id) => { currentId = id; draw(); });
   }
 
-  async function mutate(eventId, update, manualCall, result, dispatch = false) {
+  async function mutate(eventId, update, { manualCall, result, dispatch = false, audit } = {}) {
     if (auth.currentUser?.uid !== owner) throw new Error("Sign in again to update this tournament.");
     if (!navigator.onLine) throw new Error("Connect to the internet to update this tournament.");
     const ref = doc(db, "users", owner, HOSTED_COLLECTION, eventId);
@@ -276,6 +280,17 @@ export function renderHostedTournaments(main, { modal, toast, decks = [], eventI
       if (result) writeHostedPlayerRecords(transaction, owner, eventId, event);
       transaction.update(ref, event);
       updateLineupPhase(transaction, event, previousPhase);
+      let activity = audit;
+      if (result) {
+        const saved = event.matches[result.matchId];
+        activity = {
+          action: event.champion == null ? "result-saved" : "completed", match: saved.id + 1, stadium: saved.playedAtStadium,
+        };
+      } else if (calledMatch !== undefined) {
+        const called = event.matches[calledMatch];
+        activity = { action: "called", match: called.id + 1, stadium: called.table };
+      }
+      if (activity) writeTournamentAudit(transaction, owner, eventId, activity);
       const noticeRef = (uid, match) => doc(db, "matchCalls", uid, "items", `${owner}_${eventId}_${match.id}`);
       for (const previous of previouslyCalled) {
         const current = event.matches[previous.id];
@@ -305,7 +320,7 @@ export function renderHostedTournaments(main, { modal, toast, decks = [], eventI
   async function dispatchAvailable(eventId) {
     for (let i = 0; i < MAX_STADIUMS; i++) {
       try {
-        const message = await mutate(eventId, undefined, undefined, undefined, true);
+        const message = await mutate(eventId, undefined, { dispatch: true });
         if (!message) return;
         toast(message);
         if (voiceCalls && window.speechSynthesis && window.SpeechSynthesisUtterance) speakCall(message, toast);
@@ -653,6 +668,7 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
       <p class="muted">${FORMATS[event.format]} · Registration</p></div>
       <div class="head-actions">
         <button type="button" class="btn btn-ghost" data-event-chat>Event chat</button>
+        <button type="button" class="btn btn-ghost" data-audit-log>Tournament audit log</button>
         <button type="button" class="btn btn-ghost" data-back>All hosted tournaments</button>
       </div>
     </div>
@@ -700,6 +716,7 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
   main.querySelector("[data-back]").onclick = back;
   const code = event.registrationCode;
   main.querySelector("[data-event-chat]").onclick = () => openEventChat(modal, code, event.name, true);
+  main.querySelector("[data-audit-log]").onclick = () => openTournamentAudit(modal, auth.currentUser?.uid, event.id);
   if (event.inviteOnly) {
     const link = new URL(location.pathname, location.origin);
     link.searchParams.set("tournament", code);
@@ -1044,7 +1061,7 @@ function openStadiumSettings(event, modal, mutate, toast) {
             if (Number(number) > latest.tables) delete latest.judges[number];
           }
         }
-      });
+      }, { audit: { action: "stadiums-edited" } });
       if (form.isConnected && !form.closest("[hidden]")) modal.close();
       toast("Stadiums saved.");
     } catch (err) {
@@ -1258,7 +1275,7 @@ function openStreamSettings(owner, event, modal) {
   modal.open("Stream overlay", form);
 }
 
-function renderEvent(main, event, { back, editStadiums, editGuests, showStats, showAnalytics, chat, publishRecords, streamOverlay, score, assignJudge, setAutoDispatch, mutate, toast }) {
+function renderEvent(main, event, { back, editStadiums, editGuests, showStats, showAnalytics, showAudit, chat, publishRecords, streamOverlay, score, assignJudge, setAutoDispatch, mutate, toast }) {
   const existing = main.querySelector("[data-host-event]");
   const round = existing?.dataset.hostEvent === event.id
     ? existing.querySelector('[data-round-select][data-follow-current="false"]')?.value
@@ -1367,6 +1384,7 @@ function renderEvent(main, event, { back, editStadiums, editGuests, showStats, s
               ? '<button type="button" class="btn btn-ghost" data-guest-lineups>Guest lineups</button>' : ""}
             <button type="button" class="btn btn-ghost" data-tournament-stats>Player and Bey stats</button>
             <button type="button" class="btn btn-ghost" data-tournament-analytics>Tournament analytics</button>
+            <button type="button" class="btn btn-ghost" data-audit-log>Tournament audit log</button>
           </div>
         </div>
         <p class="muted">${esc(deckRulesText(event.deckRules))}</p>
@@ -1384,6 +1402,7 @@ function renderEvent(main, event, { back, editStadiums, editGuests, showStats, s
   if (guestButton) guestButton.onclick = editGuests;
   main.querySelector("[data-tournament-stats]").onclick = showStats;
   main.querySelector("[data-tournament-analytics]").onclick = showAnalytics;
+  main.querySelector("[data-audit-log]").onclick = showAudit;
   const recordsButton = main.querySelector("[data-publish-records]");
   if (recordsButton) recordsButton.onclick = async () => {
     recordsButton.disabled = true;
@@ -1417,10 +1436,10 @@ function renderEvent(main, event, { back, editStadiums, editGuests, showStats, s
     const match = queued.find(({ id }) => id === Number(button.dataset.announce));
     button.onclick = () => speakCall(matchCall(event, match, match.table), toast);
   }
-  async function runQueueAction(button, update, onSuccess, calledMatch) {
+  async function runQueueAction(button, update, options, onSuccess) {
     button.disabled = true;
     try {
-      await mutate(event.id, update, calledMatch);
+      await mutate(event.id, update, options);
       onSuccess?.();
     } catch (error) {
       toast(error.message, "err");
@@ -1430,11 +1449,11 @@ function renderEvent(main, event, { back, editStadiums, editGuests, showStats, s
   }
   function callMatch(button, match, stadium, bSide) {
     return runQueueAction(button, (latest) =>
-      changeTable(latest, match.id, stadium, match.assignment, bSide), () => {
+      changeTable(latest, match.id, stadium, match.assignment, bSide), { manualCall: match.id }, () => {
         const message = matchCall(event, match, stadium);
         toast(message);
         if (canSpeak && voiceCalls) speakCall(message, toast);
-      }, match.id);
+      });
   }
   for (const button of main.querySelectorAll("[data-call-next]")) {
     button.onclick = () => callMatch(button, waiting[0], Number(button.dataset.callNext), waiting[0].bSide ?? 0);
@@ -1448,11 +1467,13 @@ function renderEvent(main, event, { back, editStadiums, editGuests, showStats, s
   }
   for (const button of main.querySelectorAll("[data-release]")) {
     const match = queued.find(({ id }) => id === Number(button.dataset.release));
-    button.onclick = () => runQueueAction(button, (latest) => changeTable(latest, match.id, null, match.assignment));
+    button.onclick = () => runQueueAction(button, (latest) => changeTable(latest, match.id, null, match.assignment),
+      { audit: { action: "returned", match: match.id + 1, stadium: match.table } });
   }
   for (const button of main.querySelectorAll("[data-swap]")) {
     const match = queued.find(({ id }) => id === Number(button.dataset.swap));
-    button.onclick = () => runQueueAction(button, (latest) => swapSides(latest, match.id, match.assignment));
+    button.onclick = () => runQueueAction(button, (latest) => swapSides(latest, match.id, match.assignment),
+      { audit: { action: "sides-swapped", match: match.id + 1, stadium: match.table } });
   }
   for (const button of main.querySelectorAll("[data-score]")) {
     button.onclick = () => score(queued.find(({ id }) => id === Number(button.dataset.score)));
@@ -1745,7 +1766,7 @@ function openJudgeAssignment(event, stadium, modal, mutate, toast, getFriendCard
         latest.judges = { ...latest.judges };
         if (judge) latest.judges[stadium] = judge;
         else delete latest.judges[stadium];
-      });
+      }, { audit: { action: judge ? "judge-assigned" : "judge-removed", stadium } });
       if (body.isConnected && !body.closest("[hidden]")) modal.close();
       toast(judge ? "Judge assigned." : "Judge removed.");
     } catch (error) {

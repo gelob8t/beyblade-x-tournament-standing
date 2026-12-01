@@ -3,6 +3,7 @@ import {
   deleteDoc, runTransaction, serverTimestamp, writeBatch,
 } from "./firebase.js";
 import { MAX_PLAYERS, normalizeManualPlayers, buildRegisteredTournament, validateTournamentLineup } from "./tournament.js";
+import { writeTournamentAudit } from "./tournament-audit.js";
 
 export const HOSTED_COLLECTION = "hostedTournaments";
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -82,6 +83,7 @@ export async function createRegistration(settings, rawNames, inviteOnly) {
     draft: true, inviteOnly, createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
   });
   batch.set(inviteRef(code), { ownerUid: uid, name, inviteOnly, open: true, count: names.length, ...(settings.deckRules ? { deckRules: settings.deckRules } : {}) });
+  writeTournamentAudit(batch, uid, ref.id, { action: "created" });
   await batch.commit();
   return ref.id;
 }
@@ -446,6 +448,7 @@ export async function startRegistration(draft) {
     });
     transaction.update(invite, { open: false, lineupPhase: lineupPhase(tournament) });
     transaction.delete(publicEventRef(draft.registrationCode));
+    writeTournamentAudit(transaction, uid, draft.id, { action: "started" });
   });
 }
 
