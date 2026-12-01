@@ -19,6 +19,7 @@ const html = `<!doctype html><meta name="viewport" content="width=device-width, 
   <script type="module">
     import { renderHostedTournaments, leaveHostedTournaments, mountHostedTournamentList, mountJoinedTournamentList, openPlayerLineup } from "/js/hosted-tournaments.js";
     import { auth } from "/js/firebase.js";
+    import { openPlayerCheckInPass } from "/js/check-in.js";
     const main = document.querySelector("main");
     const options = { modal: {
       open(title, body) { document.querySelector("#modal").replaceChildren(body); },
@@ -30,6 +31,7 @@ const html = `<!doctype html><meta name="viewport" content="width=device-width, 
       auth.currentUser = { uid };
       renderHostedTournaments(main, { ...options, eventId });
     };
+    window.openTestPass = () => openPlayerCheckInPass(options.modal, "BCDEFGHJKLMN");
     let stopDirectory;
     window.showTournamentDirectory = (filter = "") => {
       stopDirectory?.();
@@ -47,24 +49,45 @@ const html = `<!doctype html><meta name="viewport" content="width=device-width, 
 const firebase = `
   const event = ${JSON.stringify(event)};
   const assignments = new Map();
+  const checkInCode = "BCDEFGHJKLMN";
+  const registration = {
+    name: "Check-in test", registrationCode: checkInCode, names: [], format: "swiss",
+    draft: true, settings: {}, inviteOnly: false,
+  };
+  const checkInLobby = { ownerUid: "host", open: true };
+  const checkInPlayer = { name: "Casey" };
+  let rosterListener;
   export const auth = { currentUser: { uid: "host" } };
   export const db = {};
-  export const collection = (...path) => path.at(-1);
-  export const where = () => {};
+  export const collection = (...path) => path[0]?.checkInLobby ? "check-in-roster" : path.at(-1);
+  export const where = (...args) => args;
   export const limit = () => {};
   export const doc = (...path) => ({
     id: path.at(-1) === "ABCDEFGHJKLM" ? path.at(-1) : "new-tournament",
     judgePath: path[1] === "judgeAssignments" ? path.at(-1) : undefined,
+    checkInLobby: path.at(-1) === checkInCode,
+    checkInPlayer: path[0] === "check-in-roster",
   });
   export const orderBy = () => {};
-  export const query = (source) => source === "bladerDirectory" ? source : undefined;
+  export const query = (source, filter) => {
+    if (source === "check-in-roster") return filter?.[0] === "checkInPass" ? { pass: filter[2] } : source;
+    return source === "bladerDirectory" ? source : undefined;
+  };
   const lobby = { open: false, lineupPhase: "qualifying" };
   const player = { lineup: [] };
   window.lockTestLineup = () => { lobby.lineupPhase = "locked"; };
   export const getDoc = async (ref) => ({
-    exists: () => true, data: () => ref.judgePath ? assignments.get(ref.judgePath) : ref.id === "ABCDEFGHJKLM" ? lobby : player,
+    exists: () => true,
+    data: () => {
+      if (ref.checkInLobby) return checkInLobby;
+      if (ref.checkInPlayer) return checkInPlayer;
+      return ref.judgePath ? assignments.get(ref.judgePath) : ref.id === "ABCDEFGHJKLM" ? lobby : player;
+    },
   });
-  export const getDocs = async (source) => source === "stadiums"
+  const rosterDoc = { id: "casey", ref: doc("check-in-roster", "casey"), data: () => checkInPlayer };
+  export const getDocs = async (source) => source?.pass
+    ? { docs: source.pass === checkInPlayer.checkInPass ? [rosterDoc] : [] }
+    : source === "stadiums"
     ? { docs: [...assignments].map(([judgePath, data]) => ({ ref: { judgePath }, data: () => data })) }
     : ({ docs: source === "bladerDirectory" ? []
     : [{ id: "ABCDEFGHJKLM", data: () => ({ name: "Joined Open" }) }] });
@@ -73,14 +96,27 @@ const firebase = `
     const result = await callback({
       set(ref, value) { if (ref.judgePath) assignments.set(ref.judgePath, value); },
       delete(ref) { assignments.delete(ref.judgePath); },
-      get: async (ref) => ref.judgePath || ref.id === "ABCDEFGHJKLM" ? getDoc(ref) : ({ exists: () => true, data: () => draft }),
-      update: (ref, updated) => Object.assign(ref.judgePath ? assignments.get(ref.judgePath) : updated.lineup ? player : event, updated),
+      get: async (ref) => ref.checkInPlayer || ref.checkInLobby || ref.judgePath || ref.id === "ABCDEFGHJKLM"
+        ? getDoc(ref) : ({ exists: () => true, data: () => draft }),
+      update(ref, updated) {
+        if (ref.checkInPlayer) {
+          Object.assign(checkInPlayer, updated);
+          rosterListener?.({ docs: [rosterDoc] });
+        } else {
+          Object.assign(ref.judgePath ? assignments.get(ref.judgePath) : updated.lineup ? player : event, updated);
+        }
+      },
     });
-    window.refreshTournament();
+    if (!rosterListener) window.refreshTournament();
     return result;
   }
-  export const serverTimestamp = () => {};
-  export const updateDoc = () => {};
+  export const serverTimestamp = () => "test-timestamp";
+  export const updateDoc = async (ref, updated) => {
+    if (ref.checkInPlayer) {
+      Object.assign(checkInPlayer, updated);
+      rosterListener?.({ docs: [rosterDoc] });
+    }
+  };
   export const writeBatch = () => ({
     set(_, data) { if (data.draft) window.createdTournament = data; },
     async commit() {},
@@ -91,7 +127,14 @@ const firebase = `
       return () => {};
     }
 
-    window.refreshTournament = () => callback({ docs: [{ id: "open", data: () => event }] });
+    if (source === "check-in-roster") {
+      rosterListener = callback;
+      callback({ docs: [rosterDoc] });
+      return () => { rosterListener = undefined; };
+    }
+    window.refreshTournament = () => callback({ docs: [
+      { id: "open", data: () => event }, { id: "registration", data: () => registration },
+    ] });
     window.refreshTournament();
     return () => {};
   }`;
@@ -260,6 +303,68 @@ try {
       await modal.getByRole("button", { name: "Save result" }).click();
       await page.getByRole("heading", { name: "Champion", exact: true }).waitFor();
       console.log(`Hosted tournament layout and match calls passed at ${width}px.`);
+      if (width === 390) {
+        await page.evaluate(() => window.switchTestAccount("casey", "registration"));
+        await page.evaluate(() => window.openTestPass());
+        const image = modal.getByRole("img", { name: "Your tournament check-in QR code" });
+        await image.waitFor();
+        const passCode = await modal.getByRole("textbox", { name: "Check-in code" }).inputValue();
+        assert.match(passCode, /^[A-HJ-NP-Z2-9]{16}$/);
+        const qr = await image.getAttribute("src");
+        await page.evaluate(() => {
+          document.querySelector("#modal").replaceChildren();
+          window.switchTestAccount("host", "registration");
+        });
+        await page.getByText("Check in with a pass", { exact: true }).click();
+        await page.evaluate(() => {
+          navigator.mediaDevices.getUserMedia = async () => { throw new Error("Permission denied"); };
+        });
+        const scan = page.getByRole("button", { name: "Scan QR pass" });
+        const field = page.getByRole("textbox", { name: "Check-in code" });
+        const checkIn = page.getByRole("button", { name: "Check in", exact: true });
+        await scan.click();
+        await page.getByText("Camera unavailable. Enter the check-in code below.").waitFor();
+        await field.fill("ABCDEFGHJKLMNPQR" === passCode ? "BCDEFGHJKLMNPQRS" : "ABCDEFGHJKLMNPQR");
+        await checkIn.click();
+        await page.getByText("This pass does not identify a player in this tournament.").waitFor();
+        await page.evaluate((src) => {
+          navigator.mediaDevices.getUserMedia = async () => {
+            const canvas = document.createElement("canvas");
+            canvas.width = canvas.height = 320;
+            const context = canvas.getContext("2d");
+            const qrImage = new Image();
+            qrImage.src = src;
+            await qrImage.decode();
+            const paint = () => context.drawImage(qrImage, 0, 0, 320, 320);
+            paint();
+            const stream = canvas.captureStream(15);
+            window.testCameraTrack = stream.getVideoTracks()[0];
+            const repaint = setInterval(() => {
+              if (window.testCameraTrack.readyState === "ended") clearInterval(repaint);
+              else paint();
+            }, 65);
+            return stream;
+          };
+        }, qr);
+        await scan.click();
+        await page.getByText("Casey checked in.", { exact: true }).waitFor();
+        assert.equal(await page.evaluate(() => window.testCameraTrack.readyState), "ended");
+        const row = page.getByRole("checkbox", { name: "Check in Casey" });
+        assert.equal(await row.isChecked(), true);
+        await field.fill(passCode.toLowerCase());
+        await checkIn.click();
+        await page.getByText("Casey is already checked in.", { exact: true }).waitFor();
+        await row.uncheck();
+        await field.fill(passCode);
+        await checkIn.click();
+        await page.getByText("Casey checked in.", { exact: true }).waitFor();
+        await page.evaluate(() => {
+          window.switchTestAccount("casey", "registration");
+          window.openTestPass();
+        });
+        await modal.getByText("You’re checked in.", { exact: true }).waitFor();
+        console.log("QR scan, typed code, duplicate handling, and player status passed.");
+      }
     } finally {
       await page.close();
     }

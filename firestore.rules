@@ -94,6 +94,12 @@ service cloud.firestore {
           && validLineup()
           && (!('deckRules' in getAfter(tournamentInvitePath(code)).data)
             || request.resource.data.lineup.size() == getAfter(tournamentInvitePath(code)).data.deckRules.size);
+        allow update: if signedIn() && playerUid == request.auth.uid
+          && getAfter(tournamentInvitePath(code)).data.open
+          && !('checkInPass' in resource.data)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['checkInPass'])
+          && request.resource.data.checkInPass is string
+          && request.resource.data.checkInPass.matches('[A-HJ-NP-Z2-9]{16}');
         allow update: if tournamentHost(code)
           && get(tournamentInvitePath(code)).data.open
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['checkedInAt'])

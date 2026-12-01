@@ -19,6 +19,7 @@ import * as catalog from "./catalog.js";
 import * as challonge from "./challonge.js";
 import * as sharecard from "./sharecard.js";
 import * as decks from "./decks.js";
+import { openPlayerCheckInPass } from "./check-in.js";
 import { watchMyTournamentEntries, watchTournamentRegistration } from "./tournament-registration.js";
 import { renderHostedTournaments, leaveHostedTournaments, mountHostedTournamentList, mountJoinedTournamentList, openPlayerLineup, openJoinTournament } from "./hosted-tournaments.js";
 import {
@@ -1059,9 +1060,15 @@ function mountDashboardEvents(panel) {
     if (ready.size < subscriptions.size) return;
     const joined = [...events.values()].filter(({ open }) => open);
     panel.innerHTML = joined.length ? `<div class="card-list">${joined.map(({ name, code }) => `
-      <article class="card"><div class="card-main"><h3>${esc(name)}</h3><p class="muted">Registration open</p></div>
-        <button type="button" class="btn btn-ghost btn-sm" data-event-lineup="${esc(code)}">View lineup</button></article>
+      <article class="card check-in-event"><div class="card-main"><h3>${esc(name)}</h3><p class="muted">Registration open</p></div>
+        <div class="head-actions check-in-actions">
+          <button type="button" class="btn btn-ghost btn-sm" data-event-lineup="${esc(code)}">View lineup</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-event-pass="${esc(code)}">Check-in pass</button>
+        </div></article>
     `).join("")}</div>` : '<p class="muted">No upcoming joined events.</p>';
+    for (const button of panel.querySelectorAll("[data-event-pass]")) {
+      button.onclick = () => openPlayerCheckInPass(modal, button.dataset.eventPass);
+    }
     for (const button of panel.querySelectorAll("[data-event-lineup]")) {
       button.onclick = () => openPlayerLineup(modal, tournamentDecks(), button.dataset.eventLineup);
     }

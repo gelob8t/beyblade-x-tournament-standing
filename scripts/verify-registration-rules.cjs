@@ -74,6 +74,23 @@ async function verifyRules() {
     await assertFails(updateDoc(lineupPlayer, { lineup }));
     await assertFails(updateDoc(lineupInvite, { lineupPhase: "qualifying" }));
 
+    const pass = "ABCDEFGHJKLMNPQR";
+    const privatePlayer = player(guest, "guest", privateCode);
+    const privateRoster = (db) => collection(invite(db, privateCode), "players");
+    await assertFails(updateDoc(player(other, "guest", privateCode), { checkInPass: pass }));
+    await assertFails(updateDoc(player(host, "guest", privateCode), { checkInPass: pass }));
+    await assertFails(updateDoc(privatePlayer, { checkInPass: "invalid" }));
+    await assertFails(updateDoc(privatePlayer, { checkInPass: pass, checkedInAt: serverTimestamp() }));
+    await assertSucceeds(updateDoc(privatePlayer, { checkInPass: pass }));
+    await assertFails(updateDoc(privatePlayer, { checkInPass: "BCDEFGHJKLMNPQRS" }));
+    const passQuery = (db) => query(privateRoster(db), where("checkInPass", "==", pass), limit(2));
+    const ticket = await assertSucceeds(getDocs(passQuery(host)));
+    if (ticket.docs.length !== 1 || ticket.docs[0].id !== "guest") throw new Error("Host pass lookup failed.");
+    await assertFails(getDocs(passQuery(guest)));
+    await assertFails(getDocs(passQuery(other)));
+    await assertFails(getDocs(passQuery(anon)));
+    await assertFails(updateDoc(lineupPlayer, { checkInPass: pass }));
+
     const checkedInRow = player(host, "guest", privateCode);
     await assertFails(updateDoc(player(guest, "guest", privateCode), { checkedInAt: serverTimestamp() }));
     await assertSucceeds(updateDoc(checkedInRow, { checkedInAt: serverTimestamp() }));

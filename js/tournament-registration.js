@@ -12,8 +12,8 @@ export function normalizeInviteCode(value) {
   return /^[A-HJ-NP-Z2-9]{12}$/.test(code) ? code : "";
 }
 
-function makeCode() {
-  return Array.from(crypto.getRandomValues(new Uint8Array(12)), (byte) =>
+function makeCode(length = 12) {
+  return Array.from(crypto.getRandomValues(new Uint8Array(length)), (byte) =>
     CODE_ALPHABET[byte % CODE_ALPHABET.length]).join("");
 }
 
@@ -205,6 +205,52 @@ export function watchTournamentRegistration(code, onChange, onError) {
 export function setPlayerCheckIn(code, playerUid, checkedIn) {
   signedInUser();
   return updateDoc(doc(rosterRef(code), playerUid), { checkedInAt: checkedIn ? serverTimestamp() : null });
+}
+
+export function normalizeCheckInPass(value) {
+  const pass = String(value ?? "").trim().toUpperCase();
+  return /^[A-HJ-NP-Z2-9]{16}$/.test(pass) ? pass : "";
+}
+
+export async function getMyCheckInPass(code) {
+  const { uid } = signedInUser();
+  const ref = doc(rosterRef(code), uid);
+  return runTransaction(db, async (transaction) => {
+    const [lobby, player] = await Promise.all([transaction.get(inviteRef(code)), transaction.get(ref)]);
+    if (!player.exists()) throw new Error("Tournament registration unavailable.");
+    if (!lobby.data()?.open) throw new Error("Check-in is closed.");
+    if (player.data().checkedInAt) return { checkedIn: true };
+
+    const existing = player.data().checkInPass;
+    if (existing) return { pass: existing };
+    const pass = makeCode(16);
+    transaction.update(ref, { checkInPass: pass });
+    return { pass };
+  });
+}
+
+export async function checkInWithPass(code, value) {
+  const { uid } = signedInUser();
+  const pass = normalizeCheckInPass(value);
+  if (!pass) throw new Error("Enter the 16-character check-in code.");
+
+  const invite = inviteRef(code);
+  const lobby = (await getDoc(invite)).data();
+  if (lobby?.ownerUid !== uid) throw new Error("Only the host can check in players.");
+  if (!lobby.open) throw new Error("Check-in is closed.");
+  const matches = await getDocs(query(rosterRef(code), where("checkInPass", "==", pass), limit(2)));
+  if (matches.docs.length !== 1) throw new Error("This pass does not identify a player in this tournament.");
+
+  const ref = matches.docs[0].ref;
+  return runTransaction(db, async (transaction) => {
+    const [currentLobby, player] = await Promise.all([transaction.get(invite), transaction.get(ref)]);
+    if (!currentLobby.data()?.open) throw new Error("Check-in is closed.");
+    const data = player.data();
+    if (data?.checkInPass !== pass) throw new Error("This pass is no longer available.");
+    if (data.checkedInAt) return { name: data.name, alreadyCheckedIn: true };
+    transaction.update(ref, { checkedInAt: serverTimestamp() });
+    return { name: data.name, alreadyCheckedIn: false };
+  });
 }
 
 export async function getMyLineup(code) {

@@ -1180,3 +1180,12 @@ fieldset.host-fields { border: 1px solid var(--line); border-radius: 8px; }
 .host-check-in-row .field--check {
   display: inline-flex; margin-inline-start: .65rem;
 }
+
+.check-in-event { flex-wrap: wrap; }
+.check-in-event .card-main { flex-basis: 10rem; overflow-wrap: anywhere; }
+.check-in-actions { flex-wrap: wrap; justify-content: flex-end; }
+.check-in-tools summary { cursor: pointer; }
+.check-in-tools[open] summary { margin-bottom: .95rem; }
+.check-in-tools [role="status"] { margin: 0; }
+.check-in-qr { width: min(100%, 280px); height: auto; margin-inline: auto; }
+.check-in-preview { width: min(100%, 400px); border-radius: .5rem; }
