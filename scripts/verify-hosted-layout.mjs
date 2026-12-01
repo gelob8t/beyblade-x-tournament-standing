@@ -80,6 +80,7 @@ const firebase = `
   const passes = new Map();
   const overlays = new Map();
   const hostedRecords = new Map();
+  const gameLogs = new Map();
   const chat = new Map();
   let chatMode;
   let chatSettingsListener;
@@ -144,6 +145,7 @@ const firebase = `
     venueOwner: path[1] === "users" && path[3] === "hostedTournaments" ? path[2] : null,
     overlayToken: path[1] === "streamOverlays" ? path[2] : null,
     recordUid: path[1] === "hostedPlayerRecords" ? path[2] : null,
+    gameLog: path[1] === "gameLogs" ? path[2] : undefined,
   });
   export const orderBy = () => {};
   export const query = (source, filter) => {
@@ -188,6 +190,8 @@ const firebase = `
         ? [{ id: checkInCode, data: () => staffInbox.get(source.staffInboxFor) }] : [] }
     : source?.recordsFor
     ? { docs: hostedRecords.has(source.recordsFor) ? [{ data: () => hostedRecords.get(source.recordsFor) }] : [] }
+    : source === "gameLogs"
+    ? { docs: [...gameLogs.values()].map((value) => ({ data: () => value })) }
     : source?.waitlistInboxFor
     ? { docs: waitlistInbox.has(source.waitlistInboxFor)
         ? [{ id: checkInCode, data: () => waitlistInbox.get(source.waitlistInboxFor) }] : [] }
@@ -209,6 +213,7 @@ const firebase = `
         if (ref.ballotDraw) ballotDraw = value;
         if (ref.overlayToken) overlays.set(ref.overlayToken, value);
         if (ref.recordUid) hostedRecords.set(ref.recordUid, value);
+        if (ref.gameLog !== undefined) gameLogs.set(ref.gameLog, value);
         if (ref.chatMessage) chat.set(ref.chatMessage, value);
         if (ref.waitUid) waitlist.set(ref.waitUid, value);
         if (ref.waitlistInboxFor) waitlistInbox.set(ref.waitlistInboxFor, value);
@@ -540,6 +545,16 @@ try {
         await page.evaluate(() => window.closeTestModal());
       }
       await page.getByText("Player records shared with participants.", { exact: true }).waitFor();
+      await page.getByRole("button", { name: "Tournament analytics", exact: true }).click();
+      await modal.getByRole("heading", { name: "Event summary" }).waitFor();
+      await modal.getByRole("heading", { name: "Finish breakdown" }).waitFor();
+      await modal.getByRole("heading", { name: "Stadium usage" }).waitFor();
+      await modal.getByRole("region", { name: "Round totals" }).getByRole("rowheader", { name: "Top Cut · Round 2" }).waitFor();
+      assert.match(await modal.innerText(), /Game logs cover 3 of \d+ played matches\./);
+      assert.match(await modal.innerText(), /Games logged\n7/);
+      assert.match(await modal.innerText(), /Duration\nUnavailable/);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth === document.documentElement.clientWidth), true);
+      await page.evaluate(() => window.closeTestModal());
       await page.evaluate(() => {
         window.switchTestAccount("record-player");
         window.openTestRecords();

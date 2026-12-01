@@ -482,6 +482,11 @@ async function verifyRules() {
     await assertSucceeds(getDoc(hosted));
     await assertFails(getDoc(doc(guest, "users", "host", "hostedTournaments", "event")));
     await assertFails(getDoc(doc(anon, "users", "host", "hostedTournaments", "event")));
+    const games = (db) => collection(db, "users", "host", "hostedTournaments", "event", "gameLogs");
+    await assertSucceeds(setDoc(doc(games(host), "0"), { matchId: 0, games: [{ side: 0, finish: "burst" }] }));
+    await assertSucceeds(getDocs(games(host)));
+    await assertFails(getDocs(games(guest)));
+    await assertFails(getDocs(games(anon)));
     const resultEvent = doc(host, "users", "host", "hostedTournaments", "records");
     const participants = Array.from({ length: 32 }, (_, i) => i === 0 ? "guest" : `entrant-${i}`);
     const resultRef = (db, uid = "guest") => doc(db, "hostedPlayerRecords", uid, "events", "host_records");

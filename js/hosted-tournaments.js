@@ -14,6 +14,7 @@ import { mountPassCheckIn, openCheckInAssignments, openCheckInStaff, passCheckIn
 import { openPublicEventSettings } from "./public-events.js";
 import { writeHostedPlayerRecords } from "./hosted-player-records.js";
 import { openEventChat } from "./event-chat.js";
+import { tournamentAnalytics } from "./tournament-analytics.js";
 import { streamProjection } from "./stream-projection.js";
 import {
   FORMATS, DEFAULT_POINTS, FINISH_LABELS, standings, queue,
@@ -141,6 +142,7 @@ export function renderHostedTournaments(main, { modal, toast, decks = [], eventI
         back() { currentId = null; draw(); },
         editGuests() { openGuestLineups(event, modal, mutate); },
         showStats() { openTournamentStats(owner, event, modal); },
+        showAnalytics() { openTournamentAnalytics(owner, event, modal); },
         chat() { openEventChat(modal, event.registrationCode, event.name, true); },
         async publishRecords() {
           const ref = doc(db, "users", owner, HOSTED_COLLECTION, event.id);
@@ -260,6 +262,7 @@ export function renderHostedTournaments(main, { modal, toast, decks = [], eventI
       if (calledLineups) transaction.set(doc(ref, "lineups", String(calledMatch)), calledLineups);
       if (result) {
         transaction.set(doc(ref, "gameLogs", String(result.matchId)), result);
+        if (event.champion != null && !event.completedAt) event.completedAt = serverTimestamp();
       }
       if (overlay) {
         if (result && event.matches[result.matchId]?.playedAtStadium === overlay.stadium) {
@@ -1255,7 +1258,7 @@ function openStreamSettings(owner, event, modal) {
   modal.open("Stream overlay", form);
 }
 
-function renderEvent(main, event, { back, editStadiums, editGuests, showStats, chat, publishRecords, streamOverlay, score, assignJudge, setAutoDispatch, mutate, toast }) {
+function renderEvent(main, event, { back, editStadiums, editGuests, showStats, showAnalytics, chat, publishRecords, streamOverlay, score, assignJudge, setAutoDispatch, mutate, toast }) {
   const existing = main.querySelector("[data-host-event]");
   const round = existing?.dataset.hostEvent === event.id
     ? existing.querySelector('[data-round-select][data-follow-current="false"]')?.value
@@ -1363,6 +1366,7 @@ function renderEvent(main, event, { back, editStadiums, editGuests, showStats, c
             ${event.deckRules && event.players.some((_, index) => !event.playerUids?.[index])
               ? '<button type="button" class="btn btn-ghost" data-guest-lineups>Guest lineups</button>' : ""}
             <button type="button" class="btn btn-ghost" data-tournament-stats>Player and Bey stats</button>
+            <button type="button" class="btn btn-ghost" data-tournament-analytics>Tournament analytics</button>
           </div>
         </div>
         <p class="muted">${esc(deckRulesText(event.deckRules))}</p>
@@ -1379,6 +1383,7 @@ function renderEvent(main, event, { back, editStadiums, editGuests, showStats, c
   const guestButton = main.querySelector("[data-guest-lineups]");
   if (guestButton) guestButton.onclick = editGuests;
   main.querySelector("[data-tournament-stats]").onclick = showStats;
+  main.querySelector("[data-tournament-analytics]").onclick = showAnalytics;
   const recordsButton = main.querySelector("[data-publish-records]");
   if (recordsButton) recordsButton.onclick = async () => {
     recordsButton.disabled = true;
@@ -1580,6 +1585,65 @@ function openGuestLineups(event, modal, mutate) {
   };
   show();
   modal.open("Guest lineups", form);
+}
+
+function openTournamentAnalytics(owner, event, modal) {
+  const body = document.createElement("div");
+  body.className = "entry-form tournament-analytics";
+  body.textContent = "Loading tournament analytics…";
+  modal.open("Tournament analytics", body);
+  const metric = (label, value) => `<div><dt>${label}</dt><dd>${value}</dd></div>`;
+  const time = (value) => Number.isFinite(value)
+    ? esc(new Date(value).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })) : "Unavailable";
+  const durationText = (value) => {
+    if (value == null) return "Unavailable";
+    const minutes = Math.floor(value / 60_000);
+    return minutes >= 60 ? `${Math.floor(minutes / 60)}h ${minutes % 60}m` : `${minutes}m ${Math.floor(value / 1000) % 60}s`;
+  };
+  const logs = collection(db, "users", owner, HOSTED_COLLECTION, event.id, "gameLogs");
+  getDocs(logs).then((snapshot) => {
+    if (auth.currentUser?.uid !== owner) return;
+    const { summary, stages, stadiums, started, completed, duration } =
+      tournamentAnalytics(event, snapshot.docs.map((row) => row.data()));
+    const games = summary.logged ? summary.games : "—";
+    const average = summary.logged ? (summary.games / summary.logged).toFixed(1) : "—";
+    body.innerHTML = `
+      <section class="panel">
+        <h3>Event summary</h3>
+        <dl class="tournament-metrics">
+          ${metric("Started", time(started))}
+          ${metric("Finished", event.champion == null ? "In progress" : time(completed))}
+          ${metric("Duration", durationText(duration))}
+          ${metric("Matches played", `${summary.played} / ${summary.scheduled}`)}
+          ${metric("Byes", summary.byes)}
+          ${metric("Points scored", summary.points)}
+          ${metric("Games logged", games)}
+          ${metric("Games per logged match", average)}
+        </dl>
+        <p class="muted">Game logs cover ${summary.logged} of ${summary.played} played matches.</p>
+      </section>
+      <section class="panel">
+        <h3>Finish breakdown</h3>
+        <dl class="tournament-metrics">${Object.entries(FINISH_LABELS).map(([key, label]) =>
+          metric(label, summary.logged ? summary.finishes[key] : "—")).join("")}</dl>
+      </section>
+      <section class="panel">
+        <h3>Rounds</h3>
+        <div class="table-wrap host-table-scroll" tabindex="0" role="region" aria-label="Round totals">
+          <table class="host-table"><thead><tr><th scope="col">Round</th><th scope="col">Played / scheduled</th>
+            <th scope="col">Byes</th><th scope="col">Games logged</th><th scope="col">Points</th></tr></thead>
+            <tbody>${stages.map((stage) => `<tr><th scope="row">${esc(stage.lane)} · Round ${stage.round}</th>
+              <td>${stage.played} / ${stage.scheduled}</td><td>${stage.byes}</td><td>${stage.logged ? stage.games : "—"}</td><td>${stage.points}</td></tr>`).join("")}</tbody>
+          </table>
+        </div>
+      </section>
+      <section class="panel">
+        <h3>Stadium usage</h3>
+        ${stadiums.length ? `<dl class="tournament-metrics">${stadiums.map(([number, matches]) =>
+          metric(`Stadium ${number}`, `${matches} ${matches === 1 ? "match" : "matches"}`)).join("")}</dl>`
+          : '<p class="muted">No completed stadium assignments recorded yet.</p>'}
+      </section>`;
+  }).catch(() => { body.textContent = "Could not load tournament analytics."; });
 }
 
 function openTournamentStats(owner, event, modal) {
