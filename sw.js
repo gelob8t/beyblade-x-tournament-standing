@@ -23,6 +23,8 @@ const SHELL = [
   "./js/challonge.js",
   "./js/sharecard.js",
   "./js/decks.js",
+  "./js/hosted-tournaments.js",
+  "./js/tournament.js",
   "./data/meta.json",
   "./data/parts.json",
   "./data/part-stats.json",
