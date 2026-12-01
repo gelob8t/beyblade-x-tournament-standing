@@ -1006,7 +1006,9 @@ function render() {
   ({
     dashboard: renderDashboard,
     tournaments: renderTournaments,
-    hosted: () => renderHostedTournaments(main, { modal, toast }),
+    hosted: () => renderHostedTournaments(main, { modal, toast, decks: state.decks.map((deck) => ({
+      name: deck.name, combos: (deck.combos ?? []).map(deckComboLabel).filter((combo) => combo !== "—"),
+    })) }),
     matches: renderMatches,
     collection: renderCollection,
     decks: renderDecks,

@@ -49,6 +49,30 @@ async function verifyRules() {
     const fullCode = "ACDEFGHJKLMN";
     await assertSucceeds(setDoc(invite(host, fullCode), { ...ownerInvite, count: 32 }));
     await assertFails(register(guest, "guest", 33, fullCode));
+    const lineupCode = "BCDEFGHJKLMN";
+    const lineupInvite = invite(host, lineupCode);
+    const lineupPlayer = player(guest, "guest", lineupCode);
+    const entryRef = doc(host, "users", "guest", "tournamentEntries", lineupCode);
+    const lineup = ["Dran Sword · 3-60 · Flat"];
+    await assertSucceeds(setDoc(lineupInvite, { ...ownerInvite, inviteOnly: false }));
+    await assertFails(setDoc(entryRef, { name: "Open" }));
+    const addPlayer = writeBatch(host);
+    addPlayer.set(player(host, "guest", lineupCode), entry());
+    addPlayer.update(lineupInvite, { count: 1 });
+    addPlayer.set(entryRef, { name: "Open" });
+    await assertSucceeds(addPlayer.commit());
+    await assertSucceeds(getDoc(doc(guest, "users", "guest", "tournamentEntries", lineupCode)));
+    await assertSucceeds(getDoc(invite(guest, lineupCode)));
+    await assertFails(updateDoc(player(other, "guest", lineupCode), { lineup }));
+    await assertFails(updateDoc(player(host, "guest", lineupCode), { lineup }));
+    await assertSucceeds(updateDoc(lineupPlayer, { lineup }));
+    await assertSucceeds(updateDoc(lineupInvite, { open: false, lineupPhase: "qualifying" }));
+    await assertSucceeds(updateDoc(lineupPlayer, { lineup: ["Wizard Rod · 5-60 · Ball"] }));
+    await assertFails(updateDoc(lineupPlayer, { lineup: [123] }));
+    await assertSucceeds(updateDoc(lineupInvite, { lineupPhase: "locked" }));
+    await assertFails(updateDoc(lineupPlayer, { lineup }));
+    await assertFails(updateDoc(lineupInvite, { lineupPhase: "qualifying" }));
+
     console.log("Tournament registration rules passed.");
 
     const team = (db) => doc(db, "teams", "verify-team");

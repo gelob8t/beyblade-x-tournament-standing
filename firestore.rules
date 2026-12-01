@@ -29,6 +29,7 @@ service cloud.firestore {
       // The code is a bearer invite. Knowing it exposes only registration metadata.
       allow get: if signedIn() && (
         resource == null || resource.data.ownerUid == request.auth.uid || resource.data.inviteOnly
+        || exists(tournamentPlayerPath(code, request.auth.uid))
       );
 
       allow create: if signedIn()
@@ -42,10 +43,16 @@ service cloud.firestore {
         && request.resource.data.count is int && request.resource.data.count >= 0
         && request.resource.data.count <= 32;
 
-      allow update: if signedIn() && resource.data.open && (
+      allow update: if signedIn() && (
+        (resource.data.ownerUid == request.auth.uid
+          && !resource.data.open && resource.data.get('lineupPhase', '') == 'qualifying'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lineupPhase'])
+          && request.resource.data.lineupPhase == 'locked')
+        || (resource.data.open && (
         (resource.data.ownerUid == request.auth.uid && (
-          (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['open'])
-            && request.resource.data.open == false)
+          (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['open', 'lineupPhase'])
+            && request.resource.data.open == false
+            && request.resource.data.get('lineupPhase', 'locked') in ['qualifying', 'locked'])
           || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['count'])
             && request.resource.data.count == resource.data.count + 1
             && request.resource.data.count <= 32)
@@ -56,11 +63,28 @@ service cloud.firestore {
           && request.resource.data.count <= 32
           && !exists(tournamentPlayerPath(code, request.auth.uid))
           && existsAfter(tournamentPlayerPath(code, request.auth.uid)))
+        ))
       );
 
       match /players/{playerUid} {
         allow get: if signedIn() && (playerUid == request.auth.uid || tournamentHost(code));
         allow list: if tournamentHost(code);
+
+        function validCombo(lineup, index) {
+          return lineup.size() <= index
+            || (lineup[index] is string && lineup[index].size() > 0 && lineup[index].size() <= 160);
+        }
+        function validLineup() {
+          let lineup = request.resource.data.lineup;
+          return lineup is list && lineup.size() >= 1 && lineup.size() <= 5
+            && validCombo(lineup, 0) && validCombo(lineup, 1) && validCombo(lineup, 2)
+            && validCombo(lineup, 3) && validCombo(lineup, 4);
+        }
+        allow update: if signedIn() && playerUid == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lineup'])
+          && (getAfter(tournamentInvitePath(code)).data.open
+            || getAfter(tournamentInvitePath(code)).data.get('lineupPhase', '') == 'qualifying')
+          && validLineup();
         allow create: if signedIn()
           && request.resource.data.keys().hasOnly(['name', 'createdAt'])
           && request.resource.data.name is string
@@ -73,6 +97,13 @@ service cloud.firestore {
           && getAfter(tournamentInvitePath(code)).data.count == get(tournamentInvitePath(code)).data.count + 1
           && getAfter(tournamentInvitePath(code)).data.count <= 32;
       }
+    }
+
+    match /users/{playerUid}/tournamentEntries/{code} {
+      allow create, update: if tournamentHost(code)
+        && existsAfter(tournamentPlayerPath(code, playerUid))
+        && request.resource.data.keys().hasOnly(['name'])
+        && request.resource.data.name == get(tournamentInvitePath(code)).data.name;
     }
 
     // ---- match calls ------------------------------------------------
