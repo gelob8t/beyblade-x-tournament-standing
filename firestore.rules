@@ -36,10 +36,18 @@ service cloud.firestore {
     function rosterChangePath(code) {
       return /databases/$(database)/documents/tournamentInvites/$(code)/rosterChanges/latest;
     }
+    function ballotPath(code) {
+      return /databases/$(database)/documents/tournamentInvites/$(code)/ballot/draw;
+    }
+    function ballotPending(lobby) {
+      return lobby.get('ballotPhase', '') in ['collecting', 'closed'];
+    }
     function canQueue(lobby) {
-      return lobby.open && lobby.inviteOnly && lobby.get('waitlistEnabled', false)
+      let phase = lobby.get('ballotPhase', '');
+      return lobby.open && lobby.inviteOnly
         && !lobby.get('signupPaused', false) && lobby.get('waitlistCount', 0) < 64
-        && (lobby.count >= lobby.get('capacity', 32) || lobby.get('waitlistCount', 0) > 0);
+        && (phase == 'collecting' || (phase == '' && lobby.get('waitlistEnabled', false)
+          && (lobby.count >= lobby.get('capacity', 32) || lobby.get('waitlistCount', 0) > 0)));
     }
     function namedPlayer(data) {
       return data.keys().hasOnly(['name', 'createdAt'])
@@ -68,10 +76,24 @@ service cloud.firestore {
     match /tournamentInvites/{code} {
       function canAddPlayer() {
         return !resource.data.get('signupPaused', false)
+          && !ballotPending(resource.data)
           && resource.data.get('waitlistCount', 0) == 0
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['count'])
           && request.resource.data.count == resource.data.count + 1
           && request.resource.data.count <= resource.data.get('capacity', 32);
+      }
+
+      function advanceBallot() {
+        let phase = resource.data.get('ballotPhase', '');
+        let next = request.resource.data.get('ballotPhase', '');
+        return resource.data.inviteOnly
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ballotPhase'])
+          && (!existsAfter(publicEventPath(code))
+            || getAfter(publicEventPath(code)).data.get('ballotPhase', '') == next)
+          && ((phase == '' && next == 'collecting' && resource.data.get('waitlistCount', 0) == 0
+              && resource.data.count < resource.data.get('capacity', 32))
+            || (phase == 'collecting' && next == 'closed')
+            || (phase == 'closed' && next == 'drawn' && getAfter(ballotPath(code)).data.drawnAt == request.time));
       }
 
       function validControls() {
@@ -93,17 +115,27 @@ service cloud.firestore {
         return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['waitlistCount'])
           && next is int && next >= 0
           && ((next == previous + 1 && canQueue(resource.data) && !exists(item) && existsAfter(item))
-            || (next == previous - 1 && exists(item) && !existsAfter(item)));
+            || (next == previous - 1 && resource.data.get('ballotPhase', '') != 'closed'
+              && exists(item) && !existsAfter(item)));
       }
 
       function hostPromotes() {
         return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['count', 'waitlistCount'])
           && !resource.data.get('signupPaused', false)
+          && !ballotPending(resource.data)
           && request.resource.data.count == resource.data.count + 1
           && request.resource.data.count <= resource.data.get('capacity', 32)
           && request.resource.data.waitlistCount is int && request.resource.data.waitlistCount >= 0
           && request.resource.data.waitlistCount == resource.data.get('waitlistCount', 0) - 1
-          && hostRosterChange('promote');
+          && hostRosterChange('promote')
+          && (resource.data.get('ballotPhase', '') != 'drawn' || ballotPromotion());
+      }
+
+      function ballotPromotion() {
+        let draw = get(ballotPath(code)).data;
+        return draw.cursor < draw.order.size()
+          && draw.order[draw.cursor] == getAfter(rosterChangePath(code)).data.playerUid
+          && getAfter(ballotPath(code)).data.cursor == draw.cursor + 1;
       }
 
       function hostRosterChange(action) {
@@ -148,10 +180,14 @@ service cloud.firestore {
         (resource.data.ownerUid == request.auth.uid && (
           (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['open', 'lineupPhase'])
             && request.resource.data.open == false
+            && !ballotPending(resource.data)
+            && (resource.data.get('ballotPhase', '') != 'drawn' || resource.data.get('waitlistCount', 0) == 0
+              || resource.data.count >= resource.data.get('capacity', 32))
             && !existsAfter(publicEventPath(code))
             && request.resource.data.get('lineupPhase', 'locked') in ['qualifying', 'locked'])
           || canAddPlayer()
           || validControls()
+          || advanceBallot()
           || hostPromotes()
           || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['count'])
             && request.resource.data.count == resource.data.count - 1 && request.resource.data.count >= 0
@@ -163,6 +199,24 @@ service cloud.firestore {
           && existsAfter(tournamentPlayerPath(code, request.auth.uid)))
         ))
       );
+
+      match /ballot/draw {
+        allow get: if tournamentHost(code);
+        allow create: if tournamentHost(code) && registrationOpen(code)
+          && get(tournamentInvitePath(code)).data.get('ballotPhase', '') == 'closed'
+          && getAfter(tournamentInvitePath(code)).data.ballotPhase == 'drawn'
+          && request.resource.data.keys().hasOnly(['order', 'cursor', 'drawnAt'])
+          && request.resource.data.drawnAt == request.time && request.resource.data.cursor == 0
+          && request.resource.data.order is list
+          && request.resource.data.order.size() == get(tournamentInvitePath(code)).data.get('waitlistCount', 0)
+          && request.resource.data.order.toSet().size() == request.resource.data.order.size();
+        allow update: if tournamentHost(code) && registrationOpen(code)
+          && get(tournamentInvitePath(code)).data.ballotPhase == 'drawn'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['cursor'])
+          && resource.data.cursor < resource.data.order.size()
+          && request.resource.data.cursor == resource.data.cursor + 1
+          && !existsAfter(waitlistPath(code, resource.data.order[resource.data.cursor]));
+      }
 
       match /rosterChanges/latest {
         allow get: if tournamentHost(code);
@@ -268,6 +322,7 @@ service cloud.firestore {
           && namedPlayer(request.resource.data)
           && registrationOpen(code)
           && !get(tournamentInvitePath(code)).data.get('signupPaused', false)
+          && !ballotPending(get(tournamentInvitePath(code)).data)
           && (tournamentHost(code)
             || (get(tournamentInvitePath(code)).data.inviteOnly && playerUid == request.auth.uid))
           && getAfter(tournamentInvitePath(code)).data.open
@@ -304,8 +359,9 @@ service cloud.firestore {
       allow create, update: if tournamentHost(code)
         && getAfter(tournamentInvitePath(code)).data.open
         && getAfter(tournamentInvitePath(code)).data.inviteOnly
-        && request.resource.data.keys().hasOnly(['name', 'format', 'date', 'venue', 'signupPaused'])
+        && request.resource.data.keys().hasOnly(['name', 'format', 'date', 'venue', 'signupPaused', 'ballotPhase'])
         && request.resource.data.get('signupPaused', false) == getAfter(tournamentInvitePath(code)).data.get('signupPaused', false)
+        && request.resource.data.get('ballotPhase', '') == getAfter(tournamentInvitePath(code)).data.get('ballotPhase', '')
         && request.resource.data.name == getAfter(tournamentInvitePath(code)).data.name
         && request.resource.data.format in ['swiss', 'swiss-cut', 'robin', 'robin-cut', 'single', 'double']
         && request.resource.data.date is string

@@ -1177,7 +1177,7 @@ function renderDashboard(main) {
       <section class="panel"><h2>Next match</h2><div id="dashboard-match-calls" aria-live="polite"></div></section>
       <section class="panel"><h2>Upcoming joined events</h2><div id="dashboard-upcoming-events">
         <p class="muted" role="status">Loading joined events…</p></div>
-        <div class="form-actions"><button type="button" class="btn btn-ghost btn-sm" id="dashboard-waitlists">My waitlists</button></div>
+        <div class="form-actions"><button type="button" class="btn btn-ghost btn-sm" id="dashboard-waitlists">My waitlists and ballots</button></div>
       </section>
     </div>
 

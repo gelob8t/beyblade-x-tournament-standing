@@ -197,6 +197,86 @@ async function verifyRules() {
     await assertSucceeds(leaveQueue(fourth, "fourth", 0));
     console.log("Tournament waitlist permissions passed.");
 
+    const ballotCode = "FGHJKLMNPQRS";
+    const ballotInvite = invite(host, ballotCode);
+    const ballotDraw = (db) => doc(invite(db, ballotCode), "ballot", "draw");
+    const ballotRow = (db, uid) => doc(invite(db, ballotCode), "waitlist", uid);
+    const ballotInbox = (db, uid) => doc(db, "tournamentWaitlists", uid, "events", ballotCode);
+    const ballotChange = doc(ballotInvite, "rosterChanges", "latest");
+    const fifth = env.authenticatedContext("fifth").firestore();
+    function ballotEntry(db, uid, count) {
+      const batch = writeBatch(db);
+      batch.set(ballotRow(db, uid), entry());
+      batch.set(ballotInbox(db, uid), { name: "Open" });
+      batch.update(invite(db, ballotCode), { waitlistCount: count });
+      return batch.commit();
+    }
+    function ballotPhase(phase, order) {
+      const batch = writeBatch(host);
+      batch.update(ballotInvite, { ballotPhase: phase });
+      batch.update(listing(host, ballotCode), { ballotPhase: phase });
+      if (order) batch.set(ballotDraw(host), { order, cursor: 0, drawnAt: serverTimestamp() });
+      return batch.commit();
+    }
+    function withdrawBallot(db, uid, count) {
+      const batch = writeBatch(db);
+      batch.delete(ballotRow(db, uid));
+      batch.delete(ballotInbox(db, uid));
+      batch.update(invite(db, ballotCode), { waitlistCount: count });
+      return batch.commit();
+    }
+    function confirmBallotPlayer(uid, cursor) {
+      const batch = writeBatch(host);
+      batch.set(player(host, uid, ballotCode), entry());
+      batch.set(doc(host, "users", uid, "tournamentEntries", ballotCode), { name: "Open" });
+      batch.set(ballotChange, { action: "promote", playerUid: uid, at: serverTimestamp() });
+      batch.delete(ballotRow(host, uid));
+      batch.delete(ballotInbox(host, uid));
+      batch.update(ballotInvite, { count: 2, waitlistCount: 1 });
+      batch.update(ballotDraw(host), { cursor });
+      return batch.commit();
+    }
+    function startBallotEvent() {
+      const batch = writeBatch(host);
+      batch.update(ballotInvite, { open: false });
+      batch.delete(listing(host, ballotCode));
+      return batch.commit();
+    }
+    await assertSucceeds(setDoc(ballotInvite, ownerInvite));
+    await assertSucceeds(updateDoc(ballotInvite, controls(2)));
+    await assertSucceeds(setDoc(listing(host, ballotCode), publicDetails));
+    await assertSucceeds(register(guest, "guest", 1, ballotCode));
+    await assertFails(updateDoc(invite(third, ballotCode), { ballotPhase: "collecting" }));
+    await assertFails(updateDoc(ballotInvite, { ballotPhase: "collecting" }));
+    await assertSucceeds(ballotPhase("collecting"));
+    await assertFails(register(third, "third", 2, ballotCode));
+    await assertFails(register(host, "third", 2, ballotCode));
+    await assertSucceeds(ballotEntry(third, "third", 1));
+    await assertSucceeds(ballotEntry(fourth, "fourth", 2));
+    await assertSucceeds(ballotEntry(fifth, "fifth", 3));
+    await assertFails(ballotPhase("drawn", ["third", "fourth", "fifth"]));
+    await assertFails(startBallotEvent());
+    await assertSucceeds(ballotPhase("closed"));
+    await assertFails(ballotPhase("collecting"));
+    await assertFails(withdrawBallot(third, "third", 2));
+    await assertFails(ballotEntry(other, "other", 4));
+    await assertFails(ballotPhase("drawn"));
+    await assertFails(ballotPhase("drawn", ["third"]));
+    await assertFails(ballotPhase("drawn", ["third", "third", "fifth"]));
+    await assertSucceeds(ballotPhase("drawn", ["third", "fourth", "fifth"]));
+    await assertFails(getDoc(ballotDraw(third)));
+    await assertFails(getDoc(ballotDraw(anon)));
+    await assertFails(ballotPhase("drawn", ["fifth", "fourth", "third"]));
+    await assertFails(updateDoc(ballotDraw(host), { cursor: 1 }));
+    await assertFails(confirmBallotPlayer("fourth", 1));
+    await assertFails(startBallotEvent());
+    await assertFails(ballotEntry(other, "other", 4));
+    await assertSucceeds(withdrawBallot(third, "third", 2));
+    await assertSucceeds(updateDoc(ballotDraw(host), { cursor: 1 }));
+    await assertSucceeds(confirmBallotPlayer("fourth", 2));
+    await assertSucceeds(startBallotEvent());
+    console.log("Tournament ballot permissions passed.");
+
     const fullCode = "ACDEFGHJKLMN";
     await assertSucceeds(setDoc(invite(host, fullCode), { ...ownerInvite, count: 32 }));
     await assertFails(register(guest, "guest", 33, fullCode));
