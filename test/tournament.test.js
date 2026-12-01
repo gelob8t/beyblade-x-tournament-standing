@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  FORMATS, DEFAULT_POINTS, createTournament, queue, changeTable, recordResult, standings, tally, stadiums, configureStadiums, matchSides, swapSides,
+  FORMATS, DEFAULT_POINTS, createTournament, queue, changeTable, recordResult, standings, tally, matchTarget, stadiums, configureStadiums, matchSides, swapSides,
 } from "../js/tournament.js";
 
 function tournament(format, count, settings = {}) {
@@ -139,4 +139,39 @@ test("choosing and swapping B and X sides preserves score attribution", () => {
   recordResult(event, match.id, 2, winningGames(xSide.scoreIndex));
   assert.equal(event.champion, xSide.player);
   assert.equal(match.playedAtStadium, 2);
+});
+
+test("Top Cut events enforce independent qualifying, elimination, and final targets", () => {
+  for (const format of ["swiss-cut", "robin-cut"]) {
+    const event = tournament(format, 4, { cutTarget: 5, finalTarget: 7 });
+    while (event.phase === "qualifying") finish(event, queue(event)[0]);
+    const [semifinal] = queue(event);
+    assert.equal(matchTarget(event, semifinal), 5);
+    changeTable(event, semifinal.id, 1, semifinal.assignment);
+    assert.throws(() => recordResult(event, semifinal.id, semifinal.assignment, winningGames(0)), /target score/);
+    recordResult(event, semifinal.id, semifinal.assignment, [
+      { side: 0, finish: "xtreme" }, { side: 0, finish: "burst" },
+    ]);
+    const [other] = queue(event);
+    changeTable(event, other.id, 1, other.assignment);
+    recordResult(event, other.id, other.assignment, [{ side: 0, finish: "xtreme" }, { side: 0, finish: "xtreme" }]);
+
+    const [final] = queue(event);
+    assert.equal(matchTarget(event, final), 7);
+    changeTable(event, final.id, 1, final.assignment);
+    const games = [{ side: 0, finish: "xtreme" }, { side: 0, finish: "xtreme" }];
+    assert.throws(() => recordResult(event, final.id, final.assignment, games), /target score/);
+    recordResult(event, final.id, final.assignment, [...games, { side: 0, finish: "spin" }]);
+    assert.equal(event.champion, final.a);
+  }
+});
+
+test("a two-player cut starts with the final, and older events keep their original target", () => {
+  const event = tournament("swiss-cut", 2, { cutTarget: 5, finalTarget: 8 });
+  finish(event, queue(event)[0]);
+  const [final] = queue(event);
+  assert.equal(matchTarget(event, final), 8);
+  delete event.cutTarget;
+  delete event.finalTarget;
+  assert.equal(matchTarget(event, final), 4);
 });

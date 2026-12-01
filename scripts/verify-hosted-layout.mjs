@@ -6,7 +6,7 @@ import { createTournament, DEFAULT_POINTS, queue, changeTable, recordResult } fr
 const names = ["Alice", "Bea", "Casey", "Drew", "Ellis", "Finn", "Gail", "Harper"];
 const event = createTournament({
   name: "Championship", format: "swiss-cut", names, points: DEFAULT_POINTS, target: 4,
-  rounds: 5, cut: 4, tables: 2,
+  rounds: 5, cut: 4, tables: 2, cutTarget: 5, finalTarget: 7,
 });
 while (event.phase === "qualifying") {
   const [match] = queue(event);
@@ -30,7 +30,12 @@ const firebase = `
   export const query = () => {};
   export const getDoc = () => {};
   export const getDocs = () => {};
-  export const runTransaction = () => {};
+  export async function runTransaction(_, callback) {
+    const draft = structuredClone(event);
+    await callback({ get: async () => ({ exists: () => true, data: () => draft }),
+      update: (_, updated) => Object.assign(event, updated) });
+    window.refreshTournament();
+  }
   export const serverTimestamp = () => {};
   export const writeBatch = () => {};
   export function onSnapshot(_, callback) {
@@ -44,6 +49,12 @@ try {
   for (const width of [1440, 390, 320]) {
     const page = await browser.newPage({ viewport: { width, height: 850 } });
     try {
+      await page.addInitScript(() => {
+        window.calls = [];
+        Object.defineProperty(window.speechSynthesis, "speak", {
+          value: (utterance) => window.calls.push(utterance.text),
+        });
+      });
       await page.route("https://layout.test/**", async (route) => {
         const path = new URL(route.request().url()).pathname;
         if (path === "/favicon.ico") return route.fulfill({ status: 204 });
@@ -84,7 +95,15 @@ try {
       assert.equal(sizing.pageWidth, sizing.viewport, `No page overflow at ${width}px`);
       assert.ok(sizing.bracketWidth <= sizing.viewport, `Bracket fits at ${width}px`);
       assert.equal(sizing.tableScrolls, width < 700);
-      console.log(`Hosted tournament layout passed at ${width}px.`);
+      assert.match(await page.locator(".host-event-head").innerText(), /First to 5 points/);
+      await page.getByRole("checkbox", { name: "Voice calls on this device" }).check();
+      await page.getByRole("button", { name: "Call match" }).first().click();
+      await page.waitForFunction(() => window.calls.length === 1);
+      const first = await page.evaluate(() => window.calls[0]);
+      assert.match(first, /^Stadium 1\. .+, B side\. .+, X side\.$/);
+      await page.getByRole("button", { name: "Announce again" }).click();
+      assert.deepEqual(await page.evaluate(() => window.calls), [first, first]);
+      console.log(`Hosted tournament layout and match calls passed at ${width}px.`);
     } finally {
       await page.close();
     }
