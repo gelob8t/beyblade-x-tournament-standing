@@ -436,7 +436,14 @@ export async function startRegistration(draft) {
       throw new Error("The roster changed. Start the tournament again to include the latest players.");
     }
     const tournament = buildRegisteredTournament(current.data(), accounts);
-    transaction.set(event, { ...tournament, ...(current.data().settings.deckRules ? { deckRules: current.data().settings.deckRules } : {}), registrationCode: draft.registrationCode, createdAt: current.data().createdAt, updatedAt: serverTimestamp() });
+    transaction.set(event, {
+      ...tournament,
+      ...(current.data().settings.deckRules ? { deckRules: current.data().settings.deckRules } : {}),
+      registrationCode: draft.registrationCode,
+      createdAt: current.data().createdAt,
+      startedAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
     transaction.update(invite, { open: false, lineupPhase: lineupPhase(tournament) });
     transaction.delete(publicEventRef(draft.registrationCode));
   });

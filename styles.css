@@ -1232,6 +1232,14 @@ fieldset.host-fields { border: 1px solid var(--line); border-radius: 8px; }
 .event-chat-message { min-width: 0; overflow-wrap: anywhere; }
 .event-chat-message small { margin-inline-start: .6rem; }
 .event-chat-message p { margin: .3rem 0; white-space: pre-wrap; }
+.tournament-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr));
+  gap: .8rem;
+  margin: .8rem 0;
+}
+.tournament-metrics dt { color: var(--muted); font-size: .85rem; }
+.tournament-metrics dd { margin: .15rem 0 0; font-weight: 700; overflow-wrap: anywhere; }
 .stream-overlay-page, .stream-overlay-page body { background: transparent; }
 .stream-overlay-page body { min-height: 0; }
 .stream-scoreboard {
