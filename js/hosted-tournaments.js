@@ -783,9 +783,10 @@ function renderEvent(main, event, { back, editStadiums, editGuests, showStats, s
     ? existing.querySelector('[data-round-select][data-follow-current="false"]')?.value
     : undefined;
   const queued = queue(event);
-  const occupied = new Set(queued.map((match) => match.table));
+  const assigned = new Map(queued.filter((match) => match.table !== null).map((match) => [match.table, match]));
+  const waiting = queued.filter((match) => match.table === null);
   const stations = stadiums(event);
-  const free = stations.filter(({ number }) => !occupied.has(number));
+  const free = stations.filter(({ number }) => !assigned.has(number));
   const canSpeak = Boolean(window.speechSynthesis && window.SpeechSynthesisUtterance);
   const firstMatch = queued[0];
   const final = firstMatch?.phase === "cut" && firstMatch.round === Math.log2(event.cut);
@@ -807,33 +808,40 @@ function renderEvent(main, event, { back, editStadiums, editGuests, showStats, s
       </section>
       ${event.champion === null ? "" : `<section class="panel"><h2>Champion</h2><p>${esc(event.players[event.champion])}</p></section>`}
       <section class="panel">
-        <div class="host-section-head"><h2>Stadiums</h2>
+        <div class="host-section-head"><h2>Live stadium board</h2>
           <button type="button" class="btn btn-ghost" data-edit-stadiums>Edit stadiums</button>
         </div>
-        <ul class="host-stadium-list">${stations.map((stadium) => `<li>
-          <strong>${esc(stadiumLabel(stadium))}</strong>
-          <span class="muted">${occupied.has(stadium.number) ? "In use" : "Available"}${stadium.name ? "" : " · No official assigned"}</span>
-        </li>`).join("")}</ul>
-      </section>
-      <section class="panel">
-        <div class="host-section-head"><h2>Match queue</h2>
-          ${canSpeak ? `<label class="field field--check"><input type="checkbox" data-voice-calls ${voiceCalls ? "checked" : ""}>
-            <span>Voice calls on this device</span></label>` : ""}
-        </div>
-        ${queued.length ? queued.slice().sort((a, b) =>
-          (a.table ?? Infinity) - (b.table ?? Infinity)).map((match) => `
-          <div class="host-queue-row">
-            <div><strong>${match.table === null
-              ? `${esc(event.players[match.a])} vs ${esc(event.players[match.b])}`
-              : sidesLabel(event, match)}</strong>
-            <p class="muted">${match.lane} · Round ${match.round}${match.table === null ? ""
-              : ` · ${esc(stadiumLabel(stations[match.table - 1]))}`}</p></div>
-            ${match.table !== null ? `<div class="head-actions host-queue-actions">
+        <p class="muted">${assigned.size} of ${stations.length} stadiums in use · ${waiting.length} waiting</p>
+        <div class="host-stadium-board">${stations.map((stadium) => {
+          const match = assigned.get(stadium.number);
+          return `<article class="host-stadium-card" aria-label="Stadium ${stadium.number}">
+            <div class="host-section-head"><h3>Stadium ${stadium.number}</h3>
+              <span class="chip${match ? " chip--accent" : ""}">${match ? "Called" : "Available"}</span>
+            </div>
+            ${stadium.name ? `<p class="muted">${esc(OFFICIAL_ROLES[stadium.role])} ${esc(stadium.name)}</p>` : ""}
+            ${match ? `<p><strong>${esc(event.players[match.a])} vs ${esc(event.players[match.b])}</strong></p>
+              <p class="muted">${esc(match.lane)} · Round ${match.round}</p>
+              <div class="head-actions host-queue-actions">
               ${canSpeak ? `<button type="button" class="btn btn-ghost" data-announce="${match.id}">Announce again</button>` : ""}
               <button type="button" class="btn btn-ghost" data-swap="${match.id}">Swap sides</button>
               <button type="button" class="btn btn-ghost" data-release="${match.id}">Return to queue</button>
               <button type="button" class="btn btn-primary" data-score="${match.id}">Score match</button>
-            </div>` : free.length ? `<form class="head-actions host-call" data-assign="${match.id}">
+            </div>` : waiting.length ? `
+              <button type="button" class="btn btn-primary" data-call-next="${stadium.number}"
+                aria-label="Call next match to Stadium ${stadium.number}">Call next match</button>` : ""}
+          </article>`;
+        }).join("")}</div>
+      </section>
+      <section class="panel">
+        <div class="host-section-head"><h2>Up next</h2>
+          ${canSpeak ? `<label class="field field--check"><input type="checkbox" data-voice-calls ${voiceCalls ? "checked" : ""}>
+            <span>Voice calls on this device</span></label>` : ""}
+        </div>
+        ${waiting.length ? waiting.map((match) => `
+          <div class="host-queue-row">
+            <div><strong>${esc(event.players[match.a])} vs ${esc(event.players[match.b])}</strong>
+            <p class="muted">${esc(match.lane)} · Round ${match.round}</p></div>
+            ${free.length ? `<form class="head-actions host-call" data-assign="${match.id}">
               <label class="field"><span>Stadium</span><select name="stadium">
                 ${free.map((stadium) => `<option value="${stadium.number}">${esc(stadiumLabel(stadium))}</option>`).join("")}
               </select></label>
@@ -842,7 +850,7 @@ function renderEvent(main, event, { back, editStadiums, editGuests, showStats, s
               </select></label>
               <button class="btn btn-ghost">Call match</button>
             </form>` : '<span class="muted">Waiting for a stadium</span>'}
-          </div>`).join("") : '<p class="muted">No matches in the queue.</p>'}
+          </div>`).join("") : '<p class="muted">No matches waiting to be called.</p>'}
       </section>
       ${standingsTable(event, event.champion === null ? "Live standings" : "Final standings", event.phase)}
       ${event.phase === "cut" ? standingsTable(event, "Qualifying standings", "qualifying") : ""}
@@ -871,18 +879,22 @@ function renderEvent(main, event, { back, editStadiums, editGuests, showStats, s
       button.disabled = false;
     }
   }
+  function callMatch(button, match, stadium, bSide) {
+    return runQueueAction(button, (latest) =>
+      changeTable(latest, match.id, stadium, match.assignment, bSide), () => {
+        const message = matchCall(event, match, stadium);
+        toast(message);
+        if (canSpeak && voiceCalls) speakCall(message, toast);
+      }, match.id);
+  }
+  for (const button of main.querySelectorAll("[data-call-next]")) {
+    button.onclick = () => callMatch(button, waiting[0], Number(button.dataset.callNext), waiting[0].bSide ?? 0);
+  }
   for (const form of main.querySelectorAll("[data-assign]")) {
     form.onsubmit = (e) => {
       e.preventDefault();
-      const match = queued.find(({ id }) => id === Number(form.dataset.assign));
-      const stadium = Number(form.elements.stadium.value);
-      const bSide = Number(form.elements.bSide.value);
-      runQueueAction(form.querySelector("button"), (latest) =>
-        changeTable(latest, match.id, stadium, match.assignment, bSide), () => {
-          const message = matchCall(event, match, stadium);
-          toast(message);
-          if (canSpeak && voiceCalls) speakCall(message, toast);
-        }, match.id);
+      const match = waiting.find(({ id }) => id === Number(form.dataset.assign));
+      callMatch(form.querySelector("button"), match, Number(form.elements.stadium.value), Number(form.elements.bSide.value));
     };
   }
   for (const button of main.querySelectorAll("[data-release]")) {

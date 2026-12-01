@@ -1099,8 +1099,15 @@ fieldset.host-fields { border: 1px solid var(--line); border-radius: 8px; }
 .host-score-buttons { display: grid; gap: .35rem; }
 .host-score h3 { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem; }
 .host-section-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .5rem; }
-.host-stadium-list { list-style: none; padding: 0; margin: .5rem 0 0; }
-.host-stadium-list li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem .75rem; padding: .4rem 0; }
+.host-stadium-board {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: .75rem;
+}
+.host-stadium-card {
+  min-width: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--bg-2); padding: .85rem;
+}
+.host-stadium-card h3 { margin: 0; }
+.host-stadium-card p { margin: .5rem 0; }
+.host-stadium-card > .btn { margin-top: .65rem; }
 .host-stadium-fields { display: grid; gap: .5rem; }
 .host-call { align-items: end; }
 .host-call .field { min-width: 0; }
