@@ -44,6 +44,23 @@ service cloud.firestore {
     }
 
     match /tournamentInvites/{code} {
+      function canAddPlayer() {
+        return !resource.data.get('signupPaused', false)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['count'])
+          && request.resource.data.count == resource.data.count + 1
+          && request.resource.data.count <= resource.data.get('capacity', 32);
+      }
+
+      function validControls() {
+        let settings = request.resource.data;
+        return settings.diff(resource.data).affectedKeys().hasOnly(['capacity', 'signupPaused'])
+          && settings.capacity is int && settings.capacity >= 2 && settings.capacity <= 32
+          && settings.capacity >= resource.data.count
+          && settings.signupPaused is bool
+          && (!existsAfter(publicEventPath(code))
+            || getAfter(publicEventPath(code)).data.get('signupPaused', false) == settings.signupPaused);
+      }
+
       // The code is a bearer invite. Knowing it exposes only registration metadata.
       allow get: if signedIn() && (
         resource == null || resource.data.ownerUid == request.auth.uid || resource.data.inviteOnly
@@ -79,14 +96,11 @@ service cloud.firestore {
             && request.resource.data.open == false
             && !existsAfter(publicEventPath(code))
             && request.resource.data.get('lineupPhase', 'locked') in ['qualifying', 'locked'])
-          || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['count'])
-            && request.resource.data.count == resource.data.count + 1
-            && request.resource.data.count <= 32)
+          || canAddPlayer()
+          || validControls()
         ))
         || (resource.data.inviteOnly
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['count'])
-          && request.resource.data.count == resource.data.count + 1
-          && request.resource.data.count <= 32
+          && canAddPlayer()
           && !exists(tournamentPlayerPath(code, request.auth.uid))
           && existsAfter(tournamentPlayerPath(code, request.auth.uid)))
         ))
@@ -169,12 +183,13 @@ service cloud.firestore {
           && request.resource.data.name is string
           && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 80
           && request.resource.data.createdAt == request.time
-          && get(tournamentInvitePath(code)).data.open
+          && registrationOpen(code)
+          && !get(tournamentInvitePath(code)).data.get('signupPaused', false)
           && (tournamentHost(code)
             || (get(tournamentInvitePath(code)).data.inviteOnly && playerUid == request.auth.uid))
           && getAfter(tournamentInvitePath(code)).data.open
           && getAfter(tournamentInvitePath(code)).data.count == get(tournamentInvitePath(code)).data.count + 1
-          && getAfter(tournamentInvitePath(code)).data.count <= 32;
+          && getAfter(tournamentInvitePath(code)).data.count <= getAfter(tournamentInvitePath(code)).data.get('capacity', 32);
       }
     }
 
@@ -184,7 +199,8 @@ service cloud.firestore {
       allow create, update: if tournamentHost(code)
         && getAfter(tournamentInvitePath(code)).data.open
         && getAfter(tournamentInvitePath(code)).data.inviteOnly
-        && request.resource.data.keys().hasOnly(['name', 'format', 'date', 'venue'])
+        && request.resource.data.keys().hasOnly(['name', 'format', 'date', 'venue', 'signupPaused'])
+        && request.resource.data.get('signupPaused', false) == getAfter(tournamentInvitePath(code)).data.get('signupPaused', false)
         && request.resource.data.name == getAfter(tournamentInvitePath(code)).data.name
         && request.resource.data.format in ['swiss', 'swiss-cut', 'robin', 'robin-cut', 'single', 'double']
         && request.resource.data.date is string

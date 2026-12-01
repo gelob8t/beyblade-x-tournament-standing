@@ -1065,8 +1065,8 @@ function mountDashboardEvents(panel) {
   const draw = () => {
     if (ready.size < subscriptions.size) return;
     const joined = [...events.values()].filter(({ open }) => open);
-    panel.innerHTML = joined.length ? `<div class="card-list">${joined.map(({ name, code }) => `
-      <article class="card check-in-event"><div class="card-main"><h3>${esc(name)}</h3><p class="muted">Registration open</p></div>
+    panel.innerHTML = joined.length ? `<div class="card-list">${joined.map(({ name, code, signupPaused }) => `
+      <article class="card check-in-event"><div class="card-main"><h3>${esc(name)}</h3><p class="muted">${signupPaused ? "Registration paused" : "Registration open"}</p></div>
         <div class="head-actions check-in-actions">
           <button type="button" class="btn btn-ghost btn-sm" data-event-lineup="${esc(code)}">View lineup</button>
           <button type="button" class="btn btn-ghost btn-sm" data-event-pass="${esc(code)}">Check-in pass</button>
@@ -1099,7 +1099,7 @@ function mountDashboardEvents(panel) {
     for (const { name, code } of entries) {
       if (subscriptions.has(code)) continue;
       subscriptions.set(code, watchTournamentRegistration(code, (lobby) => {
-        events.set(code, { name, code, open: lobby?.open });
+        events.set(code, { name, code, open: lobby?.open, signupPaused: lobby?.signupPaused });
         ready.add(code);
         paint();
       }, () => {

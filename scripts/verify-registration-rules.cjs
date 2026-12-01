@@ -75,6 +75,39 @@ async function verifyRules() {
     await assertSucceeds(deleteDoc(listing(host)));
     await assertSucceeds(register(other, "other", 2, publicCode));
     await assertSucceeds(setDoc(listing(host), publicDetails));
+    const controls = (capacity, signupPaused = false) => ({ capacity, signupPaused });
+    await assertFails(updateDoc(invite(guest, publicCode), controls(3)));
+    await assertFails(updateDoc(publicInvite, controls(1)));
+    await assertFails(updateDoc(publicInvite, controls(33)));
+    await assertFails(updateDoc(publicInvite, controls(2.5)));
+    await assertFails(updateDoc(publicInvite, controls(2, "yes")));
+    await assertSucceeds(updateDoc(publicInvite, controls(2)));
+    const third = env.authenticatedContext("third").firestore();
+    const fourth = env.authenticatedContext("fourth").firestore();
+    await assertFails(register(third, "third", 3, publicCode));
+    await assertFails(register(host, "third", 3, publicCode));
+    await assertFails(updateDoc(publicInvite, controls(3, true)));
+    await assertFails(updateDoc(listing(host), { signupPaused: true }));
+    function changeControls(capacity, signupPaused) {
+      const batch = writeBatch(host);
+      batch.update(publicInvite, controls(capacity, signupPaused));
+      batch.update(listing(host), { signupPaused });
+      return batch.commit();
+    }
+    await assertSucceeds(changeControls(3, true));
+    const pausedListing = await assertSucceeds(getDoc(listing(anon)));
+    if (pausedListing.data().signupPaused !== true) throw new Error("Public registration status was stale.");
+    await assertFails(register(third, "third", 3, publicCode));
+    await assertFails(register(host, "third", 3, publicCode));
+    await assertSucceeds(updateDoc(player(guest, "guest", publicCode), { lineup: ["Dran Sword · 3-60 · Flat"] }));
+    await assertSucceeds(updateDoc(player(host, "guest", publicCode), { checkedInAt: serverTimestamp() }));
+    await assertSucceeds(changeControls(3, false));
+    const lastSpot = await Promise.allSettled([register(third, "third", 3, publicCode), register(fourth, "fourth", 3, publicCode)]);
+    if (lastSpot.filter(({ status }) => status === "fulfilled").length !== 1) {
+      throw new Error("The last registration spot must go to exactly one player.");
+    }
+    await assertFails(updateDoc(publicInvite, controls(2)));
+    console.log("Tournament registration controls passed.");
     await assertFails(updateDoc(publicInvite, { open: false }));
     const closePublic = writeBatch(host);
     closePublic.update(publicInvite, { open: false });
@@ -83,6 +116,7 @@ async function verifyRules() {
     const closed = await assertSucceeds(getDocs(query(publicFeed(anon), limit(25))));
     if (!closed.empty) throw new Error("Closed tournament remained publicly visible.");
     await assertFails(setDoc(listing(host), publicDetails));
+    await assertFails(updateDoc(publicInvite, controls(4)));
     console.log("Public tournament discovery permissions passed.");
 
     const fullCode = "ACDEFGHJKLMN";

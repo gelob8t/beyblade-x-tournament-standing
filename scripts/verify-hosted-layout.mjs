@@ -71,6 +71,11 @@ const firebase = `
   let publicEvent;
   window.enableTestPublicListing = () => { registration.inviteOnly = checkInLobby.inviteOnly = true; };
   let rosterListener;
+  let registrationListener;
+  window.setTestRegistrationCount = (count) => {
+    checkInLobby.count = count;
+    registrationListener?.();
+  };
   let staffListener;
   export const auth = { currentUser: { uid: "host" } };
   export const db = {};
@@ -83,7 +88,7 @@ const firebase = `
     id: path.at(-1) === "ABCDEFGHJKLM" ? path.at(-1) : "new-tournament",
     judgePath: path[1] === "judgeAssignments" ? path.at(-1) : undefined,
     checkInLobby: path[1] === "tournamentInvites" && path.at(-1) === checkInCode,
-    checkInPlayer: path[0] === "check-in-roster",
+    checkInPlayer: path[0] === "check-in-roster" && path.at(-1),
     pass: path[1] === "checkInPasses" ? path.at(-1) : null,
     staff: path[0] === "checkInStaff" ? path.at(-1) : null,
     staffInboxFor: path[0]?.staffInboxFor,
@@ -98,7 +103,11 @@ const firebase = `
   const player = { lineup: [] };
   window.lockTestLineup = () => { lobby.lineupPhase = "locked"; };
   export const getDoc = async (ref) => ({
-    exists: () => !ref.pass || passes.has(ref.pass),
+    exists: () => {
+      if (ref.publicCode) return Boolean(publicEvent);
+      if (ref.checkInPlayer) return ref.checkInPlayer === "casey";
+      return !ref.pass || passes.has(ref.pass);
+    },
     data: () => {
       if (ref.pass) {
         if (!["host", "casey"].includes(auth.currentUser.uid) && !staff.has(auth.currentUser.uid)) {
@@ -130,9 +139,10 @@ const firebase = `
       set(ref, value) {
         if (ref.judgePath) assignments.set(ref.judgePath, value);
         if (ref.pass) passes.set(ref.pass, value);
+        if (ref.publicCode) publicEvent = value;
       },
       delete(ref) { assignments.delete(ref.judgePath); },
-      get: async (ref) => ref.pass || ref.checkInPlayer || ref.checkInLobby || ref.judgePath || ref.id === "ABCDEFGHJKLM"
+      get: async (ref) => ref.publicCode || ref.pass || ref.checkInPlayer || ref.checkInLobby || ref.judgePath || ref.id === "ABCDEFGHJKLM"
         ? getDoc(ref) : ({ exists: () => true, data: () => draft }),
       update(ref, updated) {
         if (ref.checkInPlayer) {
@@ -140,6 +150,11 @@ const firebase = `
           rosterListener?.({ docs: [rosterDoc] });
         } else if (ref.pass) {
           Object.assign(passes.get(ref.pass), updated);
+        } else if (ref.publicCode) {
+          Object.assign(publicEvent, updated);
+        } else if (ref.checkInLobby) {
+          Object.assign(checkInLobby, updated);
+          registrationListener?.();
         } else {
           Object.assign(ref.judgePath ? assignments.get(ref.judgePath) : updated.lineup ? player : event, updated);
         }
@@ -149,7 +164,6 @@ const firebase = `
     return result;
   }
   export const serverTimestamp = () => "test-timestamp";
-  export const setDoc = async (ref, payload) => { if (ref.publicCode) publicEvent = payload; };
   export const deleteDoc = async (ref) => { if (ref.publicCode) publicEvent = undefined; };
   export const updateDoc = async (ref, updated) => {
     if (ref.checkInPlayer) {
@@ -170,6 +184,11 @@ const firebase = `
     async commit() { staffListener?.(); },
   });
   export function onSnapshot(source, callback) {
+    if (source?.checkInLobby) {
+      registrationListener = () => callback({ data: () => checkInLobby });
+      registrationListener();
+      return () => { registrationListener = undefined; };
+    }
     if (source === "checkInStaff") {
       staffListener = () => callback({ docs: [...staff].map(([id, data]) => ({ id, data: () => data })) });
       staffListener();
@@ -480,12 +499,44 @@ try {
         await page.evaluate(() => window.openTestPublicEvents(true));
         await modal.getByRole("button", { name: "Join Check-in test" }).click();
         await modal.getByText("Register for Check-in test with your signed-in account.", { exact: true }).waitFor();
+        const settings = page.getByRole("button", { name: "Registration settings", exact: true });
+        await settings.click();
+        await modal.getByRole("spinbutton", { name: "Player limit" }).fill("2");
+        await modal.getByRole("checkbox", { name: "Pause new registrations" }).check();
+        await modal.getByRole("button", { name: "Save registration settings" }).click();
+        await page.getByText("Registration is paused.", { exact: true }).waitFor();
+        await page.getByRole("heading", { name: "Players (1/2)" }).waitFor();
+        assert.equal(await page.getByRole("button", { name: "Search players" }).isVisible(), false);
+        assert.equal(await page.getByRole("checkbox", { name: "Check in Casey" }).isEnabled(), true);
+        await page.evaluate(() => window.openTestPublicEvents(false));
+        await modal.getByText("Registration paused", { exact: true }).waitFor();
+        assert.equal(await eventLink.count(), 0);
+        await settings.click();
+        await modal.getByRole("checkbox", { name: "Pause new registrations" }).uncheck();
+        await modal.getByRole("button", { name: "Save registration settings" }).click();
+        await page.getByText("Registration is open.", { exact: true }).waitFor();
+        await page.evaluate(() => window.setTestRegistrationCount(2));
+        await page.getByText("This tournament is full.", { exact: true }).waitFor();
+        await page.evaluate(() => window.openTestPublicEvents(true));
+        await modal.getByRole("button", { name: "Join Check-in test" }).click();
+        await modal.getByText("Check-in test · This tournament is full.", { exact: true }).waitFor();
+        assert.equal(await modal.getByRole("button", { name: "Join tournament" }).isDisabled(), true);
+        await page.evaluate(() => {
+          window.switchTestAccount("casey");
+          window.openTestPublicEvents(true);
+        });
+        await modal.getByRole("button", { name: "Join Check-in test" }).click();
+        await modal.getByText("You’re already registered for Check-in test.", { exact: true }).waitFor();
+        await page.evaluate(() => {
+          window.closeTestModal();
+          window.switchTestAccount("host", "registration");
+        });
         await page.getByRole("button", { name: "Public event listing" }).click();
         await modal.getByRole("button", { name: "Remove listing" }).click();
         await modal.getByText("Public listing removed.", { exact: true }).waitFor();
         await page.evaluate(() => window.openTestPublicEvents(false));
         await modal.getByText("No public events are listed.", { exact: true }).waitFor();
-        console.log(`Public event publication, discovery, join, and removal passed at ${width}px.`);
+        console.log(`Public discovery and registration controls passed at ${width}px.`);
       }
     } finally {
       await page.close();
