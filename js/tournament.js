@@ -239,6 +239,18 @@ export function queue(event) {
   return pending.filter((match) => match.round === round);
 }
 
+export function dispatchNextMatch(event) {
+  if (!event.autoDispatch) return null;
+  const pending = queue(event);
+  const waiting = pending.find((pairing) => pairing.table === null);
+  if (!waiting) return null;
+  const occupied = new Set(pending.map((pairing) => pairing.table));
+  const free = stadiums(event).find(({ number }) => !occupied.has(number));
+  if (!free) return null;
+  changeTable(event, waiting.id, free.number, waiting.assignment, waiting.bSide ?? 0);
+  return { id: waiting.id, stadium: free.number };
+}
+
 export function stadiums(event) {
   return Array.from({ length: event.tables }, (_, index) => ({
     number: index + 1, role: "referee", name: "", ...event.officials?.[index],

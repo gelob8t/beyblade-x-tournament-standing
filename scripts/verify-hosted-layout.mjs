@@ -58,9 +58,10 @@ const firebase = `
     : [{ id: "ABCDEFGHJKLM", data: () => ({ name: "Joined Open" }) }] });
   export async function runTransaction(_, callback) {
     const draft = structuredClone(event);
-    await callback({ get: async (ref) => ref.id === "ABCDEFGHJKLM" ? getDoc(ref) : ({ exists: () => true, data: () => draft }),
+    const result = await callback({ set() {}, get: async (ref) => ref.id === "ABCDEFGHJKLM" ? getDoc(ref) : ({ exists: () => true, data: () => draft }),
       update: (_, updated) => Object.assign(updated.lineup ? player : event, updated) });
     window.refreshTournament();
+    return result;
   }
   export const serverTimestamp = () => {};
   export const writeBatch = () => ({
@@ -192,6 +193,22 @@ try {
       await stadium.getByText("Available", { exact: true }).waitFor();
       await page.getByRole("button", { name: "Call match", exact: true }).first().click();
       await stadium.getByText("Called", { exact: true }).waitFor();
+      await page.getByRole("checkbox", { name: "Automatically call next matches" }).check();
+      const stadiumTwo = page.getByRole("article", { name: "Stadium 2" });
+      await stadiumTwo.getByText("Called", { exact: true }).waitFor();
+      await page.getByText("No matches waiting to be called.").waitFor();
+      for (const station of [stadium, stadiumTwo]) {
+        await station.getByRole("button", { name: "Score match" }).click();
+        const combos = modal.getByRole("textbox", { name: "Combo used for this game" });
+        await combos.nth(0).fill("Wizard Rod · 5-60 · Ball");
+        await combos.nth(1).fill("Dran Sword · 3-60 · Flat");
+        await modal.getByRole("button", { name: "Extreme +3", exact: true }).first().click();
+        await modal.getByRole("button", { name: "Burst +2", exact: true }).first().click();
+        await modal.getByRole("button", { name: "Save result" }).click();
+        await page.waitForFunction(() => !document.querySelector("#modal").children.length);
+      }
+      await stadium.getByText("Called", { exact: true }).waitFor();
+      assert.match(await page.locator(".host-event-head").innerText(), /First to 7 points/);
       console.log(`Hosted tournament layout and match calls passed at ${width}px.`);
     } finally {
       await page.close();
