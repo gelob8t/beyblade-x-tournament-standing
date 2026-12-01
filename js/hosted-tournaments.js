@@ -132,6 +132,10 @@ export function renderHostedTournaments(main, { modal, toast, decks = [] }) {
       const event = snap.data();
       const previousPhase = lineupPhase(event);
       update(event);
+      if (event.deckRules && previousPhase === "qualifying" && event.phase === "cut") {
+        // A qualifier with a bye may not have been called to a stadium yet.
+        await Promise.all(queue(event).map((match) => readMatchLineups(transaction, event, match)));
+      }
       if (calledMatch !== undefined && event.registrationCode) {
         const lineups = await readMatchLineups(transaction, event, event.matches[calledMatch]);
         transaction.set(doc(ref, "lineups", String(calledMatch)), lineups);
