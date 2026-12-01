@@ -80,6 +80,7 @@ const firebase = `
     return result;
   }
   export const serverTimestamp = () => {};
+  export const updateDoc = () => {};
   export const writeBatch = () => ({
     set(_, data) { if (data.draft) window.createdTournament = data; },
     async commit() {},

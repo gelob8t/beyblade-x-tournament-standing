@@ -4,7 +4,7 @@ import {
 import {
   HOSTED_COLLECTION, addAccount, findBladers, createRegistration, getInviteName, joinRegistration,
   startRegistration, watchRegistrations, lineupPhase, updateLineupPhase, readMatchLineups,
-  listMyTournamentEntries, watchMyTournamentEntries, getMyLineup, saveMyLineup,
+  listMyTournamentEntries, watchMyTournamentEntries, setPlayerCheckIn, getMyLineup, saveMyLineup,
 } from "./tournament-registration.js";
 import {
   FORMATS, DEFAULT_POINTS, FINISH_LABELS, standings, queue,
@@ -212,6 +212,7 @@ export function renderHostedTournaments(main, { modal, toast, decks = [], eventI
       const event = snap.data();
       const previousPhase = lineupPhase(event);
       const oldJudges = judgeAssignments(event);
+      const previouslyCalled = queue(event).filter(({ table }) => table !== null).map((match) => ({ ...match }));
       const call = dispatch ? dispatchNextMatch(event) : null;
       if (dispatch && !call) return null;
       if (!dispatch) update(event);
@@ -229,14 +230,23 @@ export function renderHostedTournaments(main, { modal, toast, decks = [], eventI
       }
       transaction.update(ref, event);
       updateLineupPhase(transaction, event, previousPhase);
+      const noticeRef = (uid, match) => doc(db, "matchCalls", uid, "items", `${owner}_${eventId}_${match.id}`);
+      for (const previous of previouslyCalled) {
+        const current = event.matches[previous.id];
+        if (current?.table != null && current.winner == null) continue;
+        for (const player of [previous.a, previous.b]) {
+          const uid = event.playerUids?.[player];
+          if (uid && uid !== owner) transaction.delete(noticeRef(uid, previous));
+        }
+      }
       if (calledMatch !== undefined) {
         const match = event.matches[calledMatch];
-        for (const player of [match.a, match.b]) {
+        for (const [player, opponent] of [[match.a, match.b], [match.b, match.a]]) {
           const uid = event.playerUids?.[player];
           if (!uid || uid === owner) continue;
-          const notice = doc(db, "matchCalls", uid, "items", `${owner}_${eventId}_${match.id}`);
-          transaction.set(notice, {
+          transaction.set(noticeRef(uid, match), {
             ownerUid: owner, eventId, matchId: match.id, stadium: match.table,
+            eventName: event.name, opponent: event.players[opponent], round: match.round,
             createdAt: serverTimestamp(),
           });
         }
@@ -511,6 +521,7 @@ function renderRegistration(main, event, { back, toast, getFriendCards }) {
       <section class="panel entry-form">
         <h2>Players <span data-count></span></h2>
         <p data-roster-status class="muted">Loading roster…</p>
+        <p class="muted" data-check-in-count></p>
         <ol data-roster></ol>
         <form class="entry-form" data-add-player>
           <label class="field"><span>Blader name</span>
@@ -559,7 +570,30 @@ function renderRegistration(main, event, { back, toast, getFriendCards }) {
   }
   const stop = watchRegistrations(code, (players) => {
     const names = [...event.names, ...players.map((player) => player.name)];
-    roster.innerHTML = names.map((name) => `<li>${esc(name)}</li>`).join("");
+    roster.innerHTML = event.names.map((name) => `<li>${esc(name)} <span class="muted">Guest</span></li>`).join("")
+      + players.map((player, i) => `<li class="host-check-in-row">
+        <span>${esc(player.name)}</span>
+        <label class="field field--check"><input type="checkbox" aria-label="Check in ${esc(player.name)}" data-check-in="${i}" ${player.checkedInAt ? "checked" : ""}>
+          <span>Checked in</span></label>
+      </li>`).join("");
+    main.querySelector("[data-check-in-count]").textContent =
+      `${players.filter(({ checkedInAt }) => checkedInAt).length} of ${players.length} account players checked in`;
+    for (const input of roster.querySelectorAll("[data-check-in]")) {
+      input.onchange = async () => {
+        const player = players[Number(input.dataset.checkIn)];
+        input.disabled = true;
+        error.hidden = true;
+        try {
+          await setPlayerCheckIn(code, player.uid, input.checked);
+        } catch (err) {
+          input.checked = Boolean(player.checkedInAt);
+          error.textContent = err.message || "Could not update check-in.";
+          error.hidden = false;
+        } finally {
+          input.disabled = false;
+        }
+      };
+    }
     playerCount = names.length;
     count.textContent = `(${playerCount}/32)`;
     status.textContent = playerCount < needed ? `Add at least ${needed} players to start.` : "";
