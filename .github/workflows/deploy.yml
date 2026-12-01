@@ -3,6 +3,8 @@ name: Deploy
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -11,7 +13,7 @@ permissions:
   id-token: write
 
 concurrency:
-  group: pages
+  group: deploy-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -23,11 +25,17 @@ jobs:
         with:
           node-version: 22
       - run: node --test
+      - name: Verify tournament registration rules
+        run: |
+          npm install --prefix "$RUNNER_TEMP/firestore-check" firebase-tools@13 firebase@10.12.2 @firebase/rules-unit-testing@3.0.3
+          export NODE_PATH="$RUNNER_TEMP/firestore-check/node_modules"
+          "$NODE_PATH/.bin/firebase" emulators:exec --only firestore --project demo-beyblade-rules 'node scripts/verify-registration-rules.cjs'
 
   # Publish the Firestore security rules so they can't drift from the code.
   # Needs a repo secret FIREBASE_TOKEN (run `npx firebase-tools login:ci`
-  # locally once and paste the token). Skipped automatically if unset.
+  # locally once and paste the token). Pages waits for the rules to publish.
   firestore-rules:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: test
     runs-on: ubuntu-latest
     steps:
@@ -37,16 +45,15 @@ jobs:
           FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
         run: |
           if [ -z "$FIREBASE_TOKEN" ]; then
-            echo "FIREBASE_TOKEN not set — skipping rules deploy."
-            echo "Paste firestore.rules into the Firebase console manually until you add the secret."
-            exit 0
+            echo "::error::FIREBASE_TOKEN is required to publish Firestore rules before Pages."
+            exit 1
           fi
           PROJECT=$(grep -oE 'projectId: *"[^"]+"' js/firebase-config.js | sed -E 's/.*"([^"]+)".*/\1/')
           echo "Deploying rules to $PROJECT"
           npx --yes firebase-tools@13 deploy --only firestore:rules --project "$PROJECT" --token "$FIREBASE_TOKEN" --non-interactive
 
   pages:
-    needs: test
+    needs: firestore-rules
     runs-on: ubuntu-latest
     environment:
       name: github-pages

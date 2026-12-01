@@ -18,7 +18,7 @@ import * as catalog from "./catalog.js";
 import * as challonge from "./challonge.js";
 import * as sharecard from "./sharecard.js";
 import * as decks from "./decks.js";
-import { renderHostedTournaments, leaveHostedTournaments } from "./hosted-tournaments.js";
+import { renderHostedTournaments, leaveHostedTournaments, openJoinTournament } from "./hosted-tournaments.js";
 import {
   FINISHES, finishLabel, finishPts,
   matchScore, matchResult, ordinal, groupRecord, streaks, achievements,
@@ -4600,6 +4600,7 @@ function today() {
 initAuthUi();
 initShell();
 state.sharedDeck = takeSharedDeck();
+const tournamentInvite = () => new URLSearchParams(location.search).get("tournament");
 
 if (!isConfigured) {
   showLanding();
@@ -4622,7 +4623,11 @@ if (!isConfigured) {
       }
       syncProfileChrome();
       render();
-      if (state.sharedDeck) {
+      const invite = tournamentInvite();
+      if (invite) {
+        switchView("hosted");
+        openJoinTournament(modal, invite);
+      } else if (state.sharedDeck) {
         sharedDeckPreview(state.sharedDeck, { signedIn: true });
         state.sharedDeck = null;
         forgetSharedDeck();
@@ -4633,8 +4638,11 @@ if (!isConfigured) {
       leaveHostedTournaments();
       $("#shell").hidden = true;
       // keep the auth card up if the user was mid sign-in, else show landing
-      if ($("#auth-view").hidden) showLanding();
-      if (state.sharedDeck) sharedDeckPreview(state.sharedDeck, { signedIn: false });
+      if (tournamentInvite()) showAuth("signin");
+      else {
+        if ($("#auth-view").hidden) showLanding();
+        if (state.sharedDeck) sharedDeckPreview(state.sharedDeck, { signedIn: false });
+      }
     }
   });
 }

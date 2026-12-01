@@ -11,6 +11,7 @@ export const DEFAULT_POINTS = { xtreme: 3, burst: 2, over: 2, spin: 1 };
 export const FINISH_LABELS = { xtreme: "Extreme", burst: "Burst", over: "Over", spin: "Spin" };
 
 export const MAX_STADIUMS = 16;
+export const MAX_PLAYERS = 32;
 export const OFFICIAL_ROLES = { referee: "Referee", judge: "Judge" };
 
 const integer = (value, min, max) => Number.isInteger(value) && value >= min && value <= max;
@@ -19,7 +20,7 @@ export function createTournament({ name, format, names, points, target, rounds, 
   const players = names.map((name) => name.trim()).filter(Boolean);
   if (!name.trim() || name.trim().length > 100) throw new Error("Enter a tournament name (up to 100 characters).");
   if (!Object.hasOwn(FORMATS, format)) throw new Error("Choose a tournament format.");
-  if (!integer(players.length, 2, 32) || players.some((name) => name.length > 80)) {
+  if (!integer(players.length, 2, MAX_PLAYERS) || players.some((name) => name.length > 80)) {
     throw new Error("Enter 2–32 players with names up to 80 characters, one per line.");
   }
   if (new Set(players.map((name) => name.toLowerCase())).size !== players.length) {
@@ -314,4 +315,35 @@ export function recordResult(event, id, assignment, games) {
   if (Math.max(scoreA, scoreB) < event.target) throw new Error("A player must reach the target score.");
   Object.assign(match, { scoreA, scoreB, playedAtStadium: match.table, winner: scoreA >= event.target ? match.a : match.b, table: null });
   advance(event);
+}
+
+export function normalizeManualPlayers(names) {
+  const players = names.map((name) => name.trim()).filter(Boolean);
+  if (players.length > MAX_PLAYERS || players.some((name) => name.length > 80)) {
+    throw new Error("Enter up to 32 players with names up to 80 characters.");
+  }
+  if (new Set(players.map((name) => name.toLowerCase())).size !== players.length) {
+    throw new Error("Enter a different name for each guest player.");
+  }
+  return players;
+}
+
+export function buildRegisteredTournament(draft, registrations) {
+  const names = [...draft.names];
+  const used = new Set(names.map((name) => name.toLowerCase()));
+  for (const { name } of registrations) {
+    let label = name;
+    for (let suffix = 2; used.has(label.toLowerCase()); suffix++) {
+      const tag = ` (${suffix})`;
+      label = name.slice(0, 80 - tag.length) + tag;
+    }
+    used.add(label.toLowerCase());
+    names.push(label);
+  }
+  const rounds = Math.min(draft.settings.rounds, names.length - (names.length % 2 === 0 ? 1 : 0));
+  const tournament = createTournament({ ...draft.settings, name: draft.name, names, rounds });
+  return {
+    ...tournament,
+    playerUids: [...draft.names.map(() => null), ...registrations.map(({ uid }) => uid)],
+  };
 }
