@@ -47,14 +47,15 @@ const firebase = `
   export const limit = () => {};
   export const doc = (...path) => ({ id: path.at(-1) === "ABCDEFGHJKLM" ? path.at(-1) : "new-tournament" });
   export const orderBy = () => {};
-  export const query = () => {};
+  export const query = (source) => source === "bladerDirectory" ? source : undefined;
   const lobby = { open: false, lineupPhase: "qualifying" };
   const player = { lineup: [] };
   window.lockTestLineup = () => { lobby.lineupPhase = "locked"; };
   export const getDoc = async (ref) => ({
     exists: () => true, data: () => ref.id === "ABCDEFGHJKLM" ? lobby : player,
   });
-  export const getDocs = async () => ({ docs: [{ id: "ABCDEFGHJKLM", data: () => ({ name: "Joined Open" }) }] });
+  export const getDocs = async (source) => ({ docs: source === "bladerDirectory" ? []
+    : [{ id: "ABCDEFGHJKLM", data: () => ({ name: "Joined Open" }) }] });
   export async function runTransaction(_, callback) {
     const draft = structuredClone(event);
     await callback({ get: async (ref) => ref.id === "ABCDEFGHJKLM" ? getDoc(ref) : ({ exists: () => true, data: () => draft }),
@@ -96,6 +97,15 @@ try {
         await route.fulfill({ body, contentType });
       });
       await page.goto("https://layout.test/");
+      const friendMatches = await page.evaluate(async () => {
+        const { findBladers } = await import("/js/tournament-registration.js");
+        return findBladers(" 1004 ", {
+          "older-account": { bladerName: "1004", region: "Manila" },
+          "another-account": { bladerName: "Other" },
+        });
+      });
+      assert.deepEqual(friendMatches.filter(({ name }) => name === "1004"),
+        [{ uid: "older-account", name: "1004", region: "Manila" }]);
       const modal = page.locator("#modal");
       const openLineups = page.getByRole("button", { name: "My tournament lineups" });
       await openLineups.click();

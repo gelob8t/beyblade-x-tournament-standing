@@ -1018,7 +1018,7 @@ function render(hostedEventId) {
   ({
     dashboard: renderDashboard,
     tournaments: renderTournaments,
-    hosted: () => renderHostedTournaments(main, { modal, toast, eventId: hostedEventId, decks: tournamentDecks() }),
+    hosted: () => renderHostedTournaments(main, { modal, toast, eventId: hostedEventId, decks: tournamentDecks(), getFriendCards: () => state.friendCards }),
     matches: renderMatches,
     collection: renderCollection,
     decks: renderDecks,
@@ -4743,6 +4743,7 @@ if (!isConfigured) {
     } else {
       state.loaded = false;
       state.deckDraft = null;
+      state.friendCards = {};
       leaveHostedTournaments();
       stopTournamentLists?.();
       stopTournamentLists = undefined;
