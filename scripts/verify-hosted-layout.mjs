@@ -74,6 +74,9 @@ const firebase = `
   const waitlist = new Map();
   const waitlistInbox = new Map();
   const passes = new Map();
+  const overlays = new Map();
+  window.readTestOverlay = (token) => overlays.get(token);
+  export const isConfigured = true;
   const checkInCode = "BCDEFGHJKLMN";
   const registration = {
     name: "Check-in test", registrationCode: checkInCode, names: [], format: "swiss",
@@ -115,6 +118,7 @@ const firebase = `
     publicCode: path[0] === "publicTournamentEvents" ? path.at(-1) : null,
     ballotDraw: path[1] === "ballot",
     venueOwner: path[1] === "users" && path[3] === "hostedTournaments" ? path[2] : null,
+    overlayToken: path[1] === "streamOverlays" ? path[2] : null,
   });
   export const orderBy = () => {};
   export const query = (source, filter) => {
@@ -175,6 +179,7 @@ const firebase = `
         if (ref.pass) passes.set(ref.pass, value);
         if (ref.publicCode) publicEvent = value;
         if (ref.ballotDraw) ballotDraw = value;
+        if (ref.overlayToken) overlays.set(ref.overlayToken, value);
         if (ref.waitUid) waitlist.set(ref.waitUid, value);
         if (ref.waitlistInboxFor) waitlistInbox.set(ref.waitlistInboxFor, value);
         if (ref.checkInPlayer) roster.set(ref.checkInPlayer, value);
@@ -185,6 +190,7 @@ const firebase = `
         if (ref.waitlistInboxFor) waitlistInbox.delete(ref.waitlistInboxFor);
         if (ref.checkInPlayer) roster.delete(ref.checkInPlayer);
         if (ref.pass) passes.delete(ref.pass);
+        if (ref.overlayToken) overlays.delete(ref.overlayToken);
       },
       get: async (ref) => ref.ballotDraw || ref.playerCard || ref.waitUid || ref.publicCode || ref.pass || ref.checkInPlayer || ref.checkInLobby || ref.judgePath || ref.id === "ABCDEFGHJKLM"
         ? getDoc(ref) : ({ exists: () => true, data: () => draft }),
@@ -232,6 +238,10 @@ const firebase = `
     async commit() { staffListener?.(); },
   });
   export function onSnapshot(source, callback, venueCallback) {
+    if (source?.overlayToken) {
+      window.publishTestOverlay = (data, fromCache = false) => venueCallback({ metadata: { fromCache }, data: () => data });
+      return () => {};
+    }
     if (source?.venueOwner) {
       window.publishTestVenue = (data, fromCache = false) => {
         venueCallback({
@@ -287,7 +297,7 @@ try {
       await page.route("https://layout.test/**", async (route) => {
         const path = new URL(route.request().url()).pathname;
         if (path === "/favicon.ico") return route.fulfill({ status: 204 });
-        const contentType = path === "/" ? "text/html" : path.endsWith(".css") ? "text/css" : "text/javascript";
+        const contentType = path === "/" || path.endsWith(".html") ? "text/html" : path.endsWith(".css") ? "text/css" : "text/javascript";
         const body = path === "/" ? html : path === "/js/firebase.js" ? firebase : await readFile(new URL(path.slice(1), root));
         await route.fulfill({ body, contentType });
       });
@@ -390,9 +400,29 @@ try {
       await page.getByRole("checkbox", { name: "Voice calls on this device" }).check();
       const stadium = page.getByRole("article", { name: "Stadium 1" });
       await stadium.getByText("Available", { exact: true }).waitFor();
+      let overlayUrl;
+      let overlayToken;
+      let finalOverlay;
+      const overlaySettings = page.getByRole("button", { name: "Stream overlay", exact: true });
+      if (width === 1440) {
+        await overlaySettings.click();
+        await modal.getByRole("button", { name: "Enable overlay" }).click();
+        await modal.getByText("The browser source is ready.").waitFor();
+        overlayUrl = await modal.getByRole("textbox", { name: "Browser source URL" }).inputValue();
+        overlayToken = new URL(overlayUrl).hash.slice(1);
+        assert.match(overlayToken, /^[a-f0-9]{32}$/);
+        assert.equal((await page.evaluate((token) => window.readTestOverlay(token), overlayToken)).state, "idle");
+        await page.evaluate(() => window.closeTestModal());
+      }
       await stadium.getByRole("button", { name: "Call next match to Stadium 1" }).click();
       await stadium.getByText("Called", { exact: true }).waitFor();
       await stadium.getByRole("button", { name: "Score match" }).waitFor();
+      if (overlayToken) {
+        const live = await page.evaluate((token) => window.readTestOverlay(token), overlayToken);
+        assert.equal(live.state, "called");
+        assert.equal(live.bScore, null);
+        assert.deepEqual(Object.keys(live).sort(), ["bName", "bScore", "stadium", "state", "xName", "xScore"]);
+      }
       await page.waitForFunction(() => window.calls.length === 1);
       const first = await page.evaluate(() => window.calls[0]);
       assert.match(first, /^.+ and .+, please report to Stadium 1\.$/);
@@ -439,6 +469,16 @@ try {
       await modal.getByText("Review the judge’s submitted score before saving.").waitFor();
       await modal.getByRole("button", { name: "Save result" }).click();
       await page.getByRole("heading", { name: "Champion", exact: true }).waitFor();
+      if (overlayToken) {
+        finalOverlay = await page.evaluate((token) => window.readTestOverlay(token), overlayToken);
+        assert.equal(finalOverlay.state, "final");
+        assert.equal(Math.max(finalOverlay.bScore, finalOverlay.xScore), 7);
+        await overlaySettings.click();
+        await modal.getByRole("button", { name: "Disable overlay" }).click();
+        await modal.getByText("Overlay disabled.", { exact: false }).waitFor();
+        assert.equal(await page.evaluate((token) => window.readTestOverlay(token), overlayToken), undefined);
+        await page.evaluate(() => window.closeTestModal());
+      }
       console.log(`Hosted tournament layout and match calls passed at ${width}px.`);
       if (width === 390) {
         await page.evaluate(() => window.switchTestAccount("casey", "registration"));
@@ -793,6 +833,20 @@ try {
       await page.evaluate(() => window.closeTestVenue());
       assert.equal(await board.textContent(), "");
       console.log(`Private venue display, live updates, and layout passed at ${width}px.`);
+      if (overlayUrl) {
+        await page.goto(overlayUrl);
+        await page.waitForFunction(() => typeof window.publishTestOverlay === "function");
+        await page.evaluate((data) => window.publishTestOverlay(data, true), finalOverlay);
+        const overlay = page.getByRole("main", { name: "Stadium scoreboard" });
+        assert.equal(await overlay.isVisible(), false);
+        await page.evaluate((data) => window.publishTestOverlay(data), finalOverlay);
+        await overlay.getByText("Stadium 1 · Final score", { exact: true }).waitFor();
+        await overlay.getByText("7", { exact: true }).waitFor();
+        assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), "rgba(0, 0, 0, 0)");
+        await page.evaluate(() => window.publishTestOverlay(undefined));
+        await overlay.waitFor({ state: "hidden" });
+        console.log("Opt-in stream overlay publishing, score updates, transparency, and revocation passed.");
+      }
     } finally {
       await page.close();
     }

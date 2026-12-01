@@ -12,6 +12,7 @@ import {
 } from "./tournament-registration.js";
 import { mountPassCheckIn, openCheckInAssignments, openCheckInStaff, passCheckInFields } from "./check-in.js";
 import { openPublicEventSettings } from "./public-events.js";
+import { streamProjection } from "./stream-projection.js";
 import {
   FORMATS, DEFAULT_POINTS, FINISH_LABELS, standings, queue,
   MAX_STADIUMS, MAX_PLAYERS, OFFICIAL_ROLES, stadiums, configureStadiums, matchSides,
@@ -131,6 +132,7 @@ export function renderHostedTournaments(main, { modal, toast, decks = [], eventI
         back() { currentId = null; draw(); },
         editGuests() { openGuestLineups(event, modal, mutate); },
         showStats() { openTournamentStats(owner, event, modal); },
+        streamOverlay() { openStreamSettings(owner, event, modal); },
         editStadiums() { openStadiumSettings(event, modal, mutate, toast); },
         assignJudge(stadium) { openJudgeAssignment(event, stadium, modal, mutate, toast, getFriendCards); },
         async score(match) {
@@ -218,6 +220,8 @@ export function renderHostedTournaments(main, { modal, toast, decks = [], eventI
       const snap = await transaction.get(ref);
       if (!snap.exists()) throw new Error("Tournament unavailable.");
       const event = snap.data();
+      const overlay = event.streamOverlay;
+      const beforeOverlay = overlay && streamProjection(event, overlay.stadium, overlay.lastMatchId);
       const previousPhase = lineupPhase(event);
       const oldJudges = judgeAssignments(event);
       const previouslyCalled = queue(event).filter(({ table }) => table !== null).map((match) => ({ ...match }));
@@ -235,6 +239,15 @@ export function renderHostedTournaments(main, { modal, toast, decks = [], eventI
       if (calledLineups) transaction.set(doc(ref, "lineups", String(calledMatch)), calledLineups);
       if (result) {
         transaction.set(doc(ref, "gameLogs", String(result.matchId)), result);
+      }
+      if (overlay) {
+        if (result && event.matches[result.matchId]?.playedAtStadium === overlay.stadium) {
+          overlay.lastMatchId = result.matchId;
+        }
+        const projection = streamProjection(event, overlay.stadium, overlay.lastMatchId);
+        if (JSON.stringify(projection) !== JSON.stringify(beforeOverlay)) {
+          transaction.set(doc(db, "streamOverlays", overlay.token), projection);
+        }
       }
       transaction.update(ref, event);
       updateLineupPhase(transaction, event, previousPhase);
@@ -1133,7 +1146,90 @@ function speakCall(message, toast) {
   }
 }
 
-function renderEvent(main, event, { back, editStadiums, editGuests, showStats, score, assignJudge, setAutoDispatch, mutate, toast }) {
+function openStreamSettings(owner, event, modal) {
+  const form = document.createElement("form");
+  form.className = "entry-form";
+  form.innerHTML = `
+    <p class="muted">Anyone with the browser source URL can see the selected stadium’s player display names and saved scores. Share it only for events you intend to stream.</p>
+    <label class="field"><span>Stadium</span><select name="stadium">
+      ${stadiums(event).map(({ number }) => `<option value="${number}">Stadium ${number}</option>`).join("")}
+    </select></label>
+    <label class="field" data-url-field hidden><span>Browser source URL</span><input readonly data-stream-url></label>
+    <p class="muted" role="status"></p>
+    <div class="form-actions">
+      <button class="btn btn-primary" data-publish>Enable overlay</button>
+      <button type="button" class="btn btn-ghost" data-copy hidden>Copy URL</button>
+      <button type="button" class="btn btn-ghost" data-disable hidden>Disable overlay</button>
+    </div>`;
+  const status = form.querySelector("[role=status]");
+  const link = form.querySelector("[data-stream-url]");
+  const publish = form.querySelector("[data-publish]");
+  const copy = form.querySelector("[data-copy]");
+  const disable = form.querySelector("[data-disable]");
+  let current = event.streamOverlay;
+
+  function showSettings() {
+    publish.textContent = current ? "Save stadium" : "Enable overlay";
+    copy.hidden = disable.hidden = form.querySelector("[data-url-field]").hidden = !current;
+    const url = new URL("./overlay.html", location.href);
+    url.hash = current?.token ?? "";
+    link.value = current ? url.href : "";
+    if (current && current.stadium <= event.tables) form.elements.stadium.value = current.stadium;
+  }
+
+  async function save(turnOff) {
+    const stadium = Number(form.elements.stadium.value);
+    const expectedToken = current?.token;
+    const candidate = turnOff || expectedToken ? null : [...crypto.getRandomValues(new Uint8Array(16))]
+      .map((byte) => byte.toString(16).padStart(2, "0")).join("");
+    publish.disabled = disable.disabled = true;
+    try {
+      if (auth.currentUser?.uid !== owner) throw new Error("Sign in again to update this overlay.");
+      const ref = doc(db, "users", owner, HOSTED_COLLECTION, event.id);
+      current = await runTransaction(db, async (transaction) => {
+        const latest = (await transaction.get(ref)).data();
+        if (!latest || latest.draft) throw new Error("Tournament unavailable.");
+        const existing = latest.streamOverlay;
+        if (existing?.token !== expectedToken) throw new Error("The overlay changed. Reopen the settings to continue.");
+        if (turnOff) {
+          transaction.delete(doc(db, "streamOverlays", existing.token));
+          transaction.delete(doc(db, "streamOverlayOwners", existing.token));
+          transaction.update(ref, { streamOverlay: null });
+          return null;
+        }
+        if (stadium > latest.tables) throw new Error("That stadium is no longer available.");
+        const token = expectedToken ?? candidate;
+        if (!existing) transaction.set(doc(db, "streamOverlayOwners", token), { uid: owner });
+        const settings = existing?.stadium === stadium ? existing : { token, stadium };
+        transaction.set(doc(db, "streamOverlays", token), streamProjection(latest, stadium, settings.lastMatchId));
+        transaction.update(ref, { streamOverlay: settings });
+        return settings;
+      });
+      showSettings();
+      status.textContent = current ? "The browser source is ready." : "Overlay disabled. Its previous URL no longer works.";
+    } catch (error) {
+      status.textContent = error.message || "Could not update the stream overlay.";
+    } finally {
+      publish.disabled = disable.disabled = false;
+    }
+  }
+
+  form.onsubmit = (e) => { e.preventDefault(); void save(false); };
+  disable.onclick = () => save(true);
+  copy.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(link.value);
+      status.textContent = "Browser source URL copied.";
+    } catch {
+      link.focus();
+      link.select();
+    }
+  };
+  showSettings();
+  modal.open("Stream overlay", form);
+}
+
+function renderEvent(main, event, { back, editStadiums, editGuests, showStats, streamOverlay, score, assignJudge, setAutoDispatch, mutate, toast }) {
   const existing = main.querySelector("[data-host-event]");
   const round = existing?.dataset.hostEvent === event.id
     ? existing.querySelector('[data-round-select][data-follow-current="false"]')?.value
@@ -1168,6 +1264,7 @@ function renderEvent(main, event, { back, editStadiums, editGuests, showStats, s
       <button type="button" class="btn btn-ghost btn-sm" data-host-section="host-bracket">${event.format === "robin" ? "Schedule" : "Bracket"}</button>
       <button type="button" class="btn btn-ghost btn-sm" data-host-section="host-details">Deck rules &amp; stats</button>
       <a class="btn btn-ghost btn-sm" href="?venue=${encodeURIComponent(event.id)}" target="_blank" rel="noopener">Open venue display</a>
+      <button type="button" class="btn btn-ghost btn-sm" data-stream-overlay>Stream overlay</button>
     </nav>
     <div class="host-layout" data-host-event="${esc(event.id)}">
       ${event.champion === null ? "" : `<section class="panel"><h2>Champion</h2><p>${esc(event.players[event.champion])}</p></section>`}
@@ -1252,6 +1349,7 @@ function renderEvent(main, event, { back, editStadiums, editGuests, showStats, s
   const guestButton = main.querySelector("[data-guest-lineups]");
   if (guestButton) guestButton.onclick = editGuests;
   main.querySelector("[data-tournament-stats]").onclick = showStats;
+  main.querySelector("[data-stream-overlay]").onclick = streamOverlay;
   main.querySelector("[data-back]").onclick = back;
   main.querySelector("[data-edit-stadiums]").onclick = editStadiums;
   for (const button of main.querySelectorAll("[data-assign-judge]")) {

@@ -13,6 +13,47 @@ service cloud.firestore {
       allow read, write: if signedIn() && request.auth.uid == userId;
     }
 
+    function streamOwnerPath(token) {
+      return /databases/$(database)/documents/streamOverlayOwners/$(token);
+    }
+    function streamOverlayPath(token) {
+      return /databases/$(database)/documents/streamOverlays/$(token);
+    }
+    match /streamOverlayOwners/{token} {
+      allow create: if signedIn() && token.matches('[a-f0-9]{32}')
+        && request.resource.data.keys().hasOnly(['uid'])
+        && request.resource.data.uid == request.auth.uid
+        && existsAfter(streamOverlayPath(token));
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid
+        && !existsAfter(streamOverlayPath(token));
+    }
+    match /streamOverlays/{token} {
+      allow get: if true;
+      allow create: if signedIn() && token.matches('[a-f0-9]{32}')
+        && !exists(streamOwnerPath(token)) && getAfter(streamOwnerPath(token)).data.uid == request.auth.uid
+        && validOverlay();
+      allow update: if signedIn() && get(streamOwnerPath(token)).data.uid == request.auth.uid
+        && existsAfter(streamOwnerPath(token)) && validOverlay();
+      allow delete: if signedIn() && get(streamOwnerPath(token)).data.uid == request.auth.uid;
+
+      function validOverlay() {
+        let data = request.resource.data;
+        return data.keys().hasOnly(['stadium', 'state', 'bName', 'xName', 'bScore', 'xScore'])
+          && data.stadium is int && data.stadium >= 1 && data.stadium <= 16
+          && data.bName is string && data.bName.size() <= 100
+          && data.xName is string && data.xName.size() <= 100
+          && (data.state == 'idle' && data.bName == '' && data.xName == '' && data.bScore == null && data.xScore == null
+            || data.state == 'called' && hasNames(data) && data.bScore == null && data.xScore == null
+            || data.state == 'final' && hasNames(data) && validScore(data.bScore) && validScore(data.xScore));
+      }
+      function hasNames(data) {
+        return data.bName.size() > 0 && data.xName.size() > 0;
+      }
+      function validScore(score) {
+        return score is int && score >= 0 && score <= 107;
+      }
+    }
+
 
     // ---- hosted tournament registration ----------------------------
     function tournamentInvitePath(code) {
