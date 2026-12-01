@@ -130,10 +130,11 @@ service cloud.firestore {
       function isActiveAssignment() {
         let entry = resource.data;
         let event = get(hostedPath(entry)).data;
-        let pairing = event.matches[entry.match.id];
+        let assignedMatch = entry.get('match', null);
+        let pairing = event.matches[assignedMatch.id];
         return event.judges[entry.stadiumKey].uid == judgeUid
           && pairing.table == entry.stadium
-          && pairing.assignment == entry.match.assignment
+          && pairing.assignment == assignedMatch.assignment
           && pairing.winner == null;
       }
 
@@ -143,7 +144,7 @@ service cloud.firestore {
       allow update: if signedIn() && (
         (resource.data.ownerUid == request.auth.uid && isPublisher())
         || (request.auth.uid == judgeUid
-          && resource.data.match != null
+          && resource.data.get('match', null) != null
           && !('games' in resource.data)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['games', 'submittedAt'])
           && request.resource.data.submittedAt == request.time
