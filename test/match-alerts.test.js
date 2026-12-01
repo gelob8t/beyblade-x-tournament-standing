@@ -44,7 +44,8 @@ function serviceWorker({ windows = [hiddenApp], stored = new Map() } = {}) {
 test("match notifications are private and deduplicated across tabs and worker restarts", async () => {
   const stored = new Map();
   const visibleNeighbor = { type: "window", url: "https://test.example/other/", visibilityState: "visible" };
-  const first = serviceWorker({ stored, windows: [hiddenApp, visibleNeighbor] });
+  const visibleVenue = { type: "window", url: scope + "?venue=event", visibilityState: "visible" };
+  const first = serviceWorker({ stored, windows: [hiddenApp, visibleNeighbor, visibleVenue] });
   const fresh = { tag: "a".repeat(64), at: Date.now(), opponent: "Private Player" };
   const stale = { tag: "b".repeat(64), at: Date.now() - 6 * 60_000 };
   await Promise.all([first.alert([fresh, stale]), first.alert([fresh])]);
