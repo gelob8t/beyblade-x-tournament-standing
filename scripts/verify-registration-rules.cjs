@@ -1,6 +1,6 @@
 // Run from the repository root inside firebase emulators:exec.
 const { initializeTestEnvironment, assertSucceeds, assertFails } = require("@firebase/rules-unit-testing");
-const { doc, collection, getDoc, getDocs, query, where, setDoc, updateDoc, writeBatch, serverTimestamp } = require("firebase/firestore");
+const { doc, collection, getDoc, getDocs, query, where, limit, setDoc, updateDoc, writeBatch, serverTimestamp } = require("firebase/firestore");
 
 async function verifyRules() {
   const env = await initializeTestEnvironment({ projectId: "demo-beyblade-rules" });
@@ -73,6 +73,18 @@ async function verifyRules() {
     await assertSucceeds(updateDoc(lineupInvite, { lineupPhase: "locked" }));
     await assertFails(updateDoc(lineupPlayer, { lineup }));
     await assertFails(updateDoc(lineupInvite, { lineupPhase: "qualifying" }));
+
+    const directory = (db) => collection(db, "bladerDirectory");
+    const profile = { name: "Casey", searchName: "casey", region: "Manila" };
+    await assertSucceeds(setDoc(doc(directory(guest), "guest"), profile));
+    await assertFails(setDoc(doc(directory(other), "guest"), { ...profile, name: "Changed" }));
+    await assertFails(setDoc(doc(directory(guest), "guest"), { ...profile, email: "private@example.test" }));
+    const matchesByName = (db) => query(directory(db), where("searchName", ">=", "ca"), limit(20));
+    const found = await assertSucceeds(getDocs(matchesByName(host)));
+    if (found.docs[0]?.id !== "guest") throw new Error("Blader search did not return the matching account.");
+    await assertFails(getDocs(matchesByName(anon)));
+    await assertFails(getDocs(directory(host)));
+    await assertFails(getDocs(query(collection(host, "playerCards"), limit(20))));
 
     console.log("Tournament registration rules passed.");
 

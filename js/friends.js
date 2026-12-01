@@ -18,6 +18,7 @@ import {
   orderBy,
   limit,
   serverTimestamp,
+  writeBatch,
 } from "./firebase.js";
 
 function uid() {
@@ -46,11 +47,14 @@ export async function ensureFriendCode(existing) {
 }
 
 export async function publishCard(card) {
-  await setDoc(
-    doc(db, "playerCards", uid()),
-    { ...card, updatedAt: serverTimestamp() },
-    { merge: true }
-  );
+  const player = uid();
+  const name = String(card.bladerName || "Blader").trim().slice(0, 80) || "Blader";
+  const batch = writeBatch(db);
+  batch.set(doc(db, "playerCards", player), { ...card, updatedAt: serverTimestamp() }, { merge: true });
+  batch.set(doc(db, "bladerDirectory", player), {
+    name, searchName: name.toLowerCase(), region: String(card.region || "").trim().slice(0, 80),
+  });
+  await batch.commit();
 }
 
 export async function getCard(u) {

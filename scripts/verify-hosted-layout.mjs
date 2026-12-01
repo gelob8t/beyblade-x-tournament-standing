@@ -17,7 +17,7 @@ const root = new URL("../", import.meta.url);
 const html = `<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="stylesheet" href="/styles.css"><main id="main" class="main"></main><div id="modal"></div>
   <script type="module">
-    import { renderHostedTournaments, leaveHostedTournaments, mountHostedTournamentList } from "/js/hosted-tournaments.js";
+    import { renderHostedTournaments, leaveHostedTournaments, mountHostedTournamentList, mountJoinedTournamentList, openPlayerLineup } from "/js/hosted-tournaments.js";
     const main = document.querySelector("main");
     const options = { modal: {
       open(title, body) { document.querySelector("#modal").replaceChildren(body); },
@@ -28,18 +28,23 @@ const html = `<!doctype html><meta name="viewport" content="width=device-width, 
     window.showTournamentDirectory = (filter = "") => {
       stopDirectory?.();
       leaveHostedTournaments();
-      main.innerHTML = "<section aria-label='Hosted tournaments'></section>";
-      stopDirectory = mountHostedTournamentList(main.firstElementChild, filter, (eventId) => {
+      main.innerHTML = "<section aria-label='Hosted tournaments'></section><section aria-label='Joined tournaments'></section>";
+      const stopJoined = mountJoinedTournamentList(main.lastElementChild, filter,
+        (code) => openPlayerLineup(options.modal, options.decks, code));
+      const stopHosted = mountHostedTournamentList(main.firstElementChild, filter, (eventId) => {
         stopDirectory();
         renderHostedTournaments(main, { ...options, eventId });
       });
+      stopDirectory = () => { stopHosted(); stopJoined(); };
     };
   </script>`;
 const firebase = `
   const event = ${JSON.stringify(event)};
   export const auth = { currentUser: { uid: "host" } };
   export const db = {};
-  export const collection = () => {};
+  export const collection = (...path) => path.at(-1);
+  export const where = () => {};
+  export const limit = () => {};
   export const doc = (...path) => ({ id: path.at(-1) === "ABCDEFGHJKLM" ? path.at(-1) : "new-tournament" });
   export const orderBy = () => {};
   export const query = () => {};
@@ -61,7 +66,12 @@ const firebase = `
     set(_, data) { if (data.draft) window.createdTournament = data; },
     async commit() {},
   });
-  export function onSnapshot(_, callback) {
+  export function onSnapshot(source, callback) {
+    if (source === "tournamentEntries") {
+      getDocs().then(callback);
+      return () => {};
+    }
+
     window.refreshTournament = () => callback({ docs: [{ id: "open", data: () => event }] });
     window.refreshTournament();
     return () => {};
@@ -114,6 +124,12 @@ try {
       assert.deepEqual(settings.deckRules, { size: 2, repeats: true, allowed: ["Dran Sword", "Ball"] });
       await page.evaluate(() => window.showTournamentDirectory("missing name"));
       await page.getByText("No hosted tournaments match that search.").waitFor();
+      await page.evaluate(() => window.showTournamentDirectory("joined"));
+      const joined = page.getByRole("region", { name: "Joined tournaments" });
+      await joined.getByRole("heading", { name: "Joined Open" }).waitFor();
+      await joined.getByRole("button", { name: "View lineup" }).click();
+      assert.equal(await modal.getByRole("combobox", { name: /Tournament/ }).inputValue(), "ABCDEFGHJKLM");
+      await page.evaluate(() => document.querySelector("#modal").replaceChildren());
       await page.evaluate(() => window.showTournamentDirectory("championship"));
       const hosted = page.getByRole("region", { name: "Hosted tournaments" });
       await hosted.getByRole("heading", { name: "Championship" }).waitFor();
