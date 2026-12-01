@@ -17,6 +17,8 @@ import {
   deleteDoc,
   query,
   orderBy,
+  where,
+  runTransaction,
   arrayUnion,
   arrayRemove,
   serverTimestamp,
@@ -41,6 +43,38 @@ const subCol = (id, name) => collection(db, "teams", id, name);
 export async function getTeam(teamId) {
   const snap = await getDoc(teamRef(teamId));
   return snap.exists() ? { id: snap.id, ...snap.data() } : null;
+}
+
+export async function listMyTeams() {
+  const snap = await getDocs(query(collection(db, "teams"), where("memberUids", "array-contains", uid())));
+  return snap.docs.map((row) => ({ ...row.data(), id: row.id }))
+    .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+}
+
+export async function addMemberByFriendCode(teamId, rawCode) {
+  const owner = uid();
+  const code = String(rawCode || "").trim().toUpperCase();
+  if (!/^[A-HJ-NP-Z2-9]{6}$/.test(code)) throw new Error("Enter the player's six-character friend code.");
+  return runTransaction(db, async (transaction) => {
+    const ref = teamRef(teamId);
+    const team = (await transaction.get(ref)).data();
+    if (team?.ownerUid !== owner) throw new Error("Only the team owner can add members.");
+    const account = (await transaction.get(doc(db, "friendCodes", code))).data();
+    if (!account?.uid) throw new Error("No player matches that friend code.");
+    if (team.memberUids.includes(account.uid)) throw new Error("This player is already on the team.");
+    const card = (await transaction.get(doc(db, "playerCards", account.uid))).data();
+    if (!card) throw new Error("This player must finish setting up their profile first.");
+    const bladerName = (typeof card.bladerName === "string" && card.bladerName.trim().slice(0, 80)) || "Blader";
+    transaction.set(doc(db, "teams", teamId, "members", account.uid), {
+      bladerName,
+      photo: typeof card.photo === "string" ? card.photo : "",
+      role: "member",
+      joinedAt: serverTimestamp(),
+      stats: {},
+    });
+    transaction.update(ref, { memberUids: arrayUnion(account.uid), updatedAt: serverTimestamp() });
+    return bladerName;
+  });
 }
 
 export async function listMembers(teamId) {

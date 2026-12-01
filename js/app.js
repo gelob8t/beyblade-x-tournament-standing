@@ -360,29 +360,28 @@ function relTime(ts) {
 }
 
 async function refreshTeam() {
-  const teamId = state.profile.teamId;
-  if (!teamId) {
-    Object.assign(state, { team: null, teamMembers: [], teamBattles: [], teamEvents: [] });
-    return;
-  }
+  const user = auth.currentUser;
+  if (!user) return;
   try {
-    const team = await teams.getTeam(teamId);
+    const availableTeams = await teams.listMyTeams();
+    if (auth.currentUser?.uid !== user.uid) return;
+    const team = availableTeams.find(({ id }) => id === state.profile.teamId) ?? availableTeams[0];
     if (!team) {
-      // team was deleted — detach quietly
-      await store.setOne("profile", "main", { teamId: "" });
-      state.profile.teamId = "";
-      Object.assign(state, { team: null, teamMembers: [], teamBattles: [], teamEvents: [] });
+      Object.assign(state, { availableTeams, team: null, teamMembers: [], teamBattles: [], teamEvents: [] });
       return;
     }
     const [members, battles, events] = await Promise.all([
-      teams.listMembers(teamId),
-      teams.listBattles(teamId),
-      teams.listEvents(teamId),
+      teams.listMembers(team.id),
+      teams.listBattles(team.id),
+      teams.listEvents(team.id),
     ]);
-    Object.assign(state, { team, teamMembers: members, teamBattles: battles, teamEvents: events });
+    if (auth.currentUser?.uid !== user.uid) return;
+    Object.assign(state, { availableTeams, team, teamMembers: members, teamBattles: battles, teamEvents: events });
   } catch (err) {
     console.error("team load failed", err);
-    Object.assign(state, { team: null, teamMembers: [], teamBattles: [], teamEvents: [] });
+    if (auth.currentUser?.uid === user.uid) {
+      Object.assign(state, { availableTeams: [], team: null, teamMembers: [], teamBattles: [], teamEvents: [] });
+    }
   }
 }
 
@@ -969,6 +968,9 @@ function switchView(view) {
   state.openFriend = null;
   $$("#tabs .tab").forEach((t) => t.classList.toggle("is-active", t.dataset.view === view));
   render();
+  if (view === "team" && state.loaded) {
+    refreshTeam().then(() => { if (state.view === "team" && state.loaded) render(); });
+  }
 }
 
 async function openFriendProfile(uid) {
@@ -3785,6 +3787,10 @@ function renderTeam(main) {
       <button class="btn btn-ghost btn-sm" id="copy-code">Invite code: ${esc(t.inviteCode)}</button>
     </div>
 
+    ${state.availableTeams?.length > 1 ? `
+      <label class="field"><span>Active team</span><select id="select-team">
+        ${state.availableTeams.map((item) => `<option value="${esc(item.id)}" ${item.id === t.id ? "selected" : ""}>${esc(item.name)}</option>`).join("")}
+      </select></label>` : ""}
     <div class="team-banner" style="--team:${cssColor(t.color)}">
       <div class="team-crest">${esc((t.tag || t.name || "T").slice(0, 3).toUpperCase())}</div>
       <div>
@@ -3801,6 +3807,23 @@ function renderTeam(main) {
     <div id="team-panel"></div>
   `;
 
+  $("#select-team")?.addEventListener("change", async (event) => {
+    const select = event.currentTarget;
+    const teamId = select.value;
+    select.disabled = true;
+    try {
+      await store.setOne("profile", "main", { teamId });
+      state.profile.teamId = teamId;
+      state.teamTab = "roster";
+      await refreshTeam();
+      if (state.view === "team") renderTeam(main);
+    } catch (error) {
+      select.value = t.id;
+      toast(error.message || "Could not switch teams.", "err");
+    } finally {
+      select.disabled = false;
+    }
+  });
   $("#copy-code").addEventListener("click", async () => {
     try { await navigator.clipboard.writeText(t.inviteCode); toast("Invite code copied."); }
     catch { toast(t.inviteCode, "warn"); }
@@ -3834,7 +3857,10 @@ function teamRoster(panel) {
   panel.innerHTML = `
     <div class="row-between">
       <p class="muted small">Ranked by match win rate. Records update when each member logs matches.</p>
-      <button class="btn btn-ghost btn-sm" id="sync-stats">Sync my record</button>
+      <div class="head-actions" style="flex-wrap:wrap">
+        <button class="btn btn-ghost btn-sm" id="sync-stats">Sync my record</button>
+        ${owner ? '<button class="btn btn-primary btn-sm" id="add-team-member">Add member</button>' : ""}
+      </div>
     </div>
     <section class="panel">
       <div class="table-wrap"><table class="data-table">
@@ -3857,6 +3883,7 @@ function teamRoster(panel) {
       ${owner ? `<p class="muted small">Editors can change team info and regenerate the invite code. Only you can remove members or delete the team.</p>` : ""}
     </section>
   `;
+  $("#add-team-member")?.addEventListener("click", () => teamMemberForm(state.team.id));
   $("#sync-stats").addEventListener("click", (e) =>
     runBtn(e.currentTarget, "Syncing…", async () => {
       await publishMyStats();
@@ -3881,6 +3908,37 @@ function teamRoster(panel) {
       async () => { await teams.removeMember(state.team.id, b.dataset.kick); await refreshTeam(); renderTeam($("#main")); toast("Member removed."); }
     ))
   );
+}
+
+function teamMemberForm(teamId) {
+  const { form, values } = buildForm([
+    { name: "code", label: "Player’s friend code", required: true, placeholder: "ABC123" },
+  ]);
+  const input = form.elements.code;
+  input.maxLength = 6;
+  input.autocapitalize = "characters";
+  input.autocomplete = "off";
+  const button = form.querySelector(".form-actions button");
+  button.textContent = "Add member";
+  const error = document.createElement("p");
+  error.className = "form-error";
+  error.setAttribute("role", "alert");
+  error.hidden = true;
+  form.querySelector(".form-actions").before(error);
+  bindSubmit(form, async () => {
+    error.hidden = true;
+    try {
+      const name = await teams.addMemberByFriendCode(teamId, values().code);
+      await refreshTeam();
+      if (state.view === "team") renderTeam($("#main"));
+      if (form.isConnected && !form.closest("[hidden]")) modal.close();
+      toast(`${name} added to the team.`);
+    } catch (err) {
+      error.textContent = err.message || "Could not add this player.";
+      error.hidden = false;
+    }
+  });
+  modal.open("Add team member", form);
 }
 
 function teamBattles(panel) {
