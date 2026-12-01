@@ -1,0 +1,334 @@
+import {
+  auth, db, collection, doc, onSnapshot, orderBy, query, runTransaction,
+} from "./firebase.js";
+import { create } from "./store.js";
+import {
+  FORMATS, DEFAULT_POINTS, FINISH_LABELS, createTournament, standings, queue,
+  changeTable, tally, recordResult,
+} from "./tournament.js";
+
+const COLLECTION = "hostedTournaments";
+let unsubscribe;
+let activeOwner;
+let activeMain;
+let events = [];
+let currentId = null;
+let loadError = "";
+let loading = true;
+
+function esc(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (char) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+  })[char]);
+}
+
+export function leaveHostedTournaments() {
+  unsubscribe?.();
+  unsubscribe = null;
+  activeMain = null;
+  events = [];
+}
+
+export function renderHostedTournaments(main, { modal, toast }) {
+  const owner = auth.currentUser.uid;
+  if (activeOwner !== owner) {
+    leaveHostedTournaments();
+    activeOwner = owner;
+    currentId = null;
+  }
+  if (activeMain === main) return;
+  activeMain = main;
+  loading = true;
+  loadError = "";
+  const source = query(collection(db, "users", owner, COLLECTION), orderBy("createdAt", "desc"));
+
+  function draw() {
+    if (activeMain !== main || activeOwner !== owner) return;
+    const event = events.find(({ id }) => id === currentId);
+    if (event) {
+      renderEvent(main, event, {
+        back() { currentId = null; draw(); },
+        score(match) { openScorer(event, match, modal, mutate, toast); },
+        mutate,
+        toast,
+      });
+      return;
+    }
+    main.innerHTML = `
+      <div class="view-head"><h1>Host Tournaments</h1>
+        <button type="button" class="btn btn-primary" data-create>+ Create tournament</button>
+      </div>
+      ${loading ? '<p class="empty">Loading tournaments…</p>' : ""}
+      ${loadError ? `<p class="empty" role="alert">${esc(loadError)}</p>` : ""}
+      ${!loading && !loadError && !events.length ? '<p class="empty">No hosted tournaments yet.</p>' : ""}
+      <div class="card-list">${events.map((event) => `
+        <article class="card">
+          <div class="card-main">
+            <h3>${esc(event.name)}</h3>
+            <p class="muted">${FORMATS[event.format]} · ${event.players.length} players · ${event.champion === null ? "In progress" : "Complete"}</p>
+          </div>
+          <button type="button" class="btn btn-ghost" data-event="${esc(event.id)}">Open</button>
+        </article>`).join("")}</div>`;
+    main.querySelector("[data-create]").onclick = () => openSetup(modal, toast, (id) => {
+      if (activeMain !== main || auth.currentUser?.uid !== owner) return;
+      currentId = id;
+      draw();
+    });
+    for (const button of main.querySelectorAll("[data-event]")) {
+      button.onclick = () => { currentId = button.dataset.event; draw(); };
+    }
+  }
+
+  async function mutate(eventId, update) {
+    if (auth.currentUser?.uid !== owner) throw new Error("Sign in again to update this tournament.");
+    if (!navigator.onLine) throw new Error("Connect to the internet to update this tournament.");
+    const ref = doc(db, "users", owner, COLLECTION, eventId);
+    await runTransaction(db, async (transaction) => {
+      const snap = await transaction.get(ref);
+      if (!snap.exists()) throw new Error("Tournament unavailable.");
+      const event = snap.data();
+      update(event);
+      transaction.update(ref, event);
+    });
+  }
+
+  draw();
+  unsubscribe = onSnapshot(source, (snapshot) => {
+    events = snapshot.docs.map((row) => ({ ...row.data(), id: row.id }));
+    loading = false;
+    draw();
+  }, () => {
+    loading = false;
+    loadError = "Could not load hosted tournaments.";
+    draw();
+  });
+}
+
+function numberField(name, label, value, max) {
+  return `<label class="field"><span>${label}</span>
+    <input type="number" name="${name}" value="${value}" min="1" max="${max}" step="1" required>
+  </label>`;
+}
+
+function openSetup(modal, toast, onCreate) {
+  const form = document.createElement("form");
+  form.className = "entry-form";
+  form.innerHTML = `
+    <label class="field"><span>Tournament name</span><input name="name" required maxlength="100"></label>
+    <label class="field"><span>Format</span><select name="format">
+      ${Object.entries(FORMATS).map(([id, label]) => `<option value="${id}">${label}</option>`).join("")}
+    </select></label>
+    <label class="field"><span>Players in seed order, one per line</span>
+      <textarea name="players" rows="5" maxlength="2624" required></textarea>
+    </label>
+    <div class="host-fields">
+      ${numberField("rounds", "Swiss rounds", 3, 32)}
+      <label class="field"><span>Top Cut size</span><select name="cut">
+        ${[2, 4, 8, 16].map((size) => `<option>${size}</option>`).join("")}
+      </select></label>
+      ${numberField("tables", "Tables", 1, 16)}
+      ${numberField("target", "Points to win a match", 4, 99)}
+    </div>
+    <fieldset class="host-fields"><legend>Points per finish</legend>
+      ${Object.keys(DEFAULT_POINTS).map((id) => numberField(id, FINISH_LABELS[id], DEFAULT_POINTS[id], 9)).join("")}
+    </fieldset>
+    <p class="muted" role="alert" data-error hidden></p>
+    <div class="form-actions"><button class="btn btn-primary">Start tournament</button></div>`;
+
+  const { format, rounds, cut, players } = form.elements;
+  let preferredRounds = Number(rounds.value);
+  rounds.oninput = () => { preferredRounds = Number(rounds.value); };
+  function updateOptions() {
+    rounds.disabled = !format.value.startsWith("swiss");
+    cut.disabled = !format.value.endsWith("-cut");
+    rounds.closest("label").hidden = rounds.disabled;
+    cut.closest("label").hidden = cut.disabled;
+    const count = players.value.split("\n").filter((name) => name.trim()).length;
+    rounds.max = count >= 2 ? count - (count % 2 === 0 ? 1 : 0) : 32;
+    rounds.value = Math.min(preferredRounds, Number(rounds.max));
+    for (const option of cut.options) option.disabled = Number(option.value) > count;
+    if (cut.selectedOptions[0]?.disabled && count >= 2) cut.value = "2";
+  }
+  format.onchange = updateOptions;
+  players.oninput = updateOptions;
+  updateOptions();
+
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const button = form.querySelector("button");
+    const error = form.querySelector("[data-error]");
+    error.hidden = true;
+    button.disabled = true;
+    try {
+      if (!navigator.onLine) throw new Error("Connect to the internet to start a tournament.");
+      const data = new FormData(form);
+      const event = createTournament({
+        name: data.get("name"), format: format.value, names: players.value.split("\n"),
+        rounds: Number(data.get("rounds")), cut: Number(data.get("cut")),
+        target: Number(data.get("target")), tables: Number(data.get("tables")),
+        points: Object.fromEntries(Object.keys(DEFAULT_POINTS).map((id) => [id, Number(data.get(id))])),
+      });
+      // Ignore the success callback if the user has since opened another dialog.
+      const id = await create(COLLECTION, event);
+      if (form.isConnected && !form.closest("[hidden]")) {
+        modal.close();
+        onCreate(id);
+      }
+      toast("Tournament started.");
+    } catch (err) {
+      error.textContent = err.message;
+      error.hidden = false;
+    } finally {
+      button.disabled = false;
+    }
+  };
+  modal.open("Create tournament", form);
+}
+
+function standingsTable(event, title, phase) {
+  const swiss = phase === "qualifying" && event.format.startsWith("swiss");
+  return `<section class="panel"><h2>${title}</h2>
+    <div class="table-wrap"><table class="host-table" aria-label="${title}">
+      <thead><tr><th scope="col">Rank</th><th scope="col">Player</th><th scope="col">W</th>
+        <th scope="col">L</th><th scope="col">Byes</th>${swiss ? '<th scope="col">Opponent wins</th>' : ""}
+        <th scope="col">Point diff.</th></tr></thead>
+      <tbody>${standings(event, phase).map((row, index) => `<tr><td>${index + 1}</td>
+        <th scope="row">${esc(event.players[row.id])}</th>
+        <td>${row.wins}</td><td>${row.losses}</td><td>${row.byes}</td>${swiss ? `<td>${row.strength}</td>` : ""}
+        <td>${row.scored - row.conceded}</td></tr>`).join("")}</tbody>
+    </table></div>
+    ${phase === "qualifying" ? `<p class="muted">Ranked by wins, ${swiss ? "opponent wins, " : ""}point difference, points scored, then seed order.</p>` : ""}
+  </section>`;
+}
+
+function bracket(event, queued) {
+  const queuedIds = new Set(queued.map((match) => match.id));
+  const rounds = new Map();
+  for (const match of event.matches) {
+    const name = `${match.phase === "cut" ? "Top Cut · " : ""}${match.lane} · Round ${match.round}`;
+    if (!rounds.has(name)) rounds.set(name, []);
+    rounds.get(name).push(match);
+  }
+  return `<section class="panel"><h2>${event.format === "robin" ? "Schedule" : "Bracket"}</h2>
+    <div class="host-bracket" tabindex="0" aria-label="Tournament rounds">${[...rounds].map(([round, matches]) => `
+      <section class="host-round"><h3>${esc(round)}</h3>
+      <ul>${matches.map((match) => `
+        <li>
+          <span>${esc(event.players[match.a])}${match.b === null ? " · Bye" : ` vs ${esc(event.players[match.b])}`}</span>
+          <small class="muted">${match.b === null ? "" : match.winner !== null
+            ? `${match.scoreA}–${match.scoreB} · ${esc(event.players[match.winner])} wins`
+            : match.table !== null ? `Table ${match.table}` : queuedIds.has(match.id) ? "Queued" : "Upcoming"}</small>
+        </li>`).join("")}</ul></section>`).join("")}</div>
+  </section>`;
+}
+
+function renderEvent(main, event, { back, score, mutate, toast }) {
+  const queued = queue(event);
+  const occupied = new Set(queued.map((match) => match.table));
+  const free = Array.from({ length: event.tables }, (_, index) => index + 1).filter((table) => !occupied.has(table));
+  const phase = event.phase === "cut" ? "Top Cut" : event.phase === "elimination" ? "Elimination" : "Qualifying";
+  main.innerHTML = `
+    <div class="view-head"><div><h1>${esc(event.name)}</h1>
+      <p class="muted">${FORMATS[event.format]} · ${phase} · First to ${event.target} points</p>
+    </div><button type="button" class="btn btn-ghost" data-back>All hosted tournaments</button></div>
+    <div class="host-layout">
+      ${event.champion === null ? "" : `<section class="panel"><h2>Champion</h2><p>${esc(event.players[event.champion])}</p></section>`}
+      <section class="panel"><h2>Match queue</h2>
+        ${queued.length ? queued.slice().sort((a, b) =>
+          (a.table ?? Infinity) - (b.table ?? Infinity)).map((match) => `
+          <div class="host-queue-row">
+            <div><strong>${esc(event.players[match.a])} vs ${esc(event.players[match.b])}</strong>
+            <p class="muted">${match.lane} · Round ${match.round}${match.table === null ? "" : ` · Table ${match.table}`}</p></div>
+            ${match.table !== null ? `<div class="head-actions">
+              <button type="button" class="btn btn-ghost" data-release="${match.id}">Return to queue</button>
+              <button type="button" class="btn btn-primary" data-score="${match.id}">Score match</button>
+            </div>` : free.length ? `<form class="head-actions" data-assign="${match.id}">
+              <select name="table" aria-label="Table for ${esc(event.players[match.a])} vs ${esc(event.players[match.b])}">
+                ${free.map((table) => `<option value="${table}">Table ${table}</option>`).join("")}
+              </select><button class="btn btn-ghost">Call match</button>
+            </form>` : '<span class="muted">Waiting for a table</span>'}
+          </div>`).join("") : '<p class="muted">No matches in the queue.</p>'}
+      </section>
+      ${standingsTable(event, event.champion === null ? "Live standings" : "Final standings", event.phase)}
+      ${event.phase === "cut" ? standingsTable(event, "Qualifying standings", "qualifying") : ""}
+      ${bracket(event, queued)}
+    </div>`;
+  main.querySelector("[data-back]").onclick = back;
+  async function assign(id, table, button, expectedAssignment) {
+    button.disabled = true;
+    try {
+      await mutate(event.id, (latest) => changeTable(latest, id, table, expectedAssignment));
+    } catch (error) {
+      toast(error.message, "err");
+    } finally {
+      button.disabled = false;
+    }
+  }
+  for (const form of main.querySelectorAll("[data-assign]")) {
+    form.onsubmit = (e) => {
+      e.preventDefault();
+      const match = queued.find(({ id }) => id === Number(form.dataset.assign));
+      assign(match.id, Number(form.elements.table.value), form.querySelector("button"), match.assignment);
+    };
+  }
+  for (const button of main.querySelectorAll("[data-release]")) {
+    const match = queued.find(({ id }) => id === Number(button.dataset.release));
+    button.onclick = () => assign(match.id, null, button, match.assignment);
+  }
+  for (const button of main.querySelectorAll("[data-score]")) {
+    button.onclick = () => score(queued.find(({ id }) => id === Number(button.dataset.score)));
+  }
+}
+
+function openScorer(event, match, modal, mutate, toast) {
+  const body = document.createElement("div");
+  const games = [];
+  const names = [event.players[match.a], event.players[match.b]];
+  function draw() {
+    const scores = tally(event, games);
+    const complete = Math.max(...scores) >= event.target;
+    body.innerHTML = `
+      <p class="muted">Table ${match.table} · First to ${event.target} points</p>
+      <div class="host-score">${names.map((name, side) => `
+        <section class="panel"><h3>${esc(name)} <span aria-live="polite">${scores[side]}</span></h3>
+          <div class="host-score-buttons">${Object.entries(event.points).map(([finish, points]) => `
+            <button type="button" class="btn btn-ghost" data-side="${side}" data-finish="${finish}" ${complete ? "disabled" : ""}>
+              ${FINISH_LABELS[finish]} +${points}
+            </button>`).join("")}</div>
+        </section>`).join("")}
+      </div>
+      <p class="muted" data-error hidden role="alert"></p>
+      <div class="form-actions">
+        <button type="button" class="btn btn-ghost" data-undo ${games.length ? "" : "disabled"}>Undo last finish</button>
+        <button type="button" class="btn btn-primary" data-save ${complete ? "" : "disabled"}>Save result</button>
+      </div>`;
+    for (const button of body.querySelectorAll("[data-finish]")) {
+      button.onclick = () => {
+        games.push({ side: Number(button.dataset.side), finish: button.dataset.finish });
+        draw();
+        const nextButton = body.querySelector(`[data-side="${button.dataset.side}"][data-finish="${button.dataset.finish}"]:enabled`);
+        (nextButton ?? body.querySelector("[data-save]")).focus();
+      };
+    }
+    body.querySelector("[data-undo]").onclick = () => {
+      games.pop();
+      draw();
+      (body.querySelector("[data-undo]:enabled") ?? body.querySelector("[data-finish]")).focus();
+    };
+    body.querySelector("[data-save]").onclick = async () => {
+      for (const button of body.querySelectorAll("button")) button.disabled = true;
+      try {
+        await mutate(event.id, (latest) => recordResult(latest, match.id, match.assignment, games));
+        if (body.isConnected && !body.closest("[hidden]")) modal.close();
+        toast("Result saved.");
+      } catch (err) {
+        draw();
+        const error = body.querySelector("[data-error]");
+        error.textContent = err.message;
+        error.hidden = false;
+      }
+    };
+  }
+  draw();
+  modal.open("Score tournament match", body);
+}

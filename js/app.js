@@ -18,6 +18,7 @@ import * as catalog from "./catalog.js";
 import * as challonge from "./challonge.js";
 import * as sharecard from "./sharecard.js";
 import * as decks from "./decks.js";
+import { renderHostedTournaments, leaveHostedTournaments } from "./hosted-tournaments.js";
 import {
   FINISHES, finishLabel, finishPts,
   matchScore, matchResult, ordinal, groupRecord, streaks, achievements,
@@ -996,11 +997,13 @@ function updateTabBadges() {
 function render() {
   const main = $("#main");
   updateTabBadges();
+  if (!state.loaded || state.view !== "hosted") leaveHostedTournaments();
   if (!state.loaded) { main.innerHTML = `<div class="empty">Loading your data…</div>`; return; }
   if (state.view === "friends" && state.openFriend) return renderFriendProfile(main);
   ({
     dashboard: renderDashboard,
     tournaments: renderTournaments,
+    hosted: () => renderHostedTournaments(main, { modal, toast }),
     matches: renderMatches,
     collection: renderCollection,
     decks: renderDecks,
@@ -4627,6 +4630,7 @@ if (!isConfigured) {
     } else {
       state.loaded = false;
       state.deckDraft = null;
+      leaveHostedTournaments();
       $("#shell").hidden = true;
       // keep the auth card up if the user was mid sign-in, else show landing
       if ($("#auth-view").hidden) showLanding();

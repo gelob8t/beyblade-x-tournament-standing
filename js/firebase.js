@@ -35,6 +35,7 @@ import {
   runTransaction,
   waitForPendingWrites,
   onSnapshotsInSync,
+  onSnapshot,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 import { firebaseConfig, isConfigured } from "./firebase-config.js";
@@ -91,4 +92,5 @@ export {
   runTransaction,
   waitForPendingWrites,
   onSnapshotsInSync,
+  onSnapshot,
 };
