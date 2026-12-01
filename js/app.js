@@ -1007,7 +1007,9 @@ function render() {
     dashboard: renderDashboard,
     tournaments: renderTournaments,
     hosted: () => renderHostedTournaments(main, { modal, toast, decks: state.decks.map((deck) => ({
-      name: deck.name, combos: (deck.combos ?? []).map(deckComboLabel).filter((combo) => combo !== "—"),
+      name: deck.name, combos: (deck.combos ?? []).filter((combo) => decks.comboKeys(combo).some(([key]) => combo[key]))
+        .map((combo) => [...decks.comboKeys(combo).slice(0, -2).map(([key]) => combo[key]).filter(Boolean),
+          combo.ratchet || (decks.ratchetIntegrated(combo, catalogPart) ? "Integrated" : ""), combo.bit].join(" · ")),
     })) }),
     matches: renderMatches,
     collection: renderCollection,

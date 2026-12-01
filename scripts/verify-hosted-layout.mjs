@@ -92,10 +92,14 @@ try {
       await modal.getByLabel("Swiss points to win").fill("4");
       await modal.getByLabel("Top Cut points to win").fill("5");
       await modal.getByLabel("Final points to win").fill("7");
+      await modal.getByLabel("Beys per player").fill("2");
+      await modal.getByRole("checkbox", { name: "Allow repeating parts in a deck" }).check();
+      await modal.getByLabel(/Allowed parts/).fill("Dran Sword\nBall");
       await modal.getByRole("button", { name: "Create tournament", exact: true }).click();
       await page.waitForFunction(() => !document.querySelector("#modal").children.length);
       const settings = await page.evaluate(() => window.createdTournament.settings);
       assert.deepEqual([settings.target, settings.cutTarget, settings.finalTarget], [4, 5, 7]);
+      assert.deepEqual(settings.deckRules, { size: 2, repeats: true, allowed: ["Dran Sword", "Ball"] });
       await page.getByRole("button", { name: "Open", exact: true }).click();
       const round = page.getByRole("combobox", { name: "Bracket round" });
       const visibleRound = page.locator("[data-round]:visible");
