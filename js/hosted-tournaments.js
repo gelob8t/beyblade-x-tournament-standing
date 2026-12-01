@@ -848,23 +848,31 @@ function renderEvent(main, event, { back, editStadiums, editGuests, showStats, s
   const final = firstMatch?.phase === "cut" && firstMatch.round === Math.log2(event.cut);
   const phase = final ? "Final" : event.phase === "cut" ? "Top Cut" : event.phase === "elimination" ? "Elimination" : "Qualifying";
   main.innerHTML = `
-    <div class="view-head host-event-head"><div><h1>${esc(event.name)}</h1>
-      <p class="muted">${FORMATS[event.format]} · ${phase}${firstMatch ? ` · First to ${matchTarget(event, firstMatch)} points` : ""}</p>
-    </div><button type="button" class="btn btn-ghost" data-back>All hosted tournaments</button></div>
+    <header class="host-event-head host-console-header">
+      <div class="host-console-title">
+        <button type="button" class="btn btn-ghost btn-sm" data-back>‹ All hosted tournaments</button>
+        <h1>${esc(event.name)}</h1>
+        <p class="muted">${FORMATS[event.format]} · ${phase}${firstMatch ? ` · First to ${matchTarget(event, firstMatch)} points` : ""}</p>
+      </div>
+      <dl class="host-console-summary" aria-label="Tournament status">
+        <div><dt>Players</dt><dd>${event.players.length}</dd></div>
+        <div><dt>Called</dt><dd>${assigned.size}</dd></div>
+        <div><dt>Stadiums free</dt><dd>${free.length}</dd></div>
+        <div><dt>Waiting</dt><dd>${waiting.length}</dd></div>
+      </dl>
+    </header>
+    <nav class="host-console-nav" aria-label="Tournament sections">
+      <button type="button" class="btn btn-ghost btn-sm" data-host-section="host-stadiums">Stadiums</button>
+      <button type="button" class="btn btn-ghost btn-sm" data-host-section="host-queue">Queue</button>
+      <button type="button" class="btn btn-ghost btn-sm" data-host-section="host-standings">Standings</button>
+      <button type="button" class="btn btn-ghost btn-sm" data-host-section="host-bracket">${event.format === "robin" ? "Schedule" : "Bracket"}</button>
+      <button type="button" class="btn btn-ghost btn-sm" data-host-section="host-details">Deck rules &amp; stats</button>
+    </nav>
     <div class="host-layout" data-host-event="${esc(event.id)}">
-      <section class="panel">
-        <div class="host-section-head"><h2>Deck rules and stats</h2>
-          <div class="head-actions host-queue-actions">
-            ${event.deckRules && event.players.some((_, index) => !event.playerUids?.[index])
-              ? '<button type="button" class="btn btn-ghost" data-guest-lineups>Guest lineups</button>' : ""}
-            <button type="button" class="btn btn-ghost" data-tournament-stats>Player and Bey stats</button>
-          </div>
-        </div>
-        <p class="muted">${esc(deckRulesText(event.deckRules))}</p>
-      </section>
       ${event.champion === null ? "" : `<section class="panel"><h2>Champion</h2><p>${esc(event.players[event.champion])}</p></section>`}
-      <section class="panel">
-        <div class="host-section-head"><h2>Live stadium board</h2>
+      <div class="host-console-live">
+      <section class="panel host-console-target" id="host-stadiums" tabindex="-1" aria-labelledby="host-stadiums-title">
+        <div class="host-section-head"><h2 id="host-stadiums-title">Live stadium board</h2>
           <div class="head-actions host-queue-actions">
             ${event.champion === null ? `<label class="field field--check">
               <input type="checkbox" data-auto-dispatch ${event.autoDispatch ? "checked" : ""}>
@@ -872,11 +880,10 @@ function renderEvent(main, event, { back, editStadiums, editGuests, showStats, s
             <button type="button" class="btn btn-ghost" data-edit-stadiums>Edit stadiums</button>
           </div>
         </div>
-        <p class="muted">${assigned.size} of ${stations.length} stadiums in use · ${waiting.length} waiting</p>
         <div class="host-stadium-board">${stations.map((stadium) => {
           const match = assigned.get(stadium.number);
           const judge = event.judges?.[stadium.number];
-          return `<article class="host-stadium-card" aria-label="Stadium ${stadium.number}">
+          return `<article class="host-stadium-card${match ? " is-called" : ""}" aria-label="Stadium ${stadium.number}">
             <div class="host-section-head"><h3>Stadium ${stadium.number}</h3>
               <span class="chip${match ? " chip--accent" : ""}">${match ? "Called" : "Available"}</span>
             </div>
@@ -896,8 +903,8 @@ function renderEvent(main, event, { back, editStadiums, editGuests, showStats, s
           </article>`;
         }).join("")}</div>
       </section>
-      <section class="panel">
-        <div class="host-section-head"><h2>Up next</h2>
+      <section class="panel host-console-target host-console-queue" id="host-queue" tabindex="-1" aria-labelledby="host-queue-title">
+        <div class="host-section-head"><h2 id="host-queue-title">Up next</h2>
           ${canSpeak ? `<label class="field field--check"><input type="checkbox" data-voice-calls ${voiceCalls ? "checked" : ""}>
             <span>Voice calls on this device</span></label>` : ""}
         </div>
@@ -916,11 +923,31 @@ function renderEvent(main, event, { back, editStadiums, editGuests, showStats, s
             </form>` : '<span class="muted">Waiting for a stadium</span>'}
           </div>`).join("") : '<p class="muted">No matches waiting to be called.</p>'}
       </section>
-      ${standingsTable(event, event.champion === null ? "Live standings" : "Final standings", event.phase)}
-      ${event.phase === "cut" ? standingsTable(event, "Qualifying standings", "qualifying") : ""}
-      ${bracket(event, queued, round)}
+      </div>
+      <div class="host-console-target host-layout" id="host-standings" tabindex="-1">
+        ${standingsTable(event, event.champion === null ? "Live standings" : "Final standings", event.phase)}
+        ${event.phase === "cut" ? standingsTable(event, "Qualifying standings", "qualifying") : ""}
+      </div>
+      <div class="host-console-target" id="host-bracket" tabindex="-1">${bracket(event, queued, round)}</div>
+      <section class="panel host-console-target" id="host-details" tabindex="-1">
+        <div class="host-section-head"><h2>Deck rules and stats</h2>
+          <div class="head-actions host-queue-actions">
+            ${event.deckRules && event.players.some((_, index) => !event.playerUids?.[index])
+              ? '<button type="button" class="btn btn-ghost" data-guest-lineups>Guest lineups</button>' : ""}
+            <button type="button" class="btn btn-ghost" data-tournament-stats>Player and Bey stats</button>
+          </div>
+        </div>
+        <p class="muted">${esc(deckRulesText(event.deckRules))}</p>
+      </section>
     </div>`;
   bindBracket(main);
+  for (const button of main.querySelectorAll("[data-host-section]")) {
+    button.onclick = () => {
+      const section = main.querySelector(`#${button.dataset.hostSection}`);
+      section.focus({ preventScroll: true });
+      section.scrollIntoView({ block: "start" });
+    };
+  }
   const guestButton = main.querySelector("[data-guest-lineups]");
   if (guestButton) guestButton.onclick = editGuests;
   main.querySelector("[data-tournament-stats]").onclick = showStats;

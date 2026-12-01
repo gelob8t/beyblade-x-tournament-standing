@@ -162,6 +162,18 @@ try {
       await hosted.getByRole("heading", { name: "Championship" }).waitFor();
       await hosted.getByRole("button", { name: "Open", exact: true }).click();
       await page.getByRole("heading", { name: "Championship", level: 1 }).waitFor();
+      const sections = page.getByRole("navigation", { name: "Tournament sections" });
+      await sections.getByRole("button", { name: "Queue", exact: true }).click();
+      assert.equal(await page.evaluate(() => document.activeElement.id), "host-queue");
+      const { stadiums, queuePanel } = await page.evaluate(() => {
+        const rect = (id) => {
+          const box = document.getElementById(id).getBoundingClientRect();
+          return { left: box.left, right: box.right, top: box.top, bottom: box.bottom };
+        };
+        return { stadiums: rect("host-stadiums"), queuePanel: rect("host-queue") };
+      });
+      if (width >= 920) assert.ok(queuePanel.left >= stadiums.right && queuePanel.top === stadiums.top);
+      else assert.ok(queuePanel.left === stadiums.left && queuePanel.top >= stadiums.bottom);
       const round = page.getByRole("combobox", { name: "Bracket round" });
       const visibleRound = page.locator("[data-round]:visible");
       assert.equal(await round.inputValue(), "cut-1");
