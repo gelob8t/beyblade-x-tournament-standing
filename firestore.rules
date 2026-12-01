@@ -83,14 +83,14 @@ service cloud.firestore {
         let notice = request.resource.data;
         let eventPath = /databases/$(database)/documents/users/$(request.auth.uid)/hostedTournaments/$(notice.eventId);
         let event = getAfter(eventPath).data;
-        let match = event.matches[notice.matchId];
+        let called = event.matches[notice.matchId];
         return notice.keys().hasOnly(['ownerUid', 'eventId', 'matchId', 'stadium', 'createdAt'])
           && notice.ownerUid == request.auth.uid
           && notice.createdAt == request.time
           && notice.stadium is int && notice.stadium > 0
-          && match.table == notice.stadium && match.winner == null
+          && called.table == notice.stadium && called.winner == null
           && get(eventPath).data.matches[notice.matchId].table == null
-          && (event.playerUids[match.a] == playerUid || event.playerUids[match.b] == playerUid);
+          && (event.playerUids[called.a] == playerUid || event.playerUids[called.b] == playerUid);
       }
       allow create, update: if signedIn()
         && request.resource.data.eventId is string
