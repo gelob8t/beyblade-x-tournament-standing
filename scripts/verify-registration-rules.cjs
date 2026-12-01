@@ -197,6 +197,48 @@ async function verifyRules() {
     await assertSucceeds(leaveQueue(fourth, "fourth", 0));
     console.log("Tournament waitlist permissions passed.");
 
+    const chatCode = "JKLMNPQRSTUV";
+    const chatInvite = invite(host, chatCode);
+    const chatSettings = (db) => doc(invite(db, chatCode), "chatSettings", "main");
+    const message = (db, id) => doc(invite(db, chatCode), "chatMessages", id);
+    const postLimit = (db, uid) => doc(invite(db, chatCode), "chatPostLimits", uid);
+    const history = (db) => query(collection(invite(db, chatCode), "chatMessages"), limit(40));
+    function post(db, uid, id, author, fromHost, text = "Meet at the desk.") {
+      const batch = writeBatch(db);
+      batch.set(message(db, id), { author, host: fromHost, text, createdAt: serverTimestamp() });
+      batch.set(postLimit(db, uid), { messageId: id, at: serverTimestamp() });
+      return batch.commit();
+    }
+    await assertSucceeds(setDoc(chatInvite, ownerInvite));
+    await assertSucceeds(register(guest, "guest", 1, chatCode));
+    await assertSucceeds(getDoc(chatSettings(guest)));
+    await assertFails(getDoc(chatSettings(other)));
+    await assertFails(setDoc(chatSettings(guest), { mode: "conversation" }));
+    await assertFails(setDoc(chatSettings(host), { mode: "public" }));
+    await assertFails(post(host, "host", "before-open", "Host", true));
+    await assertSucceeds(setDoc(chatSettings(host), { mode: "announcements" }));
+    await assertSucceeds(post(host, "host", "announcement", "Host", true));
+    await assertFails(post(host, "host", "too-quick", "Host", true));
+    await assertSucceeds(getDocs(history(guest)));
+    await assertFails(getDocs(history(other)));
+    await assertFails(getDocs(history(anon)));
+    await assertFails(getDocs(query(collection(invite(guest, chatCode), "chatMessages"), limit(41))));
+    await assertFails(post(guest, "guest", "no-replies", "Blader", false));
+    await assertSucceeds(setDoc(chatSettings(host), { mode: "conversation" }));
+    await assertFails(post(guest, "guest", "spoof-host", "Host", true));
+    await assertFails(post(guest, "guest", "spoof-name", "Someone else", false));
+    await assertFails(post(guest, "guest", "long-message", "Blader", false, "a".repeat(501)));
+    await assertFails(setDoc(message(guest, "without-rate-limit"), {
+      author: "Blader", host: false, text: "One message", createdAt: serverTimestamp(),
+    }));
+    await assertSucceeds(post(guest, "guest", "reply", "Blader", false));
+    await assertFails(deleteDoc(message(guest, "announcement")));
+    await assertFails(getDoc(postLimit(guest, "host")));
+    await assertSucceeds(deleteDoc(message(host, "reply")));
+    await assertSucceeds(setDoc(chatSettings(host), { mode: "off" }));
+    await assertFails(getDocs(history(guest)));
+    console.log("Private event chat permissions passed.");
+
     const ballotCode = "FGHJKLMNPQRS";
     const ballotInvite = invite(host, ballotCode);
     const ballotDraw = (db) => doc(invite(db, ballotCode), "ballot", "draw");

@@ -13,6 +13,7 @@ import {
 import { mountPassCheckIn, openCheckInAssignments, openCheckInStaff, passCheckInFields } from "./check-in.js";
 import { openPublicEventSettings } from "./public-events.js";
 import { writeHostedPlayerRecords } from "./hosted-player-records.js";
+import { openEventChat } from "./event-chat.js";
 import { streamProjection } from "./stream-projection.js";
 import {
   FORMATS, DEFAULT_POINTS, FINISH_LABELS, standings, queue,
@@ -77,18 +78,25 @@ export function mountHostedTournamentList(container, filter, onOpen) {
   });
 }
 
-export function mountJoinedTournamentList(container, filter, onOpen) {
+export function mountJoinedTournamentList(container, filter, onOpen, onChat) {
   container.innerHTML = '<p class="muted" role="status">Loading joined tournaments…</p>';
   return watchMyTournamentEntries((entries) => {
     const rows = entries.filter(({ name }) => (name ?? "").toLowerCase().includes(filter));
     container.innerHTML = rows.length ? `<div class="card-list">${rows.map(({ name, code }) => `
-      <article class="card">
+      <article class="card check-in-event">
         <div class="card-main"><h3>${esc(name || "Untitled tournament")}</h3></div>
-        <button type="button" class="btn btn-ghost" data-entry="${esc(code)}">View lineup</button>
+        <div class="head-actions check-in-actions">
+          <button type="button" class="btn btn-ghost btn-sm" data-entry="${esc(code)}">View lineup</button>
+          ${onChat ? `<button type="button" class="btn btn-ghost btn-sm" data-joined-chat="${esc(code)}">Event chat</button>` : ""}
+        </div>
       </article>`).join("")}</div>` : `<p class="muted">${entries.length
       ? "No joined tournaments match that search." : "No joined tournaments yet."}</p>`;
     for (const button of container.querySelectorAll("[data-entry]")) {
       button.onclick = () => onOpen(button.dataset.entry);
+    }
+    for (const button of container.querySelectorAll("[data-joined-chat]")) {
+      const event = rows.find(({ code }) => code === button.dataset.joinedChat);
+      button.onclick = () => onChat(event.code, event.name);
     }
   }, () => {
     container.innerHTML = '<p class="muted" role="alert">Could not load joined tournaments.</p>';
@@ -133,6 +141,7 @@ export function renderHostedTournaments(main, { modal, toast, decks = [], eventI
         back() { currentId = null; draw(); },
         editGuests() { openGuestLineups(event, modal, mutate); },
         showStats() { openTournamentStats(owner, event, modal); },
+        chat() { openEventChat(modal, event.registrationCode, event.name, true); },
         async publishRecords() {
           const ref = doc(db, "users", owner, HOSTED_COLLECTION, event.id);
           await runTransaction(db, async (transaction) => {
@@ -639,7 +648,10 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
   main.innerHTML = `
     <div class="view-head"><div><h1>${esc(event.name)}</h1>
       <p class="muted">${FORMATS[event.format]} · Registration</p></div>
-      <button type="button" class="btn btn-ghost" data-back>All hosted tournaments</button>
+      <div class="head-actions">
+        <button type="button" class="btn btn-ghost" data-event-chat>Event chat</button>
+        <button type="button" class="btn btn-ghost" data-back>All hosted tournaments</button>
+      </div>
     </div>
     <div class="host-layout">
       ${event.inviteOnly ? `<section class="panel entry-form"><h2>Registration links</h2>
@@ -684,6 +696,7 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
 
   main.querySelector("[data-back]").onclick = back;
   const code = event.registrationCode;
+  main.querySelector("[data-event-chat]").onclick = () => openEventChat(modal, code, event.name, true);
   if (event.inviteOnly) {
     const link = new URL(location.pathname, location.origin);
     link.searchParams.set("tournament", code);
@@ -1242,7 +1255,7 @@ function openStreamSettings(owner, event, modal) {
   modal.open("Stream overlay", form);
 }
 
-function renderEvent(main, event, { back, editStadiums, editGuests, showStats, publishRecords, streamOverlay, score, assignJudge, setAutoDispatch, mutate, toast }) {
+function renderEvent(main, event, { back, editStadiums, editGuests, showStats, chat, publishRecords, streamOverlay, score, assignJudge, setAutoDispatch, mutate, toast }) {
   const existing = main.querySelector("[data-host-event]");
   const round = existing?.dataset.hostEvent === event.id
     ? existing.querySelector('[data-round-select][data-follow-current="false"]')?.value
@@ -1278,6 +1291,7 @@ function renderEvent(main, event, { back, editStadiums, editGuests, showStats, p
       <button type="button" class="btn btn-ghost btn-sm" data-host-section="host-details">Deck rules &amp; stats</button>
       <a class="btn btn-ghost btn-sm" href="?venue=${encodeURIComponent(event.id)}" target="_blank" rel="noopener">Open venue display</a>
       <button type="button" class="btn btn-ghost btn-sm" data-stream-overlay>Stream overlay</button>
+      ${event.registrationCode ? '<button type="button" class="btn btn-ghost btn-sm" data-event-chat>Event chat</button>' : ""}
     </nav>
     <div class="host-layout" data-host-event="${esc(event.id)}">
       ${event.champion == null ? "" : `<section class="panel"><h2>Champion</h2><p>${esc(event.players[event.champion])}</p>
@@ -1373,6 +1387,8 @@ function renderEvent(main, event, { back, editStadiums, editGuests, showStats, p
     finally { recordsButton.disabled = false; }
   };
   main.querySelector("[data-stream-overlay]").onclick = streamOverlay;
+  const chatButton = main.querySelector("[data-event-chat]");
+  if (chatButton) chatButton.onclick = chat;
   main.querySelector("[data-back]").onclick = back;
   main.querySelector("[data-edit-stadiums]").onclick = editStadiums;
   for (const button of main.querySelectorAll("[data-assign-judge]")) {

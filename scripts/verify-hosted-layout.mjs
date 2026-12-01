@@ -23,6 +23,7 @@ const html = `<!doctype html><meta name="viewport" content="width=device-width, 
     import { openPlayerCheckInPass } from "/js/check-in.js";
     import { mountVenueDisplay } from "/js/venue-display.js";
     import { openHostedPlayerRecords } from "/js/hosted-player-records.js";
+    import { openEventChat } from "/js/event-chat.js";
     const main = document.querySelector("main");
     let modalCleanup;
     const options = { modal: {
@@ -51,6 +52,7 @@ const html = `<!doctype html><meta name="viewport" content="width=device-width, 
     window.closeTestVenue = () => stopVenue?.();
     window.openTestWaitlists = () => openMyWaitlists(options.modal);
     window.openTestRecords = () => openHostedPlayerRecords(options.modal);
+    window.openTestChat = () => openEventChat(options.modal, "BCDEFGHJKLMN", "Check-in test");
     window.closeTestModal = () => options.modal.close();
     window.openTestPublicEvents = (signedIn) => openPublicEvents(options.modal,
       signedIn ? (code) => openJoinTournament(options.modal, code) : undefined);
@@ -78,6 +80,18 @@ const firebase = `
   const passes = new Map();
   const overlays = new Map();
   const hostedRecords = new Map();
+  const chat = new Map();
+  let chatMode;
+  let chatSettingsListener;
+  let chatMessageListener;
+  let chatId = 0;
+  const chatMetadata = { fromCache: false, hasPendingWrites: false };
+  function chatDocs() {
+    return [...chat].reverse().map(([chatMessage, message]) => ({
+      ref: { chatMessage }, metadata: chatMetadata,
+      data: () => ({ ...message, createdAt: { toDate: () => new Date(0) } }),
+    }));
+  }
   window.linkTestFinalPlayer = () => {
     const player = event.matches.find((match) => match.table === 1 && match.winner === null).a;
     event.playerUids = event.players.map((_, i) => i === player ? "record-player" : null);
@@ -113,10 +127,12 @@ const firebase = `
   export const limit = () => {};
   export const startAfter = () => {};
   export const doc = (...path) => ({
-    id: path.at(-1) === "ABCDEFGHJKLM" ? path.at(-1) : "new-tournament",
+    id: path[0] === "chatMessages" ? String(++chatId) : path.at(-1) === "ABCDEFGHJKLM" ? path.at(-1) : "new-tournament",
     judgePath: path[1] === "judgeAssignments" ? path.at(-1) : undefined,
     checkInLobby: path[1] === "tournamentInvites" && path.at(-1) === checkInCode,
-    checkInPlayer: path[0] === "check-in-roster" && path.at(-1),
+    checkInPlayer: (path[0] === "check-in-roster" || (path[0]?.checkInLobby && path[1] === "players")) && path.at(-1),
+    chatSettings: path[1] === "chatSettings",
+    chatMessage: path[0] === "chatMessages" ? String(chatId) : null,
     pass: path[1] === "checkInPasses" ? path.at(-1) : null,
     staff: path[0] === "checkInStaff" ? path.at(-1) : null,
     staffInboxFor: path[0]?.staffInboxFor,
@@ -132,7 +148,7 @@ const firebase = `
   export const orderBy = () => {};
   export const query = (source, filter) => {
     if (source === "check-in-roster") return filter?.[0] === "checkInPass" ? { pass: filter[2] } : source;
-    return source?.recordsFor || ["bladerDirectory", "publicTournamentEvents", "waitlist"].includes(source) ? source : undefined;
+    return source?.recordsFor || ["bladerDirectory", "publicTournamentEvents", "waitlist", "chatMessages"].includes(source) ? source : undefined;
   };
   const lobby = { open: false, lineupPhase: "qualifying" };
   const player = { lineup: [] };
@@ -146,6 +162,7 @@ const firebase = `
       return !ref.pass || passes.has(ref.pass);
     },
     data: () => {
+      if (ref.chatSettings) return chatMode ? { mode: chatMode } : undefined;
       if (ref.pass) {
         if (!["host", "casey"].includes(auth.currentUser.uid) && !staff.has(auth.currentUser.uid)) {
           throw Object.assign(new Error("Access denied"), { code: "permission-denied" });
@@ -192,6 +209,7 @@ const firebase = `
         if (ref.ballotDraw) ballotDraw = value;
         if (ref.overlayToken) overlays.set(ref.overlayToken, value);
         if (ref.recordUid) hostedRecords.set(ref.recordUid, value);
+        if (ref.chatMessage) chat.set(ref.chatMessage, value);
         if (ref.waitUid) waitlist.set(ref.waitUid, value);
         if (ref.waitlistInboxFor) waitlistInbox.set(ref.waitlistInboxFor, value);
         if (ref.checkInPlayer) roster.set(ref.checkInPlayer, value);
@@ -204,7 +222,7 @@ const firebase = `
         if (ref.pass) passes.delete(ref.pass);
         if (ref.overlayToken) overlays.delete(ref.overlayToken);
       },
-      get: async (ref) => ref.ballotDraw || ref.playerCard || ref.waitUid || ref.publicCode || ref.pass || ref.checkInPlayer || ref.checkInLobby || ref.judgePath || ref.id === "ABCDEFGHJKLM"
+      get: async (ref) => ref.chatSettings || ref.ballotDraw || ref.playerCard || ref.waitUid || ref.publicCode || ref.pass || ref.checkInPlayer || ref.checkInLobby || ref.judgePath || ref.id === "ABCDEFGHJKLM"
         ? getDoc(ref) : ({ exists: () => true, data: () => draft }),
       update(ref, updated) {
         if (ref.checkInPlayer) {
@@ -226,11 +244,24 @@ const firebase = `
     });
     waitlistListener?.({ docs: waitlistDocs() });
     rosterListener?.({ docs: rosterDocs() });
+    chatMessageListener?.({ metadata: chatMetadata, docs: chatDocs() });
     if (!rosterListener) window.refreshTournament();
     return result;
   }
   export const serverTimestamp = () => "test-timestamp";
-  export const deleteDoc = async (ref) => { if (ref.publicCode) publicEvent = undefined; };
+  export const setDoc = async (ref, data) => {
+    if (ref.chatSettings) {
+      chatMode = data.mode;
+      chatSettingsListener?.();
+    }
+  };
+  export const deleteDoc = async (ref) => {
+    if (ref.publicCode) publicEvent = undefined;
+    if (ref.chatMessage) {
+      chat.delete(ref.chatMessage);
+      chatMessageListener?.({ metadata: chatMetadata, docs: chatDocs() });
+    }
+  };
   export const updateDoc = async (ref, updated) => {
     if (ref.checkInPlayer) {
       Object.assign(checkInPlayer, updated);
@@ -249,7 +280,21 @@ const firebase = `
     },
     async commit() { staffListener?.(); },
   });
-  export function onSnapshot(source, callback, venueCallback) {
+  export function onSnapshot(source, callback, venueCallback, onError) {
+    if (source?.chatSettings) {
+      if (!["host", "casey"].includes(auth.currentUser.uid)) {
+        onError();
+        return () => {};
+      }
+      chatSettingsListener = () => venueCallback({ metadata: chatMetadata, data: () => chatMode ? { mode: chatMode } : undefined });
+      chatSettingsListener();
+      return () => { chatSettingsListener = undefined; };
+    }
+    if (source === "chatMessages") {
+      chatMessageListener = venueCallback;
+      chatMessageListener({ metadata: chatMetadata, docs: chatDocs() });
+      return () => { chatMessageListener = undefined; };
+    }
     if (source?.overlayToken) {
       window.publishTestOverlay = (data, fromCache = false) => venueCallback({ metadata: { fromCache }, data: () => data });
       return () => {};
@@ -510,6 +555,51 @@ try {
       await page.evaluate(() => window.closeTestModal());
       console.log(`Hosted tournament layout and match calls passed at ${width}px.`);
       if (width === 390) {
+        await page.evaluate(() => window.switchTestAccount("host", "registration"));
+        const openChat = page.getByRole("button", { name: "Event chat", exact: true });
+        await openChat.click();
+        await modal.getByText("Event chat is off.").waitFor();
+        const chatMode = modal.getByRole("combobox", { name: "Chat mode" });
+        const saveMode = modal.getByRole("button", { name: "Save chat mode" });
+        const chatMessage = modal.getByRole("textbox", { name: "Message" });
+        const sendChat = modal.getByRole("button", { name: "Send message" });
+        await chatMode.selectOption("announcements");
+        await saveMode.click();
+        await chatMessage.fill("Check in at the desk.");
+        await sendChat.click();
+        await modal.getByText("Check in at the desk.", { exact: true }).waitFor();
+        await page.evaluate(() => {
+          window.switchTestAccount("casey");
+          window.openTestChat();
+        });
+        await modal.getByText("Check in at the desk.", { exact: true }).waitFor();
+        assert.equal(await sendChat.isVisible(), false);
+        await page.evaluate(() => window.switchTestAccount("host", "registration"));
+        await openChat.click();
+        await chatMode.selectOption("conversation");
+        await saveMode.click();
+        await modal.getByText("Chat mode saved.").waitFor();
+        await page.evaluate(() => {
+          window.switchTestAccount("casey");
+          window.openTestChat();
+        });
+        await chatMessage.fill("<strong>Ready</strong>");
+        await sendChat.click();
+        await modal.getByText("<strong>Ready</strong>", { exact: true }).waitFor();
+        await page.evaluate(() => window.switchTestAccount("host", "registration"));
+        await openChat.click();
+        const reply = modal.getByRole("article").filter({ hasText: "<strong>Ready</strong>" });
+        page.once("dialog", (dialog) => dialog.accept());
+        await reply.getByRole("button", { name: "Remove message" }).click();
+        await reply.waitFor({ state: "detached" });
+        await page.evaluate(() => {
+          window.switchTestAccount("judge-account");
+          window.openTestChat();
+        });
+        await modal.getByText("Event chat is unavailable.").waitFor();
+        assert.equal(await modal.getByText("Check in at the desk.").count(), 0);
+        await page.evaluate(() => window.closeTestModal());
+        console.log("Private event chat modes, plain text messages, and moderation passed.");
         await page.evaluate(() => window.switchTestAccount("casey", "registration"));
         await page.evaluate(() => window.openTestPass());
         const image = modal.getByRole("img", { name: "Your tournament check-in QR code" });
