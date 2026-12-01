@@ -28,6 +28,47 @@ function esc(value) {
   })[char]);
 }
 
+function watchHostedTournaments(owner, onChange, onError) {
+  const source = query(collection(db, "users", owner, HOSTED_COLLECTION), orderBy("createdAt", "desc"));
+  return onSnapshot(source, (snapshot) => {
+    onChange(snapshot.docs.map((row) => ({ ...row.data(), id: row.id })));
+  }, onError);
+}
+
+function hostedCards(rows) {
+  return `<div class="card-list">${rows.map((event) => {
+    const format = FORMATS[event.format] ?? event.format;
+    const status = event.draft ? "Registration" : event.champion == null ? "In progress" : "Complete";
+    const count = event.draft ? "" : ` · ${event.players?.length ?? 0} players`;
+    return `<article class="card">
+      <div class="card-main">
+        <h3>${esc(event.name || "Untitled tournament")}</h3>
+        <p class="muted">${esc(format)} · ${status}${count}</p>
+      </div>
+      <button type="button" class="btn btn-ghost" data-event="${esc(event.id)}">Open</button>
+    </article>`;
+  }).join("")}</div>`;
+}
+
+function bindHostedCards(container, onOpen) {
+  for (const button of container.querySelectorAll("[data-event]")) {
+    button.onclick = () => onOpen(button.dataset.event);
+  }
+}
+
+export function mountHostedTournamentList(container, filter, onOpen) {
+  container.innerHTML = '<p class="muted" role="status">Loading hosted tournaments…</p>';
+  return watchHostedTournaments(auth.currentUser.uid, (items) => {
+    const rows = filter ? items.filter((event) =>
+      `${event.name ?? ""} ${FORMATS[event.format] ?? event.format ?? ""}`.toLowerCase().includes(filter)) : items;
+    container.innerHTML = rows.length ? hostedCards(rows) : `<p class="muted">${items.length
+      ? "No hosted tournaments match that search." : "No hosted tournaments yet."}</p>`;
+    bindHostedCards(container, onOpen);
+  }, () => {
+    container.innerHTML = '<p class="muted" role="alert">Could not load hosted tournaments.</p>';
+  });
+}
+
 export function leaveHostedTournaments() {
   unsubscribeRoster?.();
   unsubscribeRoster = null;
@@ -37,7 +78,7 @@ export function leaveHostedTournaments() {
   events = [];
 }
 
-export function renderHostedTournaments(main, { modal, toast, decks = [] }) {
+export function renderHostedTournaments(main, { modal, toast, decks = [], eventId }) {
   const owner = auth.currentUser.uid;
   if (activeOwner !== owner) {
     leaveHostedTournaments();
@@ -45,11 +86,10 @@ export function renderHostedTournaments(main, { modal, toast, decks = [] }) {
     currentId = null;
   }
   if (activeMain === main) return;
+  if (typeof eventId === "string") currentId = eventId;
   activeMain = main;
   loading = true;
   loadError = "";
-  const source = query(collection(db, "users", owner, HOSTED_COLLECTION), orderBy("createdAt", "desc"));
-
   function draw() {
     if (activeMain !== main || activeOwner !== owner) return;
     unsubscribeRoster?.();
@@ -102,14 +142,7 @@ export function renderHostedTournaments(main, { modal, toast, decks = [] }) {
       ${loading ? '<p class="empty">Loading tournaments…</p>' : ""}
       ${loadError ? `<p class="empty" role="alert">${esc(loadError)}</p>` : ""}
       ${!loading && !loadError && !events.length ? '<p class="empty">No hosted tournaments yet.</p>' : ""}
-      <div class="card-list">${events.map((event) => `
-        <article class="card">
-          <div class="card-main">
-            <h3>${esc(event.name)}</h3>
-            <p class="muted">${FORMATS[event.format]} · ${event.draft ? "Registration" : `${event.players.length} players · ${event.champion === null ? "In progress" : "Complete"}`}</p>
-          </div>
-          <button type="button" class="btn btn-ghost" data-event="${esc(event.id)}">Open</button>
-        </article>`).join("")}</div>`;
+      ${hostedCards(events)}`;
     main.querySelector("[data-my-lineup]").onclick = () => openPlayerLineup(modal, decks);
     main.querySelector("[data-join]").onclick = () => openJoinTournament(modal);
     main.querySelector("[data-create]").onclick = () => openSetup(modal, toast, (id) => {
@@ -117,9 +150,7 @@ export function renderHostedTournaments(main, { modal, toast, decks = [] }) {
       currentId = id;
       draw();
     });
-    for (const button of main.querySelectorAll("[data-event]")) {
-      button.onclick = () => { currentId = button.dataset.event; draw(); };
-    }
+    bindHostedCards(main, (id) => { currentId = id; draw(); });
   }
 
   async function mutate(eventId, update, calledMatch, result) {
@@ -161,8 +192,8 @@ export function renderHostedTournaments(main, { modal, toast, decks = [] }) {
   }
 
   draw();
-  unsubscribe = onSnapshot(source, (snapshot) => {
-    events = snapshot.docs.map((row) => ({ ...row.data(), id: row.id }));
+  unsubscribe = watchHostedTournaments(owner, (items) => {
+    events = items;
     loading = false;
     draw();
   }, () => {

@@ -17,11 +17,23 @@ const root = new URL("../", import.meta.url);
 const html = `<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="stylesheet" href="/styles.css"><main id="main" class="main"></main><div id="modal"></div>
   <script type="module">
-    import { renderHostedTournaments } from "/js/hosted-tournaments.js";
-    renderHostedTournaments(document.querySelector("main"), { modal: {
+    import { renderHostedTournaments, leaveHostedTournaments, mountHostedTournamentList } from "/js/hosted-tournaments.js";
+    const main = document.querySelector("main");
+    const options = { modal: {
       open(title, body) { document.querySelector("#modal").replaceChildren(body); },
       close() { document.querySelector("#modal").replaceChildren(); },
-    }, toast() {}, decks: [{ name: "Tournament deck", combos: ["Dran Sword 3-60 Flat"] }] });
+    }, toast() {}, decks: [{ name: "Tournament deck", combos: ["Dran Sword 3-60 Flat"] }] };
+    renderHostedTournaments(main, options);
+    let stopDirectory;
+    window.showTournamentDirectory = (filter = "") => {
+      stopDirectory?.();
+      leaveHostedTournaments();
+      main.innerHTML = "<section aria-label='Hosted tournaments'></section>";
+      stopDirectory = mountHostedTournamentList(main.firstElementChild, filter, (eventId) => {
+        stopDirectory();
+        renderHostedTournaments(main, { ...options, eventId });
+      });
+    };
   </script>`;
 const firebase = `
   const event = ${JSON.stringify(event)};
@@ -100,7 +112,13 @@ try {
       const settings = await page.evaluate(() => window.createdTournament.settings);
       assert.deepEqual([settings.target, settings.cutTarget, settings.finalTarget], [4, 5, 7]);
       assert.deepEqual(settings.deckRules, { size: 2, repeats: true, allowed: ["Dran Sword", "Ball"] });
-      await page.getByRole("button", { name: "Open", exact: true }).click();
+      await page.evaluate(() => window.showTournamentDirectory("missing name"));
+      await page.getByText("No hosted tournaments match that search.").waitFor();
+      await page.evaluate(() => window.showTournamentDirectory("championship"));
+      const hosted = page.getByRole("region", { name: "Hosted tournaments" });
+      await hosted.getByRole("heading", { name: "Championship" }).waitFor();
+      await hosted.getByRole("button", { name: "Open", exact: true }).click();
+      await page.getByRole("heading", { name: "Championship", level: 1 }).waitFor();
       const round = page.getByRole("combobox", { name: "Bracket round" });
       const visibleRound = page.locator("[data-round]:visible");
       assert.equal(await round.inputValue(), "cut-1");
