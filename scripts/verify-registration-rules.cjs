@@ -1,6 +1,6 @@
 // Run from the repository root inside firebase emulators:exec.
 const { initializeTestEnvironment, assertSucceeds, assertFails } = require("@firebase/rules-unit-testing");
-const { doc, collection, getDoc, getDocs, setDoc, updateDoc, writeBatch, serverTimestamp } = require("firebase/firestore");
+const { doc, collection, getDoc, getDocs, query, where, setDoc, updateDoc, writeBatch, serverTimestamp } = require("firebase/firestore");
 
 async function verifyRules() {
   const env = await initializeTestEnvironment({ projectId: "demo-beyblade-rules" });
@@ -50,6 +50,31 @@ async function verifyRules() {
     await assertSucceeds(setDoc(invite(host, fullCode), { ...ownerInvite, count: 32 }));
     await assertFails(register(guest, "guest", 33, fullCode));
     console.log("Tournament registration rules passed.");
+
+    const team = (db) => doc(db, "teams", "verify-team");
+    const row = (db, uid) => doc(team(db), "members", uid);
+    const member = () => ({ bladerName: "New member", role: "member", joinedAt: serverTimestamp(), stats: {} });
+    await assertSucceeds(setDoc(team(host), { name: "Team", ownerUid: "host", memberUids: ["host"] }));
+    await assertSucceeds(updateDoc(team(host), { memberUids: ["host", "other"] }));
+    await assertSucceeds(setDoc(row(host, "host"), { ...member(), role: "owner" }));
+    await assertFails(setDoc(row(other, "other"), { ...member(), role: "owner" }));
+    await assertSucceeds(setDoc(row(other, "other"), member()));
+    await assertSucceeds(updateDoc(row(host, "other"), { role: "editor" }));
+    await assertSucceeds(setDoc(doc(guest, "playerCards", "guest"), { bladerName: "Guest" }));
+    await assertFails(setDoc(row(host, "guest"), member()));
+    const add = (db) => {
+      const batch = writeBatch(db);
+      batch.set(row(db, "guest"), member());
+      batch.update(team(db), { memberUids: ["host", "other", "guest"] });
+      return batch.commit();
+    };
+    await assertFails(add(other));
+    await assertSucceeds(add(host));
+    await assertFails(getDocs(collection(guest, "teams")));
+    const matches = await assertSucceeds(getDocs(query(collection(guest, "teams"), where("memberUids", "array-contains", "guest"))));
+    if (matches.size !== 1 || matches.docs[0].id !== "verify-team") throw new Error("Added team was not discoverable.");
+    await assertSucceeds(getDocs(collection(team(guest), "members")));
+    console.log("Team owner roster rules passed.");
   } finally {
     await env.cleanup();
   }
