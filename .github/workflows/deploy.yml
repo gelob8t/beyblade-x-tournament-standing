@@ -64,8 +64,9 @@ jobs:
       - name: Stamp build id for cache-busting
         run: |
           SHA="${GITHUB_SHA::12}"
-          sed -i "s|\./styles.css\"|./styles.css?v=$SHA\"|" index.html
+          sed -i "s|\./styles.css\"|./styles.css?v=$SHA\"|" index.html overlay.html
           sed -i "s|\./js/app.js\"|./js/app.js?v=$SHA\"|" index.html
+          sed -i "s|\./js/stream-overlay.js\"|./js/stream-overlay.js?v=$SHA\"|" overlay.html
           sed -i "s|register(\"\./sw.js\")|register(\"./sw.js?v=$SHA\")|" index.html
           sed -i "s|__BUILD__|$SHA|" sw.js
           # bust the whole ES-module graph so imports refetch too

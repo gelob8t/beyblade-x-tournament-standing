@@ -440,6 +440,32 @@ async function verifyRules() {
     await assertSucceeds(getDoc(hosted));
     await assertFails(getDoc(doc(guest, "users", "host", "hostedTournaments", "event")));
     await assertFails(getDoc(doc(anon, "users", "host", "hostedTournaments", "event")));
+    const overlayToken = "8".repeat(32);
+    const overlay = (db) => doc(db, "streamOverlays", overlayToken);
+    const overlayOwner = (db) => doc(db, "streamOverlayOwners", overlayToken);
+    const scorecard = { stadium: 2, state: "called", bName: "Blader B", xName: "Blader X", bScore: null, xScore: null };
+    function publishOverlay(data) {
+      const batch = writeBatch(host);
+      batch.set(overlayOwner(host), { uid: "host" });
+      batch.set(overlay(host), data);
+      return batch.commit();
+    }
+    await assertFails(setDoc(overlay(host), scorecard));
+    await assertFails(publishOverlay({ ...scorecard, playerUid: "private" }));
+    await assertFails(publishOverlay({ ...scorecard, bScore: 0 }));
+    await assertSucceeds(publishOverlay(scorecard));
+    await assertSucceeds(getDoc(overlay(anon)));
+    await assertFails(getDoc(overlayOwner(anon)));
+    await assertFails(getDocs(collection(anon, "streamOverlays")));
+    await assertFails(updateDoc(overlay(guest), { bName: "Other" }));
+    await assertFails(deleteDoc(overlay(guest)));
+    await assertSucceeds(updateDoc(overlay(host), { state: "final", bScore: 4, xScore: 0 }));
+    const disableOverlay = writeBatch(host);
+    disableOverlay.delete(overlay(host));
+    disableOverlay.delete(overlayOwner(host));
+    await assertSucceeds(disableOverlay.commit());
+    if ((await getDoc(overlay(anon))).exists()) throw new Error("Revoked overlay was still visible.");
+    console.log("Stream overlay permissions passed.");
     const call = (db, uid) => doc(db, "matchCalls", uid, "items", "host_event_0");
     const notice = { ownerUid: "host", eventId: "event", matchId: 0, stadium: 2, eventName: "Summer Open", opponent: "Host Player", round: 1, createdAt: serverTimestamp() };
     await assertFails(setDoc(call(host, "guest"), notice));

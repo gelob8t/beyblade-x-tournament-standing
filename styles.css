@@ -1228,6 +1228,30 @@ fieldset.host-fields { border: 1px solid var(--line); border-radius: 8px; }
 .venue-waiting li + li { margin-top: .8rem; padding-top: .8rem; border-top: 1px solid var(--line); }
 .venue-waiting p { margin: .2em 0 0; }
 .venue-champion p { font-size: clamp(1.75rem, 4vw, 3.5rem); overflow-wrap: anywhere; }
+.stream-overlay-page, .stream-overlay-page body { background: transparent; }
+.stream-overlay-page body { min-height: 0; }
+.stream-scoreboard {
+  width: min(calc(100% - 1rem), 34rem);
+  margin: .5rem;
+  padding: .5rem;
+  border: 1px solid var(--line-bright);
+  background: var(--bg);
+  color: var(--text);
+}
+.stream-scoreboard p { margin: 0 0 .45rem; padding-inline: .35rem; color: var(--text); font: 700 1rem var(--font-display); }
+.stream-side {
+  display: grid;
+  grid-template-columns: 1.1em minmax(0, 1fr) auto;
+  gap: .5em;
+  align-items: center;
+  padding: .25em .5em;
+  background: var(--panel);
+  border-inline-start: .2em solid var(--accent);
+  font: 700 clamp(1rem, 4vw, 1.75rem) var(--font-display);
+}
+.stream-side--x { border-inline-start-color: var(--accent-2); }
+.stream-side strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stream-side span:last-child { font-variant-numeric: tabular-nums; }
 @media (max-width: 760px) {
   .venue-columns { grid-template-columns: minmax(0, 1fr); }
 }

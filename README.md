@@ -110,6 +110,12 @@ Firebase Auth → **Settings → Authorized domains → Add domain** →
 
 ---
 
+## Stadium stream overlay
+
+In a live hosted tournament, open **Stream overlay**, choose a stadium, and select **Enable overlay**. Paste the full URL into an OBS **Browser Source** or a vMix **Web Browser** input. A 560 × 160 source fits the score card. Keep the browser source URL private unless you intend to share the stadium's player display names and scores.
+
+The overlay shows the current call and the saved final score between matches. Scores appear after the host saves a result. **Disable overlay** clears the feed and revokes its URL.
+
 ## Deploy to GitHub Pages
 
 1. Push this repo to GitHub.
