@@ -1,6 +1,6 @@
 import {
-  auth, db, collection, doc, getDoc, getDocs, onSnapshot, orderBy, query, where, limit,
-  runTransaction, serverTimestamp, writeBatch,
+  auth, db, collection, doc, getDoc, getDocs, onSnapshot, orderBy, query, where, limit, startAfter,
+  deleteDoc, runTransaction, serverTimestamp, setDoc, writeBatch,
 } from "./firebase.js";
 import { MAX_PLAYERS, normalizeManualPlayers, buildRegisteredTournament, validateTournamentLineup } from "./tournament.js";
 
@@ -26,6 +26,34 @@ function signedInUser() {
 
 const inviteRef = (code) => doc(db, "tournamentInvites", code);
 const rosterRef = (code) => collection(inviteRef(code), "players");
+const publicEventsRef = () => collection(db, "publicTournamentEvents");
+const publicEventRef = (code) => doc(publicEventsRef(), code);
+
+export async function listPublicEvents(after) {
+  const pageSize = 25;
+  const snapshot = await getDocs(query(publicEventsRef(), orderBy("date"),
+    ...(after ? [startAfter(after)] : []), limit(pageSize)));
+  return {
+    events: snapshot.docs.map((row) => ({ ...row.data(), code: row.id })),
+    next: snapshot.docs.length === pageSize ? snapshot.docs.at(-1) : null,
+  };
+}
+
+export async function getPublicEvent(code) {
+  return (await getDoc(publicEventRef(code))).data();
+}
+
+export function savePublicEvent(event, date, rawVenue) {
+  signedInUser();
+  const venue = rawVenue.trim();
+  if (!venue || venue.length > 120) throw new Error("Enter a venue up to 120 characters.");
+  return setDoc(publicEventRef(event.registrationCode), { name: event.name, format: event.format, date, venue });
+}
+
+export function removePublicEvent(code) {
+  signedInUser();
+  return deleteDoc(publicEventRef(code));
+}
 
 export async function createRegistration(settings, rawNames, inviteOnly) {
   const { uid } = signedInUser();
@@ -154,6 +182,7 @@ export async function startRegistration(draft) {
     const tournament = buildRegisteredTournament(current.data(), accounts);
     transaction.set(event, { ...tournament, ...(current.data().settings.deckRules ? { deckRules: current.data().settings.deckRules } : {}), registrationCode: draft.registrationCode, createdAt: current.data().createdAt, updatedAt: serverTimestamp() });
     transaction.update(invite, { open: false, lineupPhase: lineupPhase(tournament) });
+    transaction.delete(publicEventRef(draft.registrationCode));
   });
 }
 

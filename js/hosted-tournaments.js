@@ -7,6 +7,7 @@ import {
   listMyTournamentEntries, watchMyTournamentEntries, setPlayerCheckIn, getMyLineup, saveMyLineup,
 } from "./tournament-registration.js";
 import { mountPassCheckIn, openCheckInAssignments, openCheckInStaff, passCheckInFields } from "./check-in.js";
+import { openPublicEventSettings } from "./public-events.js";
 import {
   FORMATS, DEFAULT_POINTS, FINISH_LABELS, standings, queue,
   MAX_STADIUMS, OFFICIAL_ROLES, stadiums, configureStadiums, matchSides,
@@ -378,7 +379,7 @@ function openSetup(modal, toast, onCreate) {
     </select></label>
     <label class="field"><span>Registration</span><select name="registration">
       <option value="host">Host adds players</option>
-      <option value="invite">Invite only</option>
+      <option value="invite">Players register with a link</option>
     </select></label>
     <label class="field"><span>Guest players without accounts (optional, one per line)</span>
       <textarea name="players" rows="4" maxlength="2624"></textarea>
@@ -513,12 +514,13 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
       <button type="button" class="btn btn-ghost" data-back>All hosted tournaments</button>
     </div>
     <div class="host-layout">
-      ${event.inviteOnly ? `<section class="panel entry-form"><h2>Invite only</h2>
+      ${event.inviteOnly ? `<section class="panel entry-form"><h2>Registration links</h2>
         <label class="field"><span>Invite code</span><input data-code readonly value="${esc(event.registrationCode)}"></label>
         <label class="field"><span>Invite link</span><input data-link readonly></label>
         <div class="head-actions">
           <button type="button" class="btn btn-ghost" data-copy-code>Copy code</button>
           <button type="button" class="btn btn-ghost" data-copy-link>Copy link</button>
+          <button type="button" class="btn btn-ghost" data-public-listing>Public event listing</button>
         </div>
       </section>` : ""}
       <section class="panel entry-form">
@@ -562,6 +564,7 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
     };
     bindCopy("[data-copy-code]", "[data-code]", "Invite code copied.");
     bindCopy("[data-copy-link]", "[data-link]", "Invite link copied.");
+    main.querySelector("[data-public-listing]").onclick = () => openPublicEventSettings(modal, event);
   }
 
   main.querySelector("[data-manage-staff]").onclick = () => openCheckInStaff(modal, event, getFriendCards);

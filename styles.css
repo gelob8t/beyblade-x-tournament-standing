@@ -1183,6 +1183,8 @@ fieldset.host-fields { border: 1px solid var(--line); border-radius: 8px; }
 
 .check-in-event { flex-wrap: wrap; }
 .check-in-event .card-main { flex-basis: 10rem; overflow-wrap: anywhere; }
+.public-event-card { flex-wrap: wrap; }
+.public-event-card .card-main { flex-basis: 10rem; overflow-wrap: anywhere; }
 .check-in-actions { flex-wrap: wrap; justify-content: flex-end; }
 .check-in-tools summary { cursor: pointer; }
 .check-in-tools[open] summary { margin-bottom: .95rem; }
