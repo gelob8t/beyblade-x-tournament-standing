@@ -22,7 +22,7 @@ import * as decks from "./decks.js";
 import { openPlayerCheckInPass } from "./check-in.js";
 import { openPublicEvents } from "./public-events.js";
 import { watchMyTournamentEntries, watchTournamentRegistration } from "./tournament-registration.js";
-import { renderHostedTournaments, leaveHostedTournaments, mountHostedTournamentList, mountJoinedTournamentList, openPlayerLineup, openJoinTournament } from "./hosted-tournaments.js";
+import { renderHostedTournaments, leaveHostedTournaments, mountHostedTournamentList, mountJoinedTournamentList, openPlayerLineup, openJoinTournament, openMyWaitlists } from "./hosted-tournaments.js";
 import {
   FINISHES, finishLabel, finishPts,
   matchScore, matchResult, ordinal, groupRecord, streaks, achievements,
@@ -1176,7 +1176,9 @@ function renderDashboard(main) {
     <div class="panel-row">
       <section class="panel"><h2>Next match</h2><div id="dashboard-match-calls" aria-live="polite"></div></section>
       <section class="panel"><h2>Upcoming joined events</h2><div id="dashboard-upcoming-events">
-        <p class="muted" role="status">Loading joined events…</p></div></section>
+        <p class="muted" role="status">Loading joined events…</p></div>
+        <div class="form-actions"><button type="button" class="btn btn-ghost btn-sm" id="dashboard-waitlists">My waitlists</button></div>
+      </section>
     </div>
 
     <div class="stat-grid">
@@ -1204,6 +1206,7 @@ function renderDashboard(main) {
 
   updateDashboardCalls();
   stopDashboardEvents = mountDashboardEvents($("#dashboard-upcoming-events", main));
+  $("#dashboard-waitlists", main).onclick = () => openMyWaitlists(modal);
   wireFeedClicks(main);
   $("#share-stats").addEventListener("click", () => shareStatsCard());
   const gs = $("#go-stats");

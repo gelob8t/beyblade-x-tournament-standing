@@ -28,6 +28,11 @@ const inviteRef = (code) => doc(db, "tournamentInvites", code);
 const rosterRef = (code) => collection(inviteRef(code), "players");
 const publicEventsRef = () => collection(db, "publicTournamentEvents");
 const publicEventRef = (code) => doc(publicEventsRef(), code);
+const waitlistRef = (code) => collection(inviteRef(code), "waitlist");
+const waitlistInbox = (uid) => collection(db, "tournamentWaitlists", uid, "events");
+const entryRef = (code, uid) => doc(db, "users", uid, "tournamentEntries", code);
+const rosterChangeRef = (code) => doc(inviteRef(code), "rosterChanges", "latest");
+const MAX_WAITLIST = 64;
 
 export async function listPublicEvents(after) {
   const pageSize = 25;
@@ -89,10 +94,11 @@ export function registrationUnavailable(registration) {
   if (!registration?.open) return "Registration is closed.";
   if (registration.signupPaused) return "Registration is paused.";
   if (registration.count >= (registration.capacity ?? MAX_PLAYERS)) return "This tournament is full.";
+  if (registration.waitlistCount > 0) return "Open spots are reserved for the waitlist.";
   return "";
 }
 
-export function saveRegistrationControls(code, capacity, signupPaused) {
+export function saveRegistrationControls(code, capacity, signupPaused, waitlistEnabled) {
   const { uid } = signedInUser();
   const ref = inviteRef(code);
   return runTransaction(db, async (transaction) => {
@@ -107,7 +113,7 @@ export function saveRegistrationControls(code, capacity, signupPaused) {
     if (Boolean(registration.signupPaused) !== signupPaused && (await transaction.get(listing)).exists()) {
       transaction.update(listing, { signupPaused });
     }
-    transaction.update(ref, { capacity, signupPaused });
+    transaction.update(ref, { capacity, signupPaused, waitlistEnabled });
   });
 }
 
@@ -125,7 +131,7 @@ async function register(code, selectedUid) {
     }
     const ref = doc(rosterRef(code), player);
     const existing = await transaction.get(ref);
-    const membership = doc(db, "users", player, "tournamentEntries", code);
+    const membership = entryRef(code, player);
     if (existing.exists()) {
       transaction.set(membership, { name: lobby.name });
       return { name: lobby.name, joined: false };
@@ -135,13 +141,116 @@ async function register(code, selectedUid) {
     if (unavailable) throw new Error(unavailable);
     const card = await transaction.get(doc(db, "playerCards", player));
     if (selectedUid && !card.exists()) throw new Error("This player profile is unavailable.");
-    const cardName = card.data()?.bladerName ?? card.data()?.name;
-    const fallback = player === user.uid ? user.displayName : "";
-    const name = (typeof cardName === "string" && cardName.trim() || fallback || "Blader").trim().slice(0, 80);
-    transaction.set(ref, { name: name || "Blader", createdAt: serverTimestamp() });
+    const name = registrationName(card.data(), player === user.uid ? user.displayName : "");
+    transaction.set(ref, { name, createdAt: serverTimestamp() });
     transaction.update(invite, { count: lobby.count + 1 });
     transaction.set(membership, { name: lobby.name });
     return { name: lobby.name, joined: true };
+  });
+}
+
+function registrationName(card, fallback) {
+  const cardName = card?.bladerName ?? card?.name;
+  return (typeof cardName === "string" && cardName.trim() || fallback || "").trim().slice(0, 80) || "Blader";
+}
+
+function canJoinWaitlist(registration) {
+  return registration?.open && registration.inviteOnly && registration.waitlistEnabled && !registration.signupPaused
+    && (registration.waitlistCount ?? 0) < MAX_WAITLIST
+    && (registration.count >= (registration.capacity ?? MAX_PLAYERS) || registration.waitlistCount > 0);
+}
+
+export function joinWaitlist(rawCode) {
+  const user = signedInUser();
+  const code = normalizeInviteCode(rawCode);
+  if (!code) throw new Error("Enter a valid 12-character tournament invite code.");
+  const invite = inviteRef(code);
+  const position = doc(waitlistRef(code), user.uid);
+  return runTransaction(db, async (transaction) => {
+    const [lobby, queued, registered] = await Promise.all([
+      transaction.get(invite), transaction.get(position), transaction.get(doc(rosterRef(code), user.uid)),
+    ]);
+    const registration = lobby.data();
+    if (registered.exists()) throw new Error("You’re already registered for this tournament.");
+    if (queued.exists()) return registration.name;
+    if (!canJoinWaitlist(registration)) throw new Error("The waitlist is unavailable.");
+    const card = await transaction.get(doc(db, "playerCards", user.uid));
+    transaction.set(position, { name: registrationName(card.data(), user.displayName), createdAt: serverTimestamp() });
+    transaction.set(doc(waitlistInbox(user.uid), code), { name: registration.name });
+    transaction.update(invite, { waitlistCount: (registration.waitlistCount ?? 0) + 1 });
+    return registration.name;
+  });
+}
+
+export function leaveWaitlist(code) {
+  const { uid } = signedInUser();
+  const invite = inviteRef(code);
+  const position = doc(waitlistRef(code), uid);
+  return runTransaction(db, async (transaction) => {
+    const [lobby, queued] = await Promise.all([transaction.get(invite), transaction.get(position)]);
+    if (!queued.exists()) return;
+    transaction.delete(position);
+    transaction.delete(doc(waitlistInbox(uid), code));
+    transaction.update(invite, { waitlistCount: lobby.data().waitlistCount - 1 });
+  });
+}
+
+export async function listMyWaitlists() {
+  const { uid } = signedInUser();
+  const snapshot = await getDocs(waitlistInbox(uid));
+  return Promise.all(snapshot.docs.map(async (row) => {
+    const registration = (await getDoc(inviteRef(row.id))).data();
+    return { code: row.id, name: row.data().name, open: registration?.open };
+  }));
+}
+
+export function watchWaitlist(code, onChange, onError) {
+  return onSnapshot(query(waitlistRef(code), orderBy("createdAt")), (snapshot) => {
+    onChange(snapshot.docs.map((row) => ({ uid: row.id, name: row.data().name })));
+  }, onError);
+}
+
+export async function promoteNextWaitlistedPlayer(code) {
+  const { uid } = signedInUser();
+  const invite = inviteRef(code);
+  const next = (await getDocs(query(waitlistRef(code), orderBy("createdAt"), limit(1)))).docs[0];
+  if (!next) throw new Error("The waitlist is empty.");
+  return runTransaction(db, async (transaction) => {
+    const [lobby, queued] = await Promise.all([transaction.get(invite), transaction.get(next.ref)]);
+    const registration = lobby.data();
+    if (!registration?.open || registration.ownerUid !== uid) throw new Error("The roster is unavailable.");
+    if (registration.signupPaused) throw new Error("Resume registration before promoting a player.");
+    if (registration.count >= (registration.capacity ?? MAX_PLAYERS)) throw new Error("Open a roster spot first.");
+    if (!queued.exists()) throw new Error("The waitlist changed. Try again.");
+    const { name } = queued.data();
+    transaction.set(doc(rosterRef(code), next.id), { name, createdAt: serverTimestamp() });
+    transaction.set(entryRef(code, next.id), { name: registration.name });
+    transaction.set(rosterChangeRef(code), { action: "promote", playerUid: next.id, at: serverTimestamp() });
+    transaction.delete(next.ref);
+    transaction.delete(doc(waitlistInbox(next.id), code));
+    transaction.update(invite, { count: registration.count + 1, waitlistCount: registration.waitlistCount - 1 });
+    return name;
+  });
+}
+
+export function removeRegisteredPlayer(code, playerUid) {
+  const { uid } = signedInUser();
+  const invite = inviteRef(code);
+  const player = doc(rosterRef(code), playerUid);
+  return runTransaction(db, async (transaction) => {
+    const [lobby, row] = await Promise.all([transaction.get(invite), transaction.get(player)]);
+    const registration = lobby.data();
+    if (!registration?.open || registration.ownerUid !== uid) throw new Error("The roster is unavailable.");
+    if (!row.exists()) throw new Error("This player is no longer on the roster.");
+    const pass = row.data().checkInPass;
+    if (pass) {
+      const ticket = checkInPassRef(code, pass);
+      if ((await transaction.get(ticket)).exists()) transaction.delete(ticket);
+    }
+    transaction.delete(player);
+    transaction.delete(entryRef(code, playerUid));
+    transaction.set(rosterChangeRef(code), { action: "remove", playerUid, at: serverTimestamp() });
+    transaction.update(invite, { count: registration.count - 1 });
   });
 }
 
@@ -185,7 +294,8 @@ export async function getInviteDetails(rawCode) {
       const unavailable = registrationUnavailable(registration);
       const uid = auth.currentUser?.uid;
       const alreadyJoined = Boolean(unavailable && uid && (await getDoc(doc(rosterRef(code), uid))).exists());
-      return { name: registration.name, unavailable, alreadyJoined };
+      const waitlisted = Boolean(uid && registration.waitlistCount > 0 && (await getDoc(doc(waitlistRef(code), uid))).exists());
+      return { name: registration.name, unavailable, alreadyJoined, waitlisted, canWaitlist: canJoinWaitlist(registration) };
     }
   } catch (error) {
     if (error.code !== "permission-denied") throw error;
@@ -208,13 +318,19 @@ export async function startRegistration(draft) {
   const { uid } = signedInUser();
   const invite = inviteRef(draft.registrationCode);
   const event = doc(db, "users", uid, HOSTED_COLLECTION, draft.id);
-  // The total is checked inside the transaction so a concurrent signup cannot be dropped.
+  const change = rosterChangeRef(draft.registrationCode);
+  const previousChange = (await getDoc(change)).data()?.at;
+  // A removal and a promotion can leave the total unchanged.
   const roster = await getDocs(query(rosterRef(draft.registrationCode), orderBy("createdAt")));
   const accounts = roster.docs.map((row) => ({ ...row.data(), uid: row.id }));
   await runTransaction(db, async (transaction) => {
-    const [current, registration] = await Promise.all([transaction.get(event), transaction.get(invite)]);
+    const [current, registration, latestChange] = await Promise.all([
+      transaction.get(event), transaction.get(invite), transaction.get(change),
+    ]);
     if (!current.data()?.draft || !registration.data()?.open) throw new Error("This tournament has already started.");
-    if (registration.data().count !== current.data().names.length + accounts.length) {
+    const latest = latestChange.data()?.at;
+    if (registration.data().count !== current.data().names.length + accounts.length
+      || (latest && (!previousChange || !latest.isEqual(previousChange)))) {
       throw new Error("The roster changed. Start the tournament again to include the latest players.");
     }
     const tournament = buildRegisteredTournament(current.data(), accounts);

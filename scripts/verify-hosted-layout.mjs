@@ -17,7 +17,7 @@ const root = new URL("../", import.meta.url);
 const html = `<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="stylesheet" href="/styles.css"><main id="main" class="main"></main><div id="modal"></div>
   <script type="module">
-    import { renderHostedTournaments, leaveHostedTournaments, mountHostedTournamentList, mountJoinedTournamentList, openPlayerLineup, openJoinTournament } from "/js/hosted-tournaments.js";
+    import { renderHostedTournaments, leaveHostedTournaments, mountHostedTournamentList, mountJoinedTournamentList, openPlayerLineup, openJoinTournament, openMyWaitlists } from "/js/hosted-tournaments.js";
     import { auth } from "/js/firebase.js";
     import { openPublicEvents } from "/js/public-events.js";
     import { openPlayerCheckInPass } from "/js/check-in.js";
@@ -34,10 +34,11 @@ const html = `<!doctype html><meta name="viewport" content="width=device-width, 
     renderHostedTournaments(main, options);
     window.switchTestAccount = (uid, eventId) => {
       leaveHostedTournaments();
-      auth.currentUser = { uid };
+      auth.currentUser = { uid, displayName: uid === "avery" ? "Avery" : undefined };
       renderHostedTournaments(main, { ...options, eventId });
     };
     window.openTestPass = () => openPlayerCheckInPass(options.modal, "BCDEFGHJKLMN");
+    window.openTestWaitlists = () => openMyWaitlists(options.modal);
     window.closeTestModal = () => options.modal.close();
     window.openTestPublicEvents = (signedIn) => openPublicEvents(options.modal,
       signedIn ? (code) => openJoinTournament(options.modal, code) : undefined);
@@ -60,6 +61,8 @@ const firebase = `
   const assignments = new Map();
   const staff = new Map();
   const staffInbox = new Map();
+  const waitlist = new Map();
+  const waitlistInbox = new Map();
   const passes = new Map();
   const checkInCode = "BCDEFGHJKLMN";
   const registration = {
@@ -68,10 +71,12 @@ const firebase = `
   };
   const checkInLobby = { ownerUid: "host", open: true, name: registration.name, count: 1 };
   const checkInPlayer = { name: "Casey" };
+  const roster = new Map([["casey", checkInPlayer]]);
   let publicEvent;
   window.enableTestPublicListing = () => { registration.inviteOnly = checkInLobby.inviteOnly = true; };
   let rosterListener;
   let registrationListener;
+  let waitlistListener;
   window.setTestRegistrationCount = (count) => {
     checkInLobby.count = count;
     registrationListener?.();
@@ -80,7 +85,8 @@ const firebase = `
   export const auth = { currentUser: { uid: "host" } };
   export const db = {};
   export const collection = (...path) => path.at(-1) === "players" && path[0]?.checkInLobby
-    ? "check-in-roster" : path[1] === "checkInAssignments" ? { staffInboxFor: path[2] } : path.at(-1);
+    ? "check-in-roster" : path[1] === "checkInAssignments" ? { staffInboxFor: path[2] }
+    : path[1] === "tournamentWaitlists" ? { waitlistInboxFor: path[2] } : path.at(-1);
   export const where = (...args) => args;
   export const limit = () => {};
   export const startAfter = () => {};
@@ -92,12 +98,15 @@ const firebase = `
     pass: path[1] === "checkInPasses" ? path.at(-1) : null,
     staff: path[0] === "checkInStaff" ? path.at(-1) : null,
     staffInboxFor: path[0]?.staffInboxFor,
+    waitUid: path[0] === "waitlist" && path.at(-1),
+    waitlistInboxFor: path[0]?.waitlistInboxFor,
+    playerCard: path[1] === "playerCards",
     publicCode: path[0] === "publicTournamentEvents" ? path.at(-1) : null,
   });
   export const orderBy = () => {};
   export const query = (source, filter) => {
     if (source === "check-in-roster") return filter?.[0] === "checkInPass" ? { pass: filter[2] } : source;
-    return ["bladerDirectory", "publicTournamentEvents"].includes(source) ? source : undefined;
+    return ["bladerDirectory", "publicTournamentEvents", "waitlist"].includes(source) ? source : undefined;
   };
   const lobby = { open: false, lineupPhase: "qualifying" };
   const player = { lineup: [] };
@@ -105,7 +114,8 @@ const firebase = `
   export const getDoc = async (ref) => ({
     exists: () => {
       if (ref.publicCode) return Boolean(publicEvent);
-      if (ref.checkInPlayer) return ref.checkInPlayer === "casey";
+      if (ref.checkInPlayer) return roster.has(ref.checkInPlayer);
+      if (ref.waitUid) return waitlist.has(ref.waitUid);
       return !ref.pass || passes.has(ref.pass);
     },
     data: () => {
@@ -116,17 +126,26 @@ const firebase = `
         return passes.get(ref.pass);
       }
       if (ref.checkInLobby) return checkInLobby;
-      if (ref.checkInPlayer) return checkInPlayer;
+      if (ref.checkInPlayer) return roster.get(ref.checkInPlayer);
+      if (ref.waitUid) return waitlist.get(ref.waitUid);
+      if (ref.playerCard) return undefined;
       if (ref.publicCode) return publicEvent;
       return ref.judgePath ? assignments.get(ref.judgePath) : ref.id === "ABCDEFGHJKLM" ? lobby : player;
     },
   });
   const rosterDoc = { id: "casey", ref: doc("check-in-roster", "casey"), data: () => checkInPlayer };
+  const rosterDocs = () => [...roster].map(([id, data]) => ({ id, ref: doc("check-in-roster", id), data: () => data }));
+  const waitlistDocs = () => [...waitlist].map(([id, data]) => ({ id, ref: doc("waitlist", id), data: () => data }));
   export const getDocs = async (source) => source === "publicTournamentEvents"
     ? { docs: publicEvent ? [{ id: checkInCode, data: () => publicEvent }] : [] }
     : source?.staffInboxFor
     ? { docs: staffInbox.has(source.staffInboxFor)
         ? [{ id: checkInCode, data: () => staffInbox.get(source.staffInboxFor) }] : [] }
+    : source?.waitlistInboxFor
+    ? { docs: waitlistInbox.has(source.waitlistInboxFor)
+        ? [{ id: checkInCode, data: () => waitlistInbox.get(source.waitlistInboxFor) }] : [] }
+    : source === "waitlist"
+    ? { docs: waitlistDocs() }
     : source?.pass
     ? { docs: source.pass === checkInPlayer.checkInPass ? [rosterDoc] : [] }
     : source === "stadiums"
@@ -140,14 +159,23 @@ const firebase = `
         if (ref.judgePath) assignments.set(ref.judgePath, value);
         if (ref.pass) passes.set(ref.pass, value);
         if (ref.publicCode) publicEvent = value;
+        if (ref.waitUid) waitlist.set(ref.waitUid, value);
+        if (ref.waitlistInboxFor) waitlistInbox.set(ref.waitlistInboxFor, value);
+        if (ref.checkInPlayer) roster.set(ref.checkInPlayer, value);
       },
-      delete(ref) { assignments.delete(ref.judgePath); },
-      get: async (ref) => ref.publicCode || ref.pass || ref.checkInPlayer || ref.checkInLobby || ref.judgePath || ref.id === "ABCDEFGHJKLM"
+      delete(ref) {
+        if (ref.judgePath) assignments.delete(ref.judgePath);
+        if (ref.waitUid) waitlist.delete(ref.waitUid);
+        if (ref.waitlistInboxFor) waitlistInbox.delete(ref.waitlistInboxFor);
+        if (ref.checkInPlayer) roster.delete(ref.checkInPlayer);
+        if (ref.pass) passes.delete(ref.pass);
+      },
+      get: async (ref) => ref.playerCard || ref.waitUid || ref.publicCode || ref.pass || ref.checkInPlayer || ref.checkInLobby || ref.judgePath || ref.id === "ABCDEFGHJKLM"
         ? getDoc(ref) : ({ exists: () => true, data: () => draft }),
       update(ref, updated) {
         if (ref.checkInPlayer) {
           Object.assign(checkInPlayer, updated);
-          rosterListener?.({ docs: [rosterDoc] });
+          rosterListener?.({ docs: rosterDocs() });
         } else if (ref.pass) {
           Object.assign(passes.get(ref.pass), updated);
         } else if (ref.publicCode) {
@@ -160,6 +188,8 @@ const firebase = `
         }
       },
     });
+    waitlistListener?.({ docs: waitlistDocs() });
+    rosterListener?.({ docs: rosterDocs() });
     if (!rosterListener) window.refreshTournament();
     return result;
   }
@@ -184,6 +214,11 @@ const firebase = `
     async commit() { staffListener?.(); },
   });
   export function onSnapshot(source, callback) {
+    if (source === "waitlist") {
+      waitlistListener = callback;
+      callback({ docs: waitlistDocs() });
+      return () => { waitlistListener = undefined; };
+    }
     if (source?.checkInLobby) {
       registrationListener = () => callback({ data: () => checkInLobby });
       registrationListener();
@@ -201,7 +236,7 @@ const firebase = `
 
     if (source === "check-in-roster") {
       rosterListener = callback;
-      callback({ docs: [rosterDoc] });
+      callback({ docs: rosterDocs() });
       return () => { rosterListener = undefined; };
     }
     window.refreshTournament = () => callback({ docs: [
@@ -531,12 +566,42 @@ try {
           window.closeTestModal();
           window.switchTestAccount("host", "registration");
         });
+        await settings.click();
+        await modal.getByRole("checkbox", { name: "Allow new waitlist entries" }).check();
+        await modal.getByRole("button", { name: "Save registration settings" }).click();
+        await page.getByRole("heading", { name: "Waitlist", exact: true }).waitFor();
+        await page.evaluate(() => window.switchTestAccount("avery"));
+        const joinWaitlist = async () => {
+          await page.evaluate(() => window.openTestPublicEvents(true));
+          await modal.getByRole("button", { name: "Join Check-in test" }).click();
+          await modal.getByRole("button", { name: "Join waitlist", exact: true }).click();
+          await modal.getByText("You joined the waitlist for Check-in test.", { exact: true }).waitFor();
+        };
+        await joinWaitlist();
+        await page.evaluate(() => window.openTestWaitlists());
+        await modal.getByText("Waitlisted", { exact: true }).waitFor();
+        await modal.getByRole("button", { name: "Leave waitlist" }).click();
+        await modal.getByText("You have no waitlist entries.").waitFor();
+        await joinWaitlist();
+        await page.evaluate(() => {
+          window.closeTestModal();
+          window.switchTestAccount("host", "registration");
+        });
+        const promote = page.getByRole("button", { name: "Promote next player" });
+        await page.getByText("Avery", { exact: true }).waitFor();
+        assert.equal(await promote.isDisabled(), true);
+        page.once("dialog", (dialog) => dialog.accept());
+        await page.getByRole("button", { name: "Remove Casey" }).click();
+        await page.getByText("Open spots are reserved for the waitlist.", { exact: true }).waitFor();
+        await promote.click();
+        await page.getByRole("checkbox", { name: "Check in Avery" }).waitFor();
+        await page.getByText("No players are waiting.", { exact: true }).waitFor();
         await page.getByRole("button", { name: "Public event listing" }).click();
         await modal.getByRole("button", { name: "Remove listing" }).click();
         await modal.getByText("Public listing removed.", { exact: true }).waitFor();
         await page.evaluate(() => window.openTestPublicEvents(false));
         await modal.getByText("No public events are listed.", { exact: true }).waitFor();
-        console.log(`Public discovery and registration controls passed at ${width}px.`);
+        console.log(`Public discovery, registration controls, and waitlists passed at ${width}px.`);
       }
     } finally {
       await page.close();
