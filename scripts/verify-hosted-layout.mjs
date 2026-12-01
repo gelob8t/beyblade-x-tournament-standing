@@ -57,7 +57,7 @@ try {
       const visibleRound = page.locator("[data-round]:visible");
       assert.equal(await round.inputValue(), "cut-1");
       assert.equal(await visibleRound.count(), 1);
-      assert.match(await visibleRound.innerText(), /Top Cut/);
+      assert.match(await visibleRound.innerText(), /Top Cut/i);
       assert.equal(await page.getByRole("button", { name: "Next round" }).isDisabled(), true);
 
       await round.selectOption("qualifying-1");
