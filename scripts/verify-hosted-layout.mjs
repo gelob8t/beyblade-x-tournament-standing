@@ -1,0 +1,94 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { chromium } from "playwright";
+import { createTournament, DEFAULT_POINTS, queue, changeTable, recordResult } from "../js/tournament.js";
+
+const names = ["Alice", "Bea", "Casey", "Drew", "Ellis", "Finn", "Gail", "Harper"];
+const event = createTournament({
+  name: "Championship", format: "swiss-cut", names, points: DEFAULT_POINTS, target: 4,
+  rounds: 5, cut: 4, tables: 2,
+});
+while (event.phase === "qualifying") {
+  const [match] = queue(event);
+  changeTable(event, match.id, 1, match.assignment);
+  recordResult(event, match.id, match.assignment, [{ side: 0, finish: "burst" }, { side: 0, finish: "over" }]);
+}
+const root = new URL("../", import.meta.url);
+const html = `<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="/styles.css"><main id="main" class="main"></main>
+  <script type="module">
+    import { renderHostedTournaments } from "/js/hosted-tournaments.js";
+    renderHostedTournaments(document.querySelector("main"), { modal: {}, toast() {} });
+  </script>`;
+const firebase = `
+  const event = ${JSON.stringify(event)};
+  export const auth = { currentUser: { uid: "host" } };
+  export const db = {};
+  export const collection = () => {};
+  export const doc = () => {};
+  export const orderBy = () => {};
+  export const query = () => {};
+  export const getDoc = () => {};
+  export const getDocs = () => {};
+  export const runTransaction = () => {};
+  export const serverTimestamp = () => {};
+  export const writeBatch = () => {};
+  export function onSnapshot(_, callback) {
+    window.refreshTournament = () => callback({ docs: [{ id: "open", data: () => event }] });
+    window.refreshTournament();
+    return () => {};
+  }`;
+
+const browser = await chromium.launch();
+try {
+  for (const width of [1440, 390, 320]) {
+    const page = await browser.newPage({ viewport: { width, height: 850 } });
+    try {
+      await page.route("https://layout.test/**", async (route) => {
+        const path = new URL(route.request().url()).pathname;
+        if (path === "/favicon.ico") return route.fulfill({ status: 204 });
+        const contentType = path === "/" ? "text/html" : path.endsWith(".css") ? "text/css" : "text/javascript";
+        const body = path === "/" ? html : path === "/js/firebase.js" ? firebase : await readFile(new URL(path.slice(1), root));
+        await route.fulfill({ body, contentType });
+      });
+      await page.goto("https://layout.test/");
+      await page.getByRole("button", { name: "Open", exact: true }).click();
+      const round = page.getByRole("combobox", { name: "Bracket round" });
+      const visibleRound = page.locator("[data-round]:visible");
+      assert.equal(await round.inputValue(), "cut-1");
+      assert.equal(await visibleRound.count(), 1);
+      assert.match(await visibleRound.innerText(), /Top Cut/i);
+      assert.equal(await page.getByRole("button", { name: "Next round" }).isDisabled(), true);
+
+      await round.selectOption("qualifying-1");
+      assert.match(await visibleRound.innerText(), /Swiss · Round 1/i);
+      assert.equal(await visibleRound.locator(".host-match .is-winner").count(), 4);
+      assert.equal(await visibleRound.locator(".host-match-points").count(), 8);
+      await page.getByRole("button", { name: "Next round" }).click();
+      assert.equal(await round.inputValue(), "qualifying-2");
+      await page.evaluate(() => window.refreshTournament());
+      assert.equal(await round.inputValue(), "qualifying-2");
+      await page.getByRole("button", { name: "Previous round" }).click();
+      assert.equal(await round.inputValue(), "qualifying-1");
+
+      const sizing = await page.evaluate(() => {
+        const bracket = document.querySelector(".host-bracket");
+        const standings = document.querySelector(".host-table-scroll");
+        return {
+          pageWidth: document.documentElement.scrollWidth,
+          viewport: document.documentElement.clientWidth,
+          bracketWidth: bracket.getBoundingClientRect().right,
+          tableScrolls: standings.scrollWidth > standings.clientWidth,
+        };
+      });
+      assert.equal(sizing.pageWidth, sizing.viewport, `No page overflow at ${width}px`);
+      assert.ok(sizing.bracketWidth <= sizing.viewport, `Bracket fits at ${width}px`);
+      assert.equal(sizing.tableScrolls, width < 700);
+      console.log(`Hosted tournament layout passed at ${width}px.`);
+    } finally {
+      await page.close();
+    }
+  }
+} finally {
+  await browser.close();
+}
