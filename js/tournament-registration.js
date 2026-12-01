@@ -2,7 +2,7 @@ import {
   auth, db, collection, doc, getDoc, getDocs, onSnapshot, orderBy, query,
   runTransaction, serverTimestamp, writeBatch,
 } from "./firebase.js";
-import { MAX_PLAYERS, normalizeManualPlayers, buildRegisteredTournament } from "./tournament.js";
+import { MAX_PLAYERS, normalizeManualPlayers, buildRegisteredTournament, validateTournamentLineup } from "./tournament.js";
 
 export const HOSTED_COLLECTION = "hostedTournaments";
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -39,7 +39,7 @@ export async function createRegistration(settings, rawNames, inviteOnly) {
     name, format: settings.format, names, settings, registrationCode: code,
     draft: true, inviteOnly, createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
   });
-  batch.set(inviteRef(code), { ownerUid: uid, name, inviteOnly, open: true, count: names.length });
+  batch.set(inviteRef(code), { ownerUid: uid, name, inviteOnly, open: true, count: names.length, ...(settings.deckRules ? { deckRules: settings.deckRules } : {}) });
   await batch.commit();
   return ref.id;
 }
@@ -128,7 +128,7 @@ export async function startRegistration(draft) {
       throw new Error("The roster changed. Start the tournament again to include the latest players.");
     }
     const tournament = buildRegisteredTournament(current.data(), accounts);
-    transaction.set(event, { ...tournament, registrationCode: draft.registrationCode, createdAt: current.data().createdAt, updatedAt: serverTimestamp() });
+    transaction.set(event, { ...tournament, ...(current.data().settings.deckRules ? { deckRules: current.data().settings.deckRules } : {}), registrationCode: draft.registrationCode, createdAt: current.data().createdAt, updatedAt: serverTimestamp() });
     transaction.update(invite, { open: false, lineupPhase: lineupPhase(tournament) });
   });
 }
@@ -146,9 +146,14 @@ export function updateLineupPhase(transaction, event, previousPhase) {
 export async function readMatchLineups(transaction, event, match) {
   const load = async (player) => {
     const uid = event.playerUids?.[player];
-    if (!uid) return [];
-    const row = await transaction.get(doc(rosterRef(event.registrationCode), uid));
-    return row.data()?.lineup ?? [];
+    const lineup = uid ? (await transaction.get(doc(rosterRef(event.registrationCode), uid))).data()?.lineup ?? []
+      : event.guestLineups?.[player] ?? [];
+    try {
+      validateTournamentLineup(lineup, event.deckRules);
+    } catch (error) {
+      throw new Error(`${event.players[player]}: ${error.message}`);
+    }
+    return lineup;
   };
   const [a, b] = await Promise.all([load(match.a), load(match.b)]);
   return { a, b };
@@ -167,6 +172,7 @@ export async function getMyLineup(code) {
   if (!lobby.exists() || !player.exists()) throw new Error("Tournament registration unavailable.");
   return {
     lineup: player.data().lineup ?? [],
+    deckRules: lobby.data().deckRules,
     editable: lobby.data().open || lobby.data().lineupPhase === "qualifying",
   };
 }
@@ -181,6 +187,7 @@ export async function saveMyLineup(code, lineup) {
     if (!lobby || (!lobby.open && lobby.lineupPhase !== "qualifying")) {
       throw new Error("Deck and combos are locked for this tournament.");
     }
+    validateTournamentLineup(lineup, lobby.deckRules);
     transaction.update(doc(rosterRef(code), uid), { lineup });
   });
 }

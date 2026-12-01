@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  FORMATS, DEFAULT_POINTS, createTournament, queue, changeTable, recordResult, standings, tally, matchTarget, stadiums, configureStadiums, matchSides, swapSides,
+  FORMATS, DEFAULT_POINTS, createTournament, queue, changeTable, recordResult, standings, tally, validateTournamentLineup, tournamentGameStats, matchTarget, stadiums, configureStadiums, matchSides, swapSides,
 } from "../js/tournament.js";
 
 function tournament(format, count, settings = {}) {
@@ -174,4 +174,33 @@ test("a two-player cut starts with the final, and older events keep their origin
   delete event.cutTarget;
   delete event.finalTarget;
   assert.equal(matchTarget(event, final), 4);
+});
+
+test("hosted deck rules check exact size, allowlists, and repeated parts", () => {
+  const first = "Dran Sword · 3-60 · Flat";
+  const second = "Wizard Rod · 5-60 · Ball";
+  const rules = { size: 2, repeats: false, allowed: ["Dran Sword", "3-60", "Flat", "Wizard Rod", "5-60", "Ball"] };
+  assert.doesNotThrow(() => validateTournamentLineup([first, second], rules));
+  assert.throws(() => validateTournamentLineup([first], rules), /exactly 2/);
+  assert.throws(() => validateTournamentLineup([first, "Wizard Rod · 5-60 · Rush"], rules), /outside the allowlist/);
+  assert.throws(() => validateTournamentLineup([first, "Wizard Rod · 3-60 · Ball"], rules), /repeats/);
+  assert.doesNotThrow(() => validateTournamentLineup([first, first], { ...rules, repeats: true }));
+  assert.doesNotThrow(() => validateTournamentLineup(["CX Chip · Main · Assist · Integrated · Ball"], { size: 1, repeats: false, allowed: [] }));
+});
+
+test("game logs count both players and the actual combo used on each side", () => {
+  const event = tournament("single", 2);
+  const [match] = queue(event);
+  const games = [
+    { side: 0, finish: "burst", combos: ["Dran Sword · 3-60 · Flat", "Wizard Rod · 5-60 · Ball"] },
+    { side: 1, finish: "spin", combos: ["Dran Sword·3-60·Flat", "Wizard Rod · 5-60 · Ball"] },
+    { side: 0, finish: "over", combos: ["Phoenix Wing · 5-60 · Rush", "Wizard Rod · 5-60 · Ball"] },
+  ];
+  changeTable(event, match.id, 1, match.assignment);
+  recordResult(event, match.id, match.assignment, games);
+  const [a, b] = tournamentGameStats(event, [{ matchId: match.id, games }]);
+  assert.deepEqual([a.wins, a.losses, b.wins, b.losses], [2, 1, 1, 2]);
+  assert.equal(a.combos.size, 2);
+  assert.deepEqual(a.combos.get("dran sword · 3-60 · flat").finishes.spin, { wins: 0, losses: 1 });
+  assert.equal(b.combos.values().next().value.losses, 2);
 });

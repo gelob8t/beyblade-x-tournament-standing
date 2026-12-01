@@ -34,14 +34,21 @@ service cloud.firestore {
 
       allow create: if signedIn()
         && code.matches('[A-HJ-NP-Z2-9]{12}')
-        && request.resource.data.keys().hasOnly(['ownerUid', 'name', 'inviteOnly', 'open', 'count'])
+        && request.resource.data.keys().hasOnly(['ownerUid', 'name', 'inviteOnly', 'open', 'count', 'deckRules'])
         && request.resource.data.ownerUid == request.auth.uid
         && request.resource.data.name is string
         && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 100
         && request.resource.data.inviteOnly is bool
         && request.resource.data.open == true
         && request.resource.data.count is int && request.resource.data.count >= 0
-        && request.resource.data.count <= 32;
+        && request.resource.data.count <= 32
+        && (!('deckRules' in request.resource.data)
+          || (request.resource.data.deckRules.keys().hasOnly(['size', 'repeats', 'allowed'])
+            && request.resource.data.deckRules.size is int
+            && request.resource.data.deckRules.size >= 1 && request.resource.data.deckRules.size <= 5
+            && request.resource.data.deckRules.repeats is bool
+            && request.resource.data.deckRules.allowed is list
+            && request.resource.data.deckRules.allowed.size() <= 200));
 
       allow update: if signedIn() && (
         (resource.data.ownerUid == request.auth.uid
@@ -84,7 +91,9 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lineup'])
           && (getAfter(tournamentInvitePath(code)).data.open
             || getAfter(tournamentInvitePath(code)).data.get('lineupPhase', '') == 'qualifying')
-          && validLineup();
+          && validLineup()
+          && (!('deckRules' in getAfter(tournamentInvitePath(code)).data)
+            || request.resource.data.lineup.size() == getAfter(tournamentInvitePath(code)).data.deckRules.size);
         allow create: if signedIn()
           && request.resource.data.keys().hasOnly(['name', 'createdAt'])
           && request.resource.data.name is string

@@ -1,5 +1,5 @@
 import {
-  auth, db, collection, doc, getDoc, onSnapshot, orderBy, query, runTransaction, serverTimestamp,
+  auth, db, collection, doc, getDoc, getDocs, onSnapshot, orderBy, query, runTransaction, serverTimestamp,
 } from "./firebase.js";
 import {
   HOSTED_COLLECTION, addAccount, createRegistration, getInviteName, joinRegistration,
@@ -9,7 +9,7 @@ import {
 import {
   FORMATS, DEFAULT_POINTS, FINISH_LABELS, standings, queue,
   MAX_STADIUMS, OFFICIAL_ROLES, stadiums, configureStadiums, matchSides,
-  changeTable, swapSides, tally, matchTarget, recordResult,
+  changeTable, swapSides, tally, matchTarget, recordResult, validateTournamentLineup, tournamentGameStats,
 } from "./tournament.js";
 
 let unsubscribeRoster;
@@ -65,6 +65,8 @@ export function renderHostedTournaments(main, { modal, toast, decks = [] }) {
     if (event) {
       renderEvent(main, event, {
         back() { currentId = null; draw(); },
+        editGuests() { openGuestLineups(event, modal, mutate); },
+        showStats() { openTournamentStats(owner, event, modal); },
         editStadiums() { openStadiumSettings(event, modal, mutate, toast); },
         async score(match) {
           let lineups;
@@ -75,6 +77,10 @@ export function renderHostedTournaments(main, { modal, toast, decks = [] }) {
             } catch (error) {
               toast(error.message || "Could not load match lineups.", "warn");
             }
+          }
+          if (event.deckRules && (!lineups?.a?.length || !lineups?.b?.length)) {
+            toast("Could not load the locked match lineups. Reopen scoring to try again.", "err");
+            return;
           }
           if (activeMain === main && currentId === event.id && auth.currentUser?.uid === owner) {
             openScorer(event, match, modal, mutate, toast, lineups);
@@ -116,7 +122,7 @@ export function renderHostedTournaments(main, { modal, toast, decks = [] }) {
     }
   }
 
-  async function mutate(eventId, update, calledMatch) {
+  async function mutate(eventId, update, calledMatch, result) {
     if (auth.currentUser?.uid !== owner) throw new Error("Sign in again to update this tournament.");
     if (!navigator.onLine) throw new Error("Connect to the internet to update this tournament.");
     const ref = doc(db, "users", owner, HOSTED_COLLECTION, eventId);
@@ -129,6 +135,9 @@ export function renderHostedTournaments(main, { modal, toast, decks = [] }) {
       if (calledMatch !== undefined && event.registrationCode) {
         const lineups = await readMatchLineups(transaction, event, event.matches[calledMatch]);
         transaction.set(doc(ref, "lineups", String(calledMatch)), lineups);
+      }
+      if (result) {
+        transaction.set(doc(ref, "gameLogs", String(result.matchId)), result);
       }
       transaction.update(ref, event);
       updateLineupPhase(transaction, event, previousPhase);
@@ -172,7 +181,7 @@ function openPlayerLineup(modal, decks) {
       <label class="field"><span>Combos (one per line)</span>
         <textarea name="lineup" rows="5" placeholder="Blade · Ratchet · Bit" required></textarea>
       </label>
-      <p class="muted">Enter up to five combos. Your lineup is copied when a match is called.</p>
+      <p class="muted" data-deck-rules></p>
       <div class="form-actions"><button class="btn btn-primary">Save lineup</button></div>
     </div>
     <p class="muted" role="status" data-status>Loading your tournaments…</p>`;
@@ -191,6 +200,7 @@ function openPlayerLineup(modal, decks) {
       const data = await getMyLineup(code);
       if (current !== request) return;
       lineup.value = data.lineup.join("\n");
+      form.querySelector("[data-deck-rules]").textContent = deckRulesText(data.deckRules);
       lineup.readOnly = !data.editable;
       deck.value = "";
       deck.closest("label").hidden = !data.editable || deck.options.length < 2;
@@ -265,6 +275,13 @@ function openSetup(modal, toast, onCreate) {
       ${numberField("cutTarget", "Top Cut points to win", 4, 99)}
       ${numberField("finalTarget", "Final points to win", 4, 99)}
     </div>
+    <fieldset class="host-fields"><legend>Deck rules</legend>
+      ${numberField("deckSize", "Beys per player", 3, 5)}
+      <label class="field field--check"><input type="checkbox" name="allowRepeats"><span>Allow repeating parts in a deck</span></label>
+      <label class="field"><span>Allowed parts (optional, one exact name per line)</span>
+        <textarea name="allowedParts" rows="3" maxlength="12000" placeholder="Leave blank to allow any part"></textarea>
+      </label>
+    </fieldset>
     <fieldset class="host-fields"><legend>Points per finish</legend>
       ${Object.keys(DEFAULT_POINTS).map((id) => numberField(id, FINISH_LABELS[id], DEFAULT_POINTS[id], 9)).join("")}
     </fieldset>
@@ -295,7 +312,10 @@ function openSetup(modal, toast, onCreate) {
     button.disabled = true;
     try {
       const data = new FormData(form);
+      const allowed = [...new Set(data.get("allowedParts").split("\n").map((part) => part.trim()).filter(Boolean))];
+      if (allowed.length > 200) throw new Error("Enter up to 200 allowed parts.");
       const settings = {
+        deckRules: { size: Number(data.get("deckSize")), repeats: data.has("allowRepeats"), allowed },
         name: data.get("name"), format: format.value,
         rounds: Number(data.get("rounds")), cut: Number(data.get("cut")),
         target: Number(data.get("target")), tables: Number(data.get("tables")),
@@ -666,7 +686,7 @@ function speakCall(message, toast) {
   }
 }
 
-function renderEvent(main, event, { back, editStadiums, score, mutate, toast }) {
+function renderEvent(main, event, { back, editStadiums, editGuests, showStats, score, mutate, toast }) {
   const existing = main.querySelector("[data-host-event]");
   const round = existing?.dataset.hostEvent === event.id
     ? existing.querySelector('[data-round-select][data-follow-current="false"]')?.value
@@ -684,6 +704,16 @@ function renderEvent(main, event, { back, editStadiums, score, mutate, toast }) 
       <p class="muted">${FORMATS[event.format]} · ${phase}${firstMatch ? ` · First to ${matchTarget(event, firstMatch)} points` : ""}</p>
     </div><button type="button" class="btn btn-ghost" data-back>All hosted tournaments</button></div>
     <div class="host-layout" data-host-event="${esc(event.id)}">
+      <section class="panel">
+        <div class="host-section-head"><h2>Deck rules and stats</h2>
+          <div class="head-actions host-queue-actions">
+            ${event.deckRules && event.players.some((_, index) => !event.playerUids?.[index])
+              ? '<button type="button" class="btn btn-ghost" data-guest-lineups>Guest lineups</button>' : ""}
+            <button type="button" class="btn btn-ghost" data-tournament-stats>Player and Bey stats</button>
+          </div>
+        </div>
+        <p class="muted">${esc(deckRulesText(event.deckRules))}</p>
+      </section>
       ${event.champion === null ? "" : `<section class="panel"><h2>Champion</h2><p>${esc(event.players[event.champion])}</p></section>`}
       <section class="panel">
         <div class="host-section-head"><h2>Stadiums</h2>
@@ -728,6 +758,9 @@ function renderEvent(main, event, { back, editStadiums, score, mutate, toast }) 
       ${bracket(event, queued, round)}
     </div>`;
   bindBracket(main);
+  const guestButton = main.querySelector("[data-guest-lineups]");
+  if (guestButton) guestButton.onclick = editGuests;
+  main.querySelector("[data-tournament-stats]").onclick = showStats;
   main.querySelector("[data-back]").onclick = back;
   main.querySelector("[data-edit-stadiums]").onclick = editStadiums;
   const voiceToggle = main.querySelector("[data-voice-calls]");
@@ -777,6 +810,7 @@ function renderEvent(main, event, { back, editStadiums, score, mutate, toast }) 
 function openScorer(event, match, modal, mutate, toast, lineups) {
   const body = document.createElement("div");
   const games = [];
+  const chosen = ["", ""];
   const target = matchTarget(event, match);
   const sides = matchSides(match);
   const stadium = stadiums(event)[match.table - 1];
@@ -787,9 +821,12 @@ function openScorer(event, match, modal, mutate, toast, lineups) {
       <p class="muted">${esc(stadiumLabel(stadium))} · First to ${target} points</p>
       <div class="host-score">${sides.map(({ label, player, scoreIndex }) => `
         <section class="panel"><h3>${label} side: ${esc(event.players[player])} <span aria-live="polite">${scores[scoreIndex]}</span></h3>
-          ${lineups?.[scoreIndex === 0 ? "a" : "b"]?.length ? `<ul aria-label="Match lineup">
-            ${lineups[scoreIndex === 0 ? "a" : "b"].map((combo) => `<li>${esc(combo)}</li>`).join("")}
-          </ul>` : ""}
+          <label class="field"><span>Combo used for this game</span>
+            ${lineups?.[scoreIndex === 0 ? "a" : "b"]?.length ? `<select data-combo-side="${scoreIndex}">
+              <option value="">Choose a combo</option>
+              ${lineups[scoreIndex === 0 ? "a" : "b"].map((combo) => `<option value="${esc(combo)}" ${chosen[scoreIndex] === combo ? "selected" : ""}>${esc(combo)}</option>`).join("")}
+            </select>` : `<input data-combo-side="${scoreIndex}" maxlength="160" value="${esc(chosen[scoreIndex])}" placeholder="Blade · Ratchet · Bit">`}
+          </label>
           <div class="host-score-buttons">${Object.entries(event.points).map(([finish, points]) => `
             <button type="button" class="btn btn-ghost" data-side="${scoreIndex}" data-finish="${finish}" ${complete ? "disabled" : ""}>
               ${FINISH_LABELS[finish]} +${points}
@@ -801,9 +838,18 @@ function openScorer(event, match, modal, mutate, toast, lineups) {
         <button type="button" class="btn btn-ghost" data-undo ${games.length ? "" : "disabled"}>Undo last finish</button>
         <button type="button" class="btn btn-primary" data-save ${complete ? "" : "disabled"}>Save result</button>
       </div>`;
+    const error = body.querySelector("[data-error]");
+    const comboInputs = [...body.querySelectorAll("[data-combo-side]")];
     for (const button of body.querySelectorAll("[data-finish]")) {
       button.onclick = () => {
-        games.push({ side: Number(button.dataset.side), finish: button.dataset.finish });
+        for (const input of comboInputs) chosen[Number(input.dataset.comboSide)] = input.value.trim();
+        if (chosen.some((combo) => !combo)) {
+          error.textContent = "Enter or choose the combo used by each player.";
+          error.hidden = false;
+          comboInputs.find((input) => !input.value.trim())?.focus();
+          return;
+        }
+        games.push({ side: Number(button.dataset.side), finish: button.dataset.finish, combos: [...chosen] });
         draw();
         const nextButton = body.querySelector(`[data-side="${button.dataset.side}"][data-finish="${button.dataset.finish}"]:enabled`);
         (nextButton ?? body.querySelector("[data-save]")).focus();
@@ -817,7 +863,7 @@ function openScorer(event, match, modal, mutate, toast, lineups) {
     body.querySelector("[data-save]").onclick = async () => {
       for (const button of body.querySelectorAll("button")) button.disabled = true;
       try {
-        await mutate(event.id, (latest) => recordResult(latest, match.id, match.assignment, games));
+        await mutate(event.id, (latest) => recordResult(latest, match.id, match.assignment, games), undefined, { matchId: match.id, games });
         if (body.isConnected && !body.closest("[hidden]")) modal.close();
         toast("Result saved.");
       } catch (err) {
@@ -830,4 +876,91 @@ function openScorer(event, match, modal, mutate, toast, lineups) {
   }
   draw();
   modal.open("Score tournament match", body);
+}
+
+function deckRulesText(rules) {
+  if (!rules) return "This tournament uses flexible lineups. Use one combo per line.";
+  const allowed = rules.allowed.length ? `Allowed parts: ${rules.allowed.join(", ")}.` : "All parts allowed.";
+  return `${rules.size} Beys per player. Repeated parts ${rules.repeats ? "allowed" : "prohibited"}. ${allowed} Separate parts with ·.`;
+}
+
+function openGuestLineups(event, modal, mutate) {
+  const form = document.createElement("form");
+  form.className = "entry-form";
+  const guests = event.players.flatMap((name, index) => event.playerUids?.[index] ? [] : [{ name, index }]);
+  const locked = (latest, index) => latest.phase === "cut" || latest.champion !== null ||
+    (latest.phase === "elimination" && latest.matches.some((match) =>
+      (match.a === index || match.b === index) && match.b !== null && (match.assignment > 0 || match.winner !== null)));
+  form.innerHTML = `
+    <label class="field"><span>Guest player</span><select name="player">
+      ${guests.map(({ name, index }) => `<option value="${index}">${esc(name)}</option>`).join("")}
+    </select></label>
+    <label class="field"><span>Combos (one per line)</span><textarea name="combos" rows="5" required></textarea></label>
+    <p class="muted">${esc(deckRulesText(event.deckRules))}</p>
+    <p role="status" data-status></p>
+    <div class="form-actions"><button class="btn btn-primary">Save guest lineup</button></div>`;
+  const { player, combos } = form.elements;
+  const button = form.querySelector("button");
+  const status = form.querySelector("[data-status]");
+  const saved = { ...event.guestLineups };
+  function show() {
+    combos.value = (saved[player.value] ?? []).join("\n");
+    combos.readOnly = locked(event, Number(player.value));
+    button.disabled = combos.readOnly;
+    status.textContent = combos.readOnly ? "This lineup is locked." : "";
+  }
+  player.onchange = show;
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const index = Number(player.value);
+    const lineup = combos.value.split("\n").map((value) => value.trim()).filter(Boolean);
+    button.disabled = player.disabled = true;
+    try {
+      await mutate(event.id, (latest) => {
+        if (locked(latest, index)) throw new Error("This lineup is locked.");
+        if (lineup.some((combo) => combo.length > 160)) throw new Error("Each combo can have up to 160 characters.");
+        validateTournamentLineup(lineup, latest.deckRules);
+        latest.guestLineups = { ...latest.guestLineups, [index]: lineup };
+      });
+      saved[index] = lineup;
+      status.textContent = "Guest lineup saved. Changes apply to future match calls.";
+    } catch (error) {
+      status.textContent = error.message;
+    } finally {
+      button.disabled = player.disabled = false;
+    }
+  };
+  show();
+  modal.open("Guest lineups", form);
+}
+
+function openTournamentStats(owner, event, modal) {
+  const body = document.createElement("div");
+  body.textContent = "Loading tournament stats…";
+  modal.open("Player and Bey stats", body);
+  const standardPhases = ["qualifying", "cut", "elimination"];
+  const rows = new Map(event.players.map((_, id) => [id, { wins: 0, losses: 0, scored: 0, conceded: 0 }]));
+  for (const phase of standardPhases) {
+    if (phase === "cut" && !event.cutSeeds) continue;
+    for (const row of standings(event, phase)) {
+      const total = rows.get(row.id);
+      for (const key of Object.keys(total)) total[key] += row[key];
+    }
+  }
+  const record = ({ wins, losses }) => `${wins}–${losses}`;
+  const finishes = (counts) => Object.entries(counts).map(([finish, stat]) =>
+    `${FINISH_LABELS[finish]} ${record(stat)}`).join(" · ");
+  getDocs(collection(db, "users", owner, HOSTED_COLLECTION, event.id, "gameLogs")).then((snapshot) => {
+    const players = tournamentGameStats(event, snapshot.docs.map((row) => row.data()));
+    body.innerHTML = `<p class="muted">Records are wins–losses. Points are scored–conceded. Games and Beyblade records cover matches scored with combo tracking.</p>
+      ${players.map((player, i) => `
+        <section class="panel">
+          <h3>${esc(player.name)}</h3>
+          <p>Matches ${record(rows.get(i))} · Games ${record(player)} · Points ${rows.get(i).scored}–${rows.get(i).conceded}</p>
+          ${Object.keys(player.finishes).length ? `<p class="muted">${finishes(player.finishes)}</p>` : ""}
+          ${player.combos.size ? `<ul aria-label="Beyblade records">${[...player.combos.values()].map((combo) =>
+            `<li><strong>${esc(combo.name)}</strong> · ${record(combo)} <small class="muted">${finishes(combo.finishes)}</small></li>`).join("")}</ul>`
+            : '<p class="muted">No Beyblade results recorded yet.</p>'}
+        </section>`).join("")}`;
+  }).catch((error) => { body.textContent = error.message || "Could not load tournament stats."; });
 }

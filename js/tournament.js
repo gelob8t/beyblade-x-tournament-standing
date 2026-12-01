@@ -357,3 +357,51 @@ export function buildRegisteredTournament(draft, registrations) {
     playerUids: [...draft.names.map(() => null), ...registrations.map(({ uid }) => uid)],
   };
 }
+
+export function validateTournamentLineup(lineup, rules) {
+  if (!rules) return;
+  if (lineup.length !== rules.size) {
+    throw new Error(`Enter exactly ${rules.size} Beys per deck.`);
+  }
+  const normalize = (part) => part.trim().toLowerCase().replace(/\s+/g, " ");
+  const allowed = new Set(rules.allowed.map(normalize));
+  const used = new Set();
+  for (const combo of lineup) {
+    const parts = combo.split("·").map(normalize);
+    if (parts.length < 3 || parts.some((part) => !part)) {
+      throw new Error("Separate each combo’s parts with · (Blade · Ratchet · Bit). Use Integrated for a built-in ratchet.");
+    }
+    for (const [i, name] of parts.entries()) {
+      if (i === parts.length - 2 && name === "integrated") continue;
+      if (allowed.size && !allowed.has(name)) throw new Error(`Part is outside the allowlist: ${name}.`);
+      if (!rules.repeats && used.has(name)) throw new Error(`Part repeats in the deck: ${name}.`);
+      used.add(name);
+    }
+  }
+}
+
+export function tournamentGameStats(event, logs) {
+  const players = event.players.map((name) => ({ name, wins: 0, losses: 0, finishes: {}, combos: new Map() }));
+  for (const { matchId, games } of logs) {
+    const match = event.matches[matchId];
+    if (!match || match.winner === null || match.b === null) continue;
+    for (const game of games) {
+      for (const [side, id] of [match.a, match.b].entries()) {
+        const row = players[id];
+        const won = game.side === side;
+        row[won ? "wins" : "losses"]++;
+        const finish = row.finishes[game.finish] ??= { wins: 0, losses: 0 };
+        finish[won ? "wins" : "losses"]++;
+        const name = game.combos?.[side];
+        if (!name) continue;
+        const key = name.toLowerCase().replace(/\s*·\s*/g, " · ").replace(/\s+/g, " ");
+        const combo = row.combos.get(key) ?? { name, wins: 0, losses: 0, finishes: {} };
+        combo[won ? "wins" : "losses"]++;
+        const comboFinish = combo.finishes[game.finish] ??= { wins: 0, losses: 0 };
+        comboFinish[won ? "wins" : "losses"]++;
+        row.combos.set(key, combo);
+      }
+    }
+  }
+  return players;
+}

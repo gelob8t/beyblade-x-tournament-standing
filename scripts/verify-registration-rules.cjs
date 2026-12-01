@@ -54,7 +54,7 @@ async function verifyRules() {
     const lineupPlayer = player(guest, "guest", lineupCode);
     const entryRef = doc(host, "users", "guest", "tournamentEntries", lineupCode);
     const lineup = ["Dran Sword · 3-60 · Flat"];
-    await assertSucceeds(setDoc(lineupInvite, { ...ownerInvite, inviteOnly: false }));
+    await assertSucceeds(setDoc(lineupInvite, { ...ownerInvite, inviteOnly: false, deckRules: { size: 1, repeats: false, allowed: [] } }));
     await assertFails(setDoc(entryRef, { name: "Open" }));
     const addPlayer = writeBatch(host);
     addPlayer.set(player(host, "guest", lineupCode), entry());
@@ -65,6 +65,7 @@ async function verifyRules() {
     await assertSucceeds(getDoc(invite(guest, lineupCode)));
     await assertFails(updateDoc(player(other, "guest", lineupCode), { lineup }));
     await assertFails(updateDoc(player(host, "guest", lineupCode), { lineup }));
+    await assertFails(updateDoc(lineupPlayer, { lineup: [...lineup, ...lineup] }));
     await assertSucceeds(updateDoc(lineupPlayer, { lineup }));
     await assertSucceeds(updateDoc(lineupInvite, { open: false, lineupPhase: "qualifying" }));
     await assertSucceeds(updateDoc(lineupPlayer, { lineup: ["Wizard Rod · 5-60 · Ball"] }));
