@@ -1589,7 +1589,7 @@ function openGuestLineups(event, modal, mutate) {
 
 function openTournamentAnalytics(owner, event, modal) {
   const body = document.createElement("div");
-  body.className = "entry-form";
+  body.className = "entry-form tournament-analytics";
   body.textContent = "Loading tournament analytics…";
   modal.open("Tournament analytics", body);
   const metric = (label, value) => `<div><dt>${label}</dt><dd>${value}</dd></div>`;

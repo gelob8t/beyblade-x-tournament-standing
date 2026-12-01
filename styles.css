@@ -1232,6 +1232,7 @@ fieldset.host-fields { border: 1px solid var(--line); border-radius: 8px; }
 .event-chat-message { min-width: 0; overflow-wrap: anywhere; }
 .event-chat-message small { margin-inline-start: .6rem; }
 .event-chat-message p { margin: .3rem 0; white-space: pre-wrap; }
+.tournament-analytics { grid-template-columns: minmax(0, 1fr); }
 .tournament-metrics {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr));
