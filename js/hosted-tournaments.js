@@ -436,7 +436,7 @@ function sidesLabel(event, match) {
 function standingsTable(event, title, phase) {
   const swiss = phase === "qualifying" && event.format.startsWith("swiss");
   return `<section class="panel"><h2>${title}</h2>
-    <div class="table-wrap"><table class="host-table" aria-label="${title}">
+    <div class="table-wrap host-table-scroll" tabindex="0" role="region" aria-label="${title}"><table class="host-table${swiss ? " host-table--swiss" : ""}">
       <thead><tr><th scope="col">Rank</th><th scope="col">Player</th><th scope="col">W</th>
         <th scope="col">L</th><th scope="col">Byes</th>${swiss ? '<th scope="col">Opponent wins</th>' : ""}
         <th scope="col">Point diff.</th></tr></thead>
@@ -449,40 +449,104 @@ function standingsTable(event, title, phase) {
   </section>`;
 }
 
-function bracket(event, queued) {
-  const queuedIds = new Set(queued.map((match) => match.id));
+function bracket(event, queued, selectedRound) {
   const rounds = new Map();
   for (const match of event.matches) {
-    const name = `${match.phase === "cut" ? "Top Cut · " : ""}${match.lane} · Round ${match.round}`;
-    if (!rounds.has(name)) rounds.set(name, []);
-    rounds.get(name).push(match);
+    const key = `${match.phase}-${match.round}`;
+    if (!rounds.has(key)) {
+      const label = `${match.phase === "cut" ? "Top Cut" : match.lane} · Round ${match.round}`;
+      rounds.set(key, { key, label, matches: [] });
+    }
+    rounds.get(key).matches.push(match);
   }
-  return `<section class="panel"><h2>${event.format === "robin" ? "Schedule" : "Bracket"}</h2>
-    <div class="host-bracket" tabindex="0" aria-label="Tournament rounds">${[...rounds].map(([round, matches]) => `
-      <section class="host-round"><h3>${esc(round)}</h3>
-      <ul>${matches.map((match) => `
-        <li>
-          <span>${match.b === null ? `${esc(event.players[match.a])} · Bye`
-            : match.table !== null || match.winner !== null ? sidesLabel(event, match)
-              : `${esc(event.players[match.a])} vs ${esc(event.players[match.b])}`}</span>
-          <small class="muted">${match.b === null ? "" : match.winner !== null
-            ? `${matchSides(match).map(({ scoreIndex }) => [match.scoreA, match.scoreB][scoreIndex]).join("–")} · ${esc(event.players[match.winner])} wins${match.playedAtStadium ? ` · Stadium ${match.playedAtStadium}` : ""}`
-            : match.table !== null ? `Stadium ${match.table}` : queuedIds.has(match.id) ? "Queued" : "Upcoming"}</small>
-        </li>`).join("")}</ul></section>`).join("")}</div>
+  const items = [...rounds.values()];
+  const current = queued[0] ?? event.matches.at(-1);
+  const currentKey = current && `${current.phase}-${current.round}`;
+  const active = items.find(({ key }) => key === (selectedRound ?? currentKey)) ?? items[0];
+  const title = event.format === "robin" ? "Schedule" : "Bracket";
+  if (!active) return `<section class="panel"><h2>${title}</h2><p class="muted">No matches scheduled.</p></section>`;
+  const queuedIds = new Set(queued.map(({ id }) => id));
+  return `<section class="panel host-bracket">
+    <div class="host-section-head"><h2>${title}</h2>
+      <div class="host-round-controls">
+        <button type="button" class="btn btn-ghost" data-round-step="-1" aria-label="Previous round">‹</button>
+        <select aria-label="Bracket round" data-round-select data-current-round="${currentKey ?? ""}" data-follow-current="${selectedRound === undefined}">
+          ${items.map(({ key, label }) => `<option value="${key}" ${key === active.key ? "selected" : ""}>
+            ${esc(label)}${key === currentKey && queued.length ? " (current)" : ""}
+          </option>`).join("")}
+        </select>
+        <button type="button" class="btn btn-ghost" data-round-step="1" aria-label="Next round">›</button>
+      </div>
+    </div>
+    ${items.map(({ key, label, matches }) => `<section class="host-round" data-round="${key}" ${key === active.key ? "" : "hidden"}>
+      <h3>${esc(label)}</h3>
+      <ul>${matches.map((match) => bracketMatch(event, match, queuedIds)).join("")}</ul>
+    </section>`).join("")}
   </section>`;
 }
 
+function bracketMatch(event, match, queuedIds) {
+  if (match.b === null) {
+    return `<li class="host-match"><div class="host-match-player"><strong>${esc(event.players[match.a])}</strong></div>
+      <small class="muted">Bye</small></li>`;
+  }
+  const finished = match.winner !== null;
+  const showSides = finished || match.table !== null;
+  const scores = [match.scoreA, match.scoreB];
+  const players = showSides ? matchSides(match) : [{ player: match.a }, { player: match.b }];
+  const status = finished ? `${esc(event.players[match.winner])} wins${match.playedAtStadium ? ` · Stadium ${match.playedAtStadium}` : ""}`
+    : match.table !== null ? `Stadium ${match.table}` : queuedIds.has(match.id) ? "Queued" : "Upcoming";
+  return `<li class="host-match">
+    ${players.map(({ label, player, scoreIndex }) => `
+      <div class="host-match-player${player === match.winner ? " is-winner" : ""}">
+        ${label ? `<span class="host-side" aria-label="${label} side">${label}</span>` : ""}
+        <strong>${esc(event.players[player])}</strong>
+        ${finished ? `<span class="host-match-points">${scores[scoreIndex]}</span>` : ""}
+      </div>`).join("")}
+    <small class="muted">${status}</small>
+  </li>`;
+}
+
+function bindBracket(main) {
+  const select = main.querySelector("[data-round-select]");
+  if (!select) return;
+  const rounds = main.querySelectorAll("[data-round]");
+  const previous = main.querySelector('[data-round-step="-1"]');
+  const next = main.querySelector('[data-round-step="1"]');
+  function showRound() {
+    for (const round of rounds) round.hidden = round.dataset.round !== select.value;
+    previous.disabled = select.selectedIndex === 0;
+    next.disabled = select.selectedIndex === select.options.length - 1;
+  }
+  select.onchange = () => {
+    select.dataset.followCurrent = String(select.value === select.dataset.currentRound);
+    showRound();
+  };
+  for (const [button, direction] of [[previous, -1], [next, 1]]) {
+    button.onclick = () => {
+      select.selectedIndex += direction;
+      select.onchange();
+      if (button.disabled) select.focus();
+    };
+  }
+  showRound();
+}
+
 function renderEvent(main, event, { back, editStadiums, score, mutate, toast }) {
+  const existing = main.querySelector("[data-host-event]");
+  const round = existing?.dataset.hostEvent === event.id
+    ? existing.querySelector('[data-round-select][data-follow-current="false"]')?.value
+    : undefined;
   const queued = queue(event);
   const occupied = new Set(queued.map((match) => match.table));
   const stations = stadiums(event);
   const free = stations.filter(({ number }) => !occupied.has(number));
   const phase = event.phase === "cut" ? "Top Cut" : event.phase === "elimination" ? "Elimination" : "Qualifying";
   main.innerHTML = `
-    <div class="view-head"><div><h1>${esc(event.name)}</h1>
+    <div class="view-head host-event-head"><div><h1>${esc(event.name)}</h1>
       <p class="muted">${FORMATS[event.format]} · ${phase} · First to ${event.target} points</p>
     </div><button type="button" class="btn btn-ghost" data-back>All hosted tournaments</button></div>
-    <div class="host-layout">
+    <div class="host-layout" data-host-event="${esc(event.id)}">
       ${event.champion === null ? "" : `<section class="panel"><h2>Champion</h2><p>${esc(event.players[event.champion])}</p></section>`}
       <section class="panel">
         <div class="host-section-head"><h2>Stadiums</h2>
@@ -502,7 +566,7 @@ function renderEvent(main, event, { back, editStadiums, score, mutate, toast }) 
               : sidesLabel(event, match)}</strong>
             <p class="muted">${match.lane} · Round ${match.round}${match.table === null ? ""
               : ` · ${esc(stadiumLabel(stations[match.table - 1]))}`}</p></div>
-            ${match.table !== null ? `<div class="head-actions">
+            ${match.table !== null ? `<div class="head-actions host-queue-actions">
               <button type="button" class="btn btn-ghost" data-swap="${match.id}">Swap sides</button>
               <button type="button" class="btn btn-ghost" data-release="${match.id}">Return to queue</button>
               <button type="button" class="btn btn-primary" data-score="${match.id}">Score match</button>
@@ -519,8 +583,9 @@ function renderEvent(main, event, { back, editStadiums, score, mutate, toast }) 
       </section>
       ${standingsTable(event, event.champion === null ? "Live standings" : "Final standings", event.phase)}
       ${event.phase === "cut" ? standingsTable(event, "Qualifying standings", "qualifying") : ""}
-      ${bracket(event, queued)}
+      ${bracket(event, queued, round)}
     </div>`;
+  bindBracket(main);
   main.querySelector("[data-back]").onclick = back;
   main.querySelector("[data-edit-stadiums]").onclick = editStadiums;
   async function runQueueAction(button, update) {
