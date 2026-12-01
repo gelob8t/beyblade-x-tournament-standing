@@ -6,6 +6,7 @@ import {
   startRegistration, watchRegistrations, lineupPhase, updateLineupPhase, readMatchLineups,
   listMyTournamentEntries, watchMyTournamentEntries, setPlayerCheckIn, getMyLineup, saveMyLineup,
 } from "./tournament-registration.js";
+import { mountHostPassCheckIn } from "./check-in.js";
 import {
   FORMATS, DEFAULT_POINTS, FINISH_LABELS, standings, queue,
   MAX_STADIUMS, OFFICIAL_ROLES, stadiums, configureStadiums, matchSides,
@@ -522,6 +523,20 @@ function renderRegistration(main, event, { back, toast, getFriendCards }) {
         <h2>Players <span data-count></span></h2>
         <p data-roster-status class="muted">Loading roster…</p>
         <p class="muted" data-check-in-count></p>
+        <details class="check-in-tools" data-pass-tools>
+          <summary>Check in with a pass</summary>
+          <div class="entry-form">
+            <div class="form-actions"><button type="button" class="btn btn-ghost" data-camera>Scan QR pass</button></div>
+            <video class="check-in-preview" aria-label="Check-in camera preview" muted playsinline hidden></video>
+            <p class="muted" role="status"></p>
+            <form class="entry-form">
+              <label class="field"><span>Check-in code</span>
+                <input name="pass" maxlength="16" required autocomplete="off" autocapitalize="characters" spellcheck="false">
+              </label>
+              <div class="form-actions"><button class="btn btn-primary">Check in</button></div>
+            </form>
+          </div>
+        </details>
         <ol data-roster></ol>
         <form class="entry-form" data-add-player>
           <label class="field"><span>Blader name</span>
@@ -556,6 +571,7 @@ function renderRegistration(main, event, { back, toast, getFriendCards }) {
     bindCopy("[data-copy-link]", "[data-link]", "Invite link copied.");
   }
 
+  const stopPassCheckIn = mountHostPassCheckIn(main.querySelector("[data-pass-tools]"), code);
   const roster = main.querySelector("[data-roster]");
   const count = main.querySelector("[data-count]");
   const status = main.querySelector("[data-roster-status]");
@@ -673,7 +689,10 @@ function renderRegistration(main, event, { back, toast, getFriendCards }) {
       renderStartButton();
     }
   };
-  return stop;
+  return () => {
+    stopPassCheckIn();
+    stop();
+  };
 }
 
 function stadiumLabel(stadium) {
