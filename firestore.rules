@@ -13,6 +13,68 @@ service cloud.firestore {
       allow read, write: if signedIn() && request.auth.uid == userId;
     }
 
+
+    // ---- hosted tournament registration ----------------------------
+    function tournamentInvitePath(code) {
+      return /databases/$(database)/documents/tournamentInvites/$(code);
+    }
+    function tournamentPlayerPath(code, playerUid) {
+      return /databases/$(database)/documents/tournamentInvites/$(code)/players/$(playerUid);
+    }
+    function tournamentHost(code) {
+      return signedIn() && get(tournamentInvitePath(code)).data.ownerUid == request.auth.uid;
+    }
+
+    match /tournamentInvites/{code} {
+      // The code is a bearer invite. Knowing it exposes only registration metadata.
+      allow get: if signedIn() && (
+        resource == null || resource.data.ownerUid == request.auth.uid || resource.data.inviteOnly
+      );
+
+      allow create: if signedIn()
+        && code.matches('[A-HJ-NP-Z2-9]{12}')
+        && request.resource.data.keys().hasOnly(['ownerUid', 'name', 'inviteOnly', 'open', 'count'])
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 100
+        && request.resource.data.inviteOnly is bool
+        && request.resource.data.open == true
+        && request.resource.data.count is int && request.resource.data.count >= 0
+        && request.resource.data.count <= 32;
+
+      allow update: if signedIn() && resource.data.open && (
+        (resource.data.ownerUid == request.auth.uid && (
+          (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['open'])
+            && request.resource.data.open == false)
+          || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['count'])
+            && request.resource.data.count == resource.data.count + 1
+            && request.resource.data.count <= 32)
+        ))
+        || (resource.data.inviteOnly
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['count'])
+          && request.resource.data.count == resource.data.count + 1
+          && request.resource.data.count <= 32
+          && !exists(tournamentPlayerPath(code, request.auth.uid))
+          && existsAfter(tournamentPlayerPath(code, request.auth.uid)))
+      );
+
+      match /players/{playerUid} {
+        allow get: if signedIn() && (playerUid == request.auth.uid || tournamentHost(code));
+        allow list: if tournamentHost(code);
+        allow create: if signedIn()
+          && request.resource.data.keys().hasOnly(['name', 'createdAt'])
+          && request.resource.data.name is string
+          && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 80
+          && request.resource.data.createdAt == request.time
+          && get(tournamentInvitePath(code)).data.open
+          && (tournamentHost(code)
+            || (get(tournamentInvitePath(code)).data.inviteOnly && playerUid == request.auth.uid))
+          && getAfter(tournamentInvitePath(code)).data.open
+          && getAfter(tournamentInvitePath(code)).data.count == get(tournamentInvitePath(code)).data.count + 1
+          && getAfter(tournamentInvitePath(code)).data.count <= 32;
+      }
+    }
+
     // ---- friends -------------------------------------------------
     // Public card: name, photo, region, team, aggregate record. Any
     // signed-in user can read one; you only write your own.

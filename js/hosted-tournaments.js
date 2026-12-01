@@ -1,14 +1,17 @@
 import {
   auth, db, collection, doc, onSnapshot, orderBy, query, runTransaction,
 } from "./firebase.js";
-import { create } from "./store.js";
 import {
-  FORMATS, DEFAULT_POINTS, FINISH_LABELS, createTournament, standings, queue,
+  HOSTED_COLLECTION, addAccount, createRegistration, getInviteName, joinRegistration,
+  startRegistration, watchRegistrations,
+} from "./tournament-registration.js";
+import {
+  FORMATS, DEFAULT_POINTS, FINISH_LABELS, standings, queue,
   MAX_STADIUMS, OFFICIAL_ROLES, stadiums, configureStadiums, matchSides,
   changeTable, swapSides, tally, recordResult,
 } from "./tournament.js";
 
-const COLLECTION = "hostedTournaments";
+let unsubscribeRoster;
 let unsubscribe;
 let activeOwner;
 let activeMain;
@@ -24,6 +27,8 @@ function esc(value) {
 }
 
 export function leaveHostedTournaments() {
+  unsubscribeRoster?.();
+  unsubscribeRoster = null;
   unsubscribe?.();
   unsubscribe = null;
   activeMain = null;
@@ -41,11 +46,20 @@ export function renderHostedTournaments(main, { modal, toast }) {
   activeMain = main;
   loading = true;
   loadError = "";
-  const source = query(collection(db, "users", owner, COLLECTION), orderBy("createdAt", "desc"));
+  const source = query(collection(db, "users", owner, HOSTED_COLLECTION), orderBy("createdAt", "desc"));
 
   function draw() {
     if (activeMain !== main || activeOwner !== owner) return;
+    unsubscribeRoster?.();
+    unsubscribeRoster = null;
     const event = events.find(({ id }) => id === currentId);
+    if (event?.draft) {
+      unsubscribeRoster = renderRegistration(main, event, {
+        back() { currentId = null; draw(); },
+        toast,
+      });
+      return;
+    }
     if (event) {
       renderEvent(main, event, {
         back() { currentId = null; draw(); },
@@ -58,7 +72,10 @@ export function renderHostedTournaments(main, { modal, toast }) {
     }
     main.innerHTML = `
       <div class="view-head"><h1>Host Tournaments</h1>
-        <button type="button" class="btn btn-primary" data-create>+ Create tournament</button>
+        <div class="head-actions">
+          <button type="button" class="btn btn-ghost" data-join>Join tournament</button>
+          <button type="button" class="btn btn-primary" data-create>+ Create tournament</button>
+        </div>
       </div>
       ${loading ? '<p class="empty">Loading tournaments…</p>' : ""}
       ${loadError ? `<p class="empty" role="alert">${esc(loadError)}</p>` : ""}
@@ -67,10 +84,11 @@ export function renderHostedTournaments(main, { modal, toast }) {
         <article class="card">
           <div class="card-main">
             <h3>${esc(event.name)}</h3>
-            <p class="muted">${FORMATS[event.format]} · ${event.players.length} players · ${event.champion === null ? "In progress" : "Complete"}</p>
+            <p class="muted">${FORMATS[event.format]} · ${event.draft ? "Registration" : `${event.players.length} players · ${event.champion === null ? "In progress" : "Complete"}`}</p>
           </div>
           <button type="button" class="btn btn-ghost" data-event="${esc(event.id)}">Open</button>
         </article>`).join("")}</div>`;
+    main.querySelector("[data-join]").onclick = () => openJoinTournament(modal);
     main.querySelector("[data-create]").onclick = () => openSetup(modal, toast, (id) => {
       if (activeMain !== main || auth.currentUser?.uid !== owner) return;
       currentId = id;
@@ -84,7 +102,7 @@ export function renderHostedTournaments(main, { modal, toast }) {
   async function mutate(eventId, update) {
     if (auth.currentUser?.uid !== owner) throw new Error("Sign in again to update this tournament.");
     if (!navigator.onLine) throw new Error("Connect to the internet to update this tournament.");
-    const ref = doc(db, "users", owner, COLLECTION, eventId);
+    const ref = doc(db, "users", owner, HOSTED_COLLECTION, eventId);
     await runTransaction(db, async (transaction) => {
       const snap = await transaction.get(ref);
       if (!snap.exists()) throw new Error("Tournament unavailable.");
@@ -120,8 +138,12 @@ function openSetup(modal, toast, onCreate) {
     <label class="field"><span>Format</span><select name="format">
       ${Object.entries(FORMATS).map(([id, label]) => `<option value="${id}">${label}</option>`).join("")}
     </select></label>
-    <label class="field"><span>Players in seed order, one per line</span>
-      <textarea name="players" rows="5" maxlength="2624" required></textarea>
+    <label class="field"><span>Registration</span><select name="registration">
+      <option value="host">Host adds players</option>
+      <option value="invite">Invite only</option>
+    </select></label>
+    <label class="field"><span>Guest players without accounts (optional, one per line)</span>
+      <textarea name="players" rows="4" maxlength="2624"></textarea>
     </label>
     <div class="host-fields">
       ${numberField("rounds", "Swiss rounds", 3, 32)}
@@ -135,24 +157,16 @@ function openSetup(modal, toast, onCreate) {
       ${Object.keys(DEFAULT_POINTS).map((id) => numberField(id, FINISH_LABELS[id], DEFAULT_POINTS[id], 9)).join("")}
     </fieldset>
     <p class="muted" role="alert" data-error hidden></p>
-    <div class="form-actions"><button class="btn btn-primary">Start tournament</button></div>`;
+    <div class="form-actions"><button class="btn btn-primary">Create tournament</button></div>`;
 
   const { format, rounds, cut, players } = form.elements;
-  let preferredRounds = Number(rounds.value);
-  rounds.oninput = () => { preferredRounds = Number(rounds.value); };
   function updateOptions() {
     rounds.disabled = !format.value.startsWith("swiss");
     cut.disabled = !format.value.endsWith("-cut");
     rounds.closest("label").hidden = rounds.disabled;
     cut.closest("label").hidden = cut.disabled;
-    const count = players.value.split("\n").filter((name) => name.trim()).length;
-    rounds.max = count >= 2 ? count - (count % 2 === 0 ? 1 : 0) : 32;
-    rounds.value = Math.min(preferredRounds, Number(rounds.max));
-    for (const option of cut.options) option.disabled = Number(option.value) > count;
-    if (cut.selectedOptions[0]?.disabled && count >= 2) cut.value = "2";
   }
   format.onchange = updateOptions;
-  players.oninput = updateOptions;
   updateOptions();
 
   form.onsubmit = async (e) => {
@@ -162,21 +176,19 @@ function openSetup(modal, toast, onCreate) {
     error.hidden = true;
     button.disabled = true;
     try {
-      if (!navigator.onLine) throw new Error("Connect to the internet to start a tournament.");
       const data = new FormData(form);
-      const event = createTournament({
-        name: data.get("name"), format: format.value, names: players.value.split("\n"),
+      const settings = {
+        name: data.get("name"), format: format.value,
         rounds: Number(data.get("rounds")), cut: Number(data.get("cut")),
         target: Number(data.get("target")), tables: Number(data.get("tables")),
         points: Object.fromEntries(Object.keys(DEFAULT_POINTS).map((id) => [id, Number(data.get(id))])),
-      });
-      // Ignore the success callback if the user has since opened another dialog.
-      const id = await create(COLLECTION, event);
+      };
+      const id = await createRegistration(settings, players.value.split("\n"), data.get("registration") === "invite");
       if (form.isConnected && !form.closest("[hidden]")) {
         modal.close();
         onCreate(id);
       }
-      toast("Tournament started.");
+      toast("Tournament created.");
     } catch (err) {
       error.textContent = err.message;
       error.hidden = false;
@@ -185,6 +197,168 @@ function openSetup(modal, toast, onCreate) {
     }
   };
   modal.open("Create tournament", form);
+}
+
+export function openJoinTournament(modal, inviteCode = "") {
+  const form = document.createElement("form");
+  form.className = "entry-form";
+  form.innerHTML = `
+    ${inviteCode ? '<p data-invite-name>Checking tournament invitation…</p>' : `
+      <label class="field"><span>Tournament invite code</span>
+        <input name="code" maxlength="12" required autocomplete="off" autocapitalize="characters">
+      </label>`}
+    <p role="alert" class="muted" data-error hidden></p>
+    <div class="form-actions"><button class="btn btn-primary">Join tournament</button></div>`;
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const button = form.querySelector("button");
+    const error = form.querySelector("[data-error]");
+    button.disabled = true;
+    error.hidden = true;
+    try {
+      const result = await joinRegistration(inviteCode || form.elements.code.value);
+      if (inviteCode) {
+        const url = new URL(location.href);
+        if (url.searchParams.get("tournament") === inviteCode) {
+          url.searchParams.delete("tournament");
+          history.replaceState(history.state, "", url);
+        }
+      }
+      if (!form.isConnected || form.closest("[hidden]")) return;
+      const message = document.createElement("p");
+      message.textContent = result.joined ? `You joined ${result.name}.` : `You’re already registered for ${result.name}.`;
+      modal.open("Tournament registration", message);
+    } catch (err) {
+      error.textContent = err.message;
+      error.hidden = false;
+    } finally {
+      button.disabled = false;
+    }
+  };
+  modal.open("Join tournament", form);
+  if (inviteCode) {
+    const button = form.querySelector("button");
+    const description = form.querySelector("[data-invite-name]");
+    button.disabled = true;
+    getInviteName(inviteCode).then((name) => {
+      description.textContent = `Register for ${name} with your signed-in account.`;
+      button.disabled = false;
+    }).catch((err) => {
+      description.textContent = err.message;
+    });
+  }
+}
+
+function renderRegistration(main, event, { back, toast }) {
+  main.innerHTML = `
+    <div class="view-head"><div><h1>${esc(event.name)}</h1>
+      <p class="muted">${FORMATS[event.format]} · Registration</p></div>
+      <button type="button" class="btn btn-ghost" data-back>All hosted tournaments</button>
+    </div>
+    <div class="host-layout">
+      ${event.inviteOnly ? `<section class="panel entry-form"><h2>Invite only</h2>
+        <label class="field"><span>Invite code</span><input data-code readonly value="${esc(event.registrationCode)}"></label>
+        <label class="field"><span>Invite link</span><input data-link readonly></label>
+        <div class="head-actions">
+          <button type="button" class="btn btn-ghost" data-copy-code>Copy code</button>
+          <button type="button" class="btn btn-ghost" data-copy-link>Copy link</button>
+        </div>
+      </section>` : ""}
+      <section class="panel entry-form">
+        <h2>Players <span data-count></span></h2>
+        <p data-roster-status class="muted">Loading roster…</p>
+        <ol data-roster></ol>
+        <form class="entry-form" data-add-player>
+          <label class="field"><span>Player’s friend code</span>
+            <input name="friendCode" maxlength="6" required autocomplete="off" autocapitalize="characters">
+          </label>
+          <div class="form-actions"><button class="btn btn-ghost">Add account</button></div>
+        </form>
+        <p role="alert" class="muted" data-error hidden></p>
+        <div class="form-actions"><button type="button" class="btn btn-primary" data-start disabled>Start tournament</button></div>
+      </section>
+    </div>`;
+
+  main.querySelector("[data-back]").onclick = back;
+  const code = event.registrationCode;
+  if (event.inviteOnly) {
+    const link = new URL(location.pathname, location.origin);
+    link.searchParams.set("tournament", code);
+    main.querySelector("[data-link]").value = link.href;
+    const bindCopy = (button, input, message) => {
+      main.querySelector(button).onclick = async () => {
+        const field = main.querySelector(input);
+        try {
+          await navigator.clipboard.writeText(field.value);
+          toast(message);
+        } catch {
+          field.select();
+        }
+      };
+    };
+    bindCopy("[data-copy-code]", "[data-code]", "Invite code copied.");
+    bindCopy("[data-copy-link]", "[data-link]", "Invite link copied.");
+  }
+
+  const roster = main.querySelector("[data-roster]");
+  const count = main.querySelector("[data-count]");
+  const status = main.querySelector("[data-roster-status]");
+  const start = main.querySelector("[data-start]");
+  const form = main.querySelector("[data-add-player]");
+  const error = main.querySelector("[data-error]");
+  let starting = false;
+  let playerCount = 0;
+  const needed = event.format.endsWith("-cut") ? event.settings.cut : 2;
+  function renderStartButton() {
+    start.disabled = starting || playerCount < needed;
+  }
+  const stop = watchRegistrations(code, (players) => {
+    const names = [...event.names, ...players.map((player) => player.name)];
+    roster.innerHTML = names.map((name) => `<li>${esc(name)}</li>`).join("");
+    playerCount = names.length;
+    count.textContent = `(${playerCount}/32)`;
+    status.textContent = playerCount < needed ? `Add at least ${needed} players to start.` : "";
+    status.hidden = playerCount >= needed;
+    renderStartButton();
+  }, () => {
+    status.hidden = false;
+    status.textContent = "Could not load the roster.";
+    playerCount = 0;
+    renderStartButton();
+  });
+
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const button = form.querySelector("button");
+    button.disabled = true;
+    error.hidden = true;
+    try {
+      const result = await addAccount(code, form.elements.friendCode.value);
+      form.reset();
+      toast(result.joined ? "Player added." : "That player is already registered.");
+    } catch (err) {
+      error.textContent = err.message;
+      error.hidden = false;
+    } finally {
+      button.disabled = false;
+    }
+  };
+  start.onclick = async () => {
+    starting = true;
+    renderStartButton();
+    error.hidden = true;
+    try {
+      await startRegistration(event);
+      toast("Tournament started.");
+    } catch (err) {
+      error.textContent = err.message;
+      error.hidden = false;
+    } finally {
+      starting = false;
+      renderStartButton();
+    }
+  };
+  return stop;
 }
 
 function stadiumLabel(stadium) {
