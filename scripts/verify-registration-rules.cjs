@@ -74,6 +74,14 @@ async function verifyRules() {
     await assertFails(updateDoc(lineupPlayer, { lineup }));
     await assertFails(updateDoc(lineupInvite, { lineupPhase: "qualifying" }));
 
+    const checkedInRow = player(host, "guest", privateCode);
+    await assertFails(updateDoc(player(guest, "guest", privateCode), { checkedInAt: serverTimestamp() }));
+    await assertSucceeds(updateDoc(checkedInRow, { checkedInAt: serverTimestamp() }));
+    await assertSucceeds(updateDoc(checkedInRow, { checkedInAt: null }));
+    await assertFails(updateDoc(checkedInRow, { checkedInAt: serverTimestamp(), name: "Updated" }));
+    await assertSucceeds(updateDoc(invite(host, privateCode), { open: false }));
+    await assertFails(updateDoc(checkedInRow, { checkedInAt: serverTimestamp() }));
+
     const directory = (db) => collection(db, "bladerDirectory");
     const profile = { name: "Casey", searchName: "casey", region: "Manila" };
     await assertSucceeds(setDoc(doc(directory(guest), "guest"), profile));
@@ -114,13 +122,13 @@ async function verifyRules() {
     console.log("Team owner roster rules passed.");
 
     const hosted = doc(host, "users", "host", "hostedTournaments", "event");
-    await setDoc(hosted, { playerUids: [null, "guest"], matches: [{ a: 0, b: 1, table: null, winner: null }] });
+    await setDoc(hosted, { name: "Summer Open", players: ["Host Player", "Guest"], playerUids: [null, "guest"], matches: [{ a: 0, b: 1, table: null, winner: null }] });
     const call = (db, uid) => doc(db, "matchCalls", uid, "items", "host_event_0");
-    const notice = { ownerUid: "host", eventId: "event", matchId: 0, stadium: 2, createdAt: serverTimestamp() };
+    const notice = { ownerUid: "host", eventId: "event", matchId: 0, stadium: 2, eventName: "Summer Open", opponent: "Host Player", round: 1, createdAt: serverTimestamp() };
     await assertFails(setDoc(call(host, "guest"), notice));
     const sendCall = (uid) => {
       const batch = writeBatch(host);
-      batch.update(hosted, { matches: [{ a: 0, b: 1, table: 2, winner: null }] });
+      batch.update(hosted, { matches: [{ a: 0, b: 1, table: 2, winner: null, round: 1 }] });
       batch.set(call(host, uid), notice);
       return batch.commit();
     };
@@ -129,6 +137,8 @@ async function verifyRules() {
     const delivered = await assertSucceeds(getDoc(call(guest, "guest")));
     if (delivered.data().stadium !== 2) throw new Error("Wrong stadium in match call.");
     await assertFails(getDoc(call(other, "guest")));
+    await assertFails(deleteDoc(call(guest, "guest")));
+    await assertSucceeds(deleteDoc(call(host, "guest")));
     const assignment = (db) => doc(db, "judgeAssignments", "guest", "stadiums", "host_event_2");
     const share = {
       ownerUid: "host", eventId: "event", stadium: 2, stadiumKey: "2",

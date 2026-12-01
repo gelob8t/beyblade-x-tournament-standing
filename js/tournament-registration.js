@@ -1,6 +1,6 @@
 import {
   auth, db, collection, doc, getDoc, getDocs, onSnapshot, orderBy, query, where, limit,
-  runTransaction, serverTimestamp, writeBatch,
+  runTransaction, serverTimestamp, updateDoc, writeBatch,
 } from "./firebase.js";
 import { MAX_PLAYERS, normalizeManualPlayers, buildRegisteredTournament, validateTournamentLineup } from "./tournament.js";
 
@@ -196,6 +196,15 @@ export async function listMyTournamentEntries() {
 export function watchMyTournamentEntries(onChange, onError) {
   return onSnapshot(collection(db, "users", auth.currentUser.uid, "tournamentEntries"),
     (snapshot) => onChange(tournamentEntries(snapshot)), onError);
+}
+
+export function watchTournamentRegistration(code, onChange, onError) {
+  return onSnapshot(inviteRef(code), (snapshot) => onChange(snapshot.data()), onError);
+}
+
+export function setPlayerCheckIn(code, playerUid, checkedIn) {
+  signedInUser();
+  return updateDoc(doc(rosterRef(code), playerUid), { checkedInAt: checkedIn ? serverTimestamp() : null });
 }
 
 export async function getMyLineup(code) {

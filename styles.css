@@ -1173,3 +1173,10 @@ fieldset.host-fields { border: 1px solid var(--line); border-radius: 8px; }
   .host-console-summary { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .host-console-live { grid-template-columns: minmax(0, 2fr) minmax(17rem, 1fr); align-items: start; }
 }
+
+.host-check-in-row {
+  padding-block: .35rem;
+}
+.host-check-in-row .field--check {
+  display: inline-flex; margin-inline-start: .65rem;
+}

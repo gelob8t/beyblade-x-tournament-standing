@@ -94,6 +94,10 @@ service cloud.firestore {
           && validLineup()
           && (!('deckRules' in getAfter(tournamentInvitePath(code)).data)
             || request.resource.data.lineup.size() == getAfter(tournamentInvitePath(code)).data.deckRules.size);
+        allow update: if tournamentHost(code)
+          && get(tournamentInvitePath(code)).data.open
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['checkedInAt'])
+          && (request.resource.data.checkedInAt == null || request.resource.data.checkedInAt == request.time);
         allow create: if signedIn()
           && request.resource.data.keys().hasOnly(['name', 'createdAt'])
           && request.resource.data.name is string
@@ -164,19 +168,25 @@ service cloud.firestore {
         let eventPath = /databases/$(database)/documents/users/$(request.auth.uid)/hostedTournaments/$(notice.eventId);
         let event = getAfter(eventPath).data;
         let called = event.matches[notice.matchId];
-        return notice.keys().hasOnly(['ownerUid', 'eventId', 'matchId', 'stadium', 'createdAt'])
+        return notice.keys().hasOnly(['ownerUid', 'eventId', 'matchId', 'stadium', 'createdAt', 'eventName', 'opponent', 'round'])
           && notice.ownerUid == request.auth.uid
           && notice.createdAt == request.time
           && notice.stadium is int && notice.stadium > 0
           && called.table == notice.stadium && called.winner == null
           && get(eventPath).data.matches[notice.matchId].table == null
-          && (event.playerUids[called.a] == playerUid || event.playerUids[called.b] == playerUid);
+          && (event.playerUids[called.a] == playerUid || event.playerUids[called.b] == playerUid)
+          && (!('eventName' in notice) || (
+            notice.eventName == event.name && notice.round == called.round
+            && ((event.playerUids[called.a] == playerUid && notice.opponent == event.players[called.b])
+              || (event.playerUids[called.b] == playerUid && notice.opponent == event.players[called.a]))
+          ));
       }
       allow create, update: if signedIn()
         && request.resource.data.eventId is string
         && request.resource.data.matchId is int && request.resource.data.matchId >= 0
         && validCall()
         && (resource == null || resource.data.ownerUid == request.auth.uid);
+      allow delete: if signedIn() && (resource == null || resource.data.ownerUid == request.auth.uid);
     }
 
     // ---- friends -------------------------------------------------

@@ -19,6 +19,7 @@ import * as catalog from "./catalog.js";
 import * as challonge from "./challonge.js";
 import * as sharecard from "./sharecard.js";
 import * as decks from "./decks.js";
+import { watchMyTournamentEntries, watchTournamentRegistration } from "./tournament-registration.js";
 import { renderHostedTournaments, leaveHostedTournaments, mountHostedTournamentList, mountJoinedTournamentList, openPlayerLineup, openJoinTournament } from "./hosted-tournaments.js";
 import {
   FINISHES, finishLabel, finishPts,
@@ -1006,8 +1007,12 @@ function tournamentDecks() {
 }
 
 let stopTournamentLists;
+let stopDashboardEvents;
+let dashboardCalls = [];
 
 function render(hostedEventId) {
+  stopDashboardEvents?.();
+  stopDashboardEvents = undefined;
   stopTournamentLists?.();
   stopTournamentLists = undefined;
   const main = $("#main");
@@ -1032,6 +1037,71 @@ function render(hostedEventId) {
 // ---------------------------------------------------------------------------
 // Dashboard
 // ---------------------------------------------------------------------------
+function updateDashboardCalls() {
+  const panel = $("#dashboard-match-calls");
+  if (!panel) return;
+  panel.innerHTML = dashboardCalls.length ? `<div class="card-list">${dashboardCalls.map((call) => `
+    <article class="card">
+      <div class="card-main">
+        <h3>Stadium ${esc(call.stadium)}</h3>
+        <p class="muted">${esc(call.eventName)} · Round ${esc(call.round)} · vs ${esc(call.opponent)}</p>
+      </div>
+      <span class="chip chip--accent">Called</span>
+    </article>`).join("")}</div>` : '<p class="muted">No active stadium calls.</p>';
+}
+
+function mountDashboardEvents(panel) {
+  const events = new Map();
+  const subscriptions = new Map();
+  const ready = new Set();
+  let renderPending = false;
+  const draw = () => {
+    if (ready.size < subscriptions.size) return;
+    const joined = [...events.values()].filter(({ open }) => open);
+    panel.innerHTML = joined.length ? `<div class="card-list">${joined.map(({ name, code }) => `
+      <article class="card"><div class="card-main"><h3>${esc(name)}</h3><p class="muted">Registration open</p></div>
+        <button type="button" class="btn btn-ghost btn-sm" data-event-lineup="${esc(code)}">View lineup</button></article>
+    `).join("")}</div>` : '<p class="muted">No upcoming joined events.</p>';
+    for (const button of panel.querySelectorAll("[data-event-lineup]")) {
+      button.onclick = () => openPlayerLineup(modal, tournamentDecks(), button.dataset.eventLineup);
+    }
+  };
+  const paint = () => {
+    if (renderPending) return;
+    renderPending = true;
+    queueMicrotask(() => {
+      renderPending = false;
+      if (panel.isConnected) draw();
+    });
+  };
+  const stopEntries = watchMyTournamentEntries((entries) => {
+    const codes = new Set(entries.map(({ code }) => code));
+    for (const [code, stop] of subscriptions) {
+      if (codes.has(code)) continue;
+      stop();
+      subscriptions.delete(code);
+      ready.delete(code);
+      events.delete(code);
+    }
+    for (const { name, code } of entries) {
+      if (subscriptions.has(code)) continue;
+      subscriptions.set(code, watchTournamentRegistration(code, (lobby) => {
+        events.set(code, { name, code, open: lobby?.open });
+        ready.add(code);
+        paint();
+      }, () => {
+        ready.add(code);
+        paint();
+      }));
+    }
+    paint();
+  }, () => { panel.innerHTML = '<p class="muted" role="alert">Could not load joined events.</p>'; });
+  return () => {
+    stopEntries();
+    for (const stop of subscriptions.values()) stop();
+  };
+}
+
 function renderDashboard(main) {
   const { matches, tournaments, decks } = state;
   const played = matches.filter((m) => matchResult(m) !== "—");
@@ -1090,6 +1160,12 @@ function renderDashboard(main) {
       ${prof.mainBey ? `<div class="identity-main"><span>Main Bey</span><b>${esc(prof.mainBey)}</b></div>` : ""}
     </div>
 
+    <div class="panel-row">
+      <section class="panel"><h2>Next match</h2><div id="dashboard-match-calls" aria-live="polite"></div></section>
+      <section class="panel"><h2>Upcoming joined events</h2><div id="dashboard-upcoming-events">
+        <p class="muted" role="status">Loading joined events…</p></div></section>
+    </div>
+
     <div class="stat-grid">
       ${statCard("Match win rate", pct(wins, played.length) + "%", `${wins}W – ${losses}L`)}
       ${statCard("Game win rate", pct(gW, gW + gL) + "%", `${gW}W – ${gL}L games`)}
@@ -1112,6 +1188,9 @@ function renderDashboard(main) {
       </section>
       ${achvPanel(true)}`}
   `;
+
+  updateDashboardCalls();
+  stopDashboardEvents = mountDashboardEvents($("#dashboard-upcoming-events", main));
   wireFeedClicks(main);
   $("#share-stats").addEventListener("click", () => shareStatsCard());
   const gs = $("#go-stats");
@@ -4696,6 +4775,8 @@ function watchMatchCalls(uid) {
   const recent = query(collection(db, "matchCalls", uid, "items"), orderBy("createdAt", "desc"), limit(10));
   return onSnapshot(recent, (snapshot) => {
     if (auth.currentUser?.uid !== uid) return;
+    dashboardCalls = snapshot.docs.map((row) => row.data()).filter(({ eventName }) => Boolean(eventName));
+    updateDashboardCalls();
     const calls = snapshot.docChanges().flatMap(({ type, doc }) => {
       const { stadium, createdAt } = doc.data();
       const time = createdAt?.toMillis();
@@ -4714,6 +4795,8 @@ if (!isConfigured) {
 } else {
   onAuthStateChanged(auth, async (user) => {
     stopMatchCalls?.();
+    dashboardCalls = [];
+    updateDashboardCalls();
     stopMatchCalls = user ? watchMatchCalls(user.uid) : undefined;
     $("#app-loading").hidden = true;
     if (user) {
@@ -4745,6 +4828,8 @@ if (!isConfigured) {
       state.deckDraft = null;
       state.friendCards = {};
       leaveHostedTournaments();
+      stopDashboardEvents?.();
+      stopDashboardEvents = undefined;
       stopTournamentLists?.();
       stopTournamentLists = undefined;
       $("#shell").hidden = true;
