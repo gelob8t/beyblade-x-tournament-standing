@@ -9,7 +9,7 @@ import {
 import {
   FORMATS, DEFAULT_POINTS, FINISH_LABELS, standings, queue,
   MAX_STADIUMS, OFFICIAL_ROLES, stadiums, configureStadiums, matchSides,
-  changeTable, swapSides, tally, matchTarget, recordResult, validateTournamentLineup, tournamentGameStats,
+  changeTable, dispatchNextMatch, swapSides, tally, matchTarget, recordResult, validateTournamentLineup, tournamentGameStats,
 } from "./tournament.js";
 
 let unsubscribeRoster;
@@ -141,8 +141,12 @@ export function renderHostedTournaments(main, { modal, toast, decks = [], eventI
             return;
           }
           if (activeMain === main && currentId === event.id && auth.currentUser?.uid === owner) {
-            openScorer(event, match, modal, mutate, toast, lineups);
+            openScorer(event, match, modal, mutate, toast, lineups, dispatchAvailable);
           }
+        },
+        async setAutoDispatch(enabled) {
+          await mutate(event.id, (latest) => { latest.autoDispatch = enabled; });
+          if (enabled) await dispatchAvailable(event.id);
         },
         mutate,
         toast,
@@ -171,16 +175,19 @@ export function renderHostedTournaments(main, { modal, toast, decks = [], eventI
     bindHostedCards(main, (id) => { currentId = id; draw(); });
   }
 
-  async function mutate(eventId, update, calledMatch, result) {
+  async function mutate(eventId, update, manualCall, result, dispatch = false) {
     if (auth.currentUser?.uid !== owner) throw new Error("Sign in again to update this tournament.");
     if (!navigator.onLine) throw new Error("Connect to the internet to update this tournament.");
     const ref = doc(db, "users", owner, HOSTED_COLLECTION, eventId);
-    await runTransaction(db, async (transaction) => {
+    const outcome = await runTransaction(db, async (transaction) => {
       const snap = await transaction.get(ref);
       if (!snap.exists()) throw new Error("Tournament unavailable.");
       const event = snap.data();
       const previousPhase = lineupPhase(event);
-      update(event);
+      const call = dispatch ? dispatchNextMatch(event) : null;
+      if (dispatch && !call) return null;
+      if (!dispatch) update(event);
+      const calledMatch = call?.id ?? manualCall;
       if (event.deckRules && previousPhase === "qualifying" && event.phase === "cut") {
         // A qualifier with a bye may not have been called to a stadium yet.
         await Promise.all(queue(event).map((match) => readMatchLineups(transaction, event, match)));
@@ -206,7 +213,23 @@ export function renderHostedTournaments(main, { modal, toast, decks = [], eventI
           });
         }
       }
+      return call ? matchCall(event, event.matches[call.id], call.stadium) : event.autoDispatch;
     });
+    return outcome;
+  }
+
+  async function dispatchAvailable(eventId) {
+    for (let i = 0; i < MAX_STADIUMS; i++) {
+      try {
+        const message = await mutate(eventId, undefined, undefined, undefined, true);
+        if (!message) return;
+        toast(message);
+        if (voiceCalls && window.speechSynthesis && window.SpeechSynthesisUtterance) speakCall(message, toast);
+      } catch (error) {
+        toast("Could not automatically call the next match: " + error.message, "warn");
+        return;
+      }
+    }
   }
 
   draw();
@@ -777,7 +800,7 @@ function speakCall(message, toast) {
   }
 }
 
-function renderEvent(main, event, { back, editStadiums, editGuests, showStats, score, mutate, toast }) {
+function renderEvent(main, event, { back, editStadiums, editGuests, showStats, score, setAutoDispatch, mutate, toast }) {
   const existing = main.querySelector("[data-host-event]");
   const round = existing?.dataset.hostEvent === event.id
     ? existing.querySelector('[data-round-select][data-follow-current="false"]')?.value
@@ -809,7 +832,12 @@ function renderEvent(main, event, { back, editStadiums, editGuests, showStats, s
       ${event.champion === null ? "" : `<section class="panel"><h2>Champion</h2><p>${esc(event.players[event.champion])}</p></section>`}
       <section class="panel">
         <div class="host-section-head"><h2>Live stadium board</h2>
-          <button type="button" class="btn btn-ghost" data-edit-stadiums>Edit stadiums</button>
+          <div class="head-actions host-queue-actions">
+            ${event.champion === null ? `<label class="field field--check">
+              <input type="checkbox" data-auto-dispatch ${event.autoDispatch ? "checked" : ""}>
+              <span>Automatically call next matches</span></label>` : ""}
+            <button type="button" class="btn btn-ghost" data-edit-stadiums>Edit stadiums</button>
+          </div>
         </div>
         <p class="muted">${assigned.size} of ${stations.length} stadiums in use · ${waiting.length} waiting</p>
         <div class="host-stadium-board">${stations.map((stadium) => {
@@ -862,6 +890,18 @@ function renderEvent(main, event, { back, editStadiums, editGuests, showStats, s
   main.querySelector("[data-tournament-stats]").onclick = showStats;
   main.querySelector("[data-back]").onclick = back;
   main.querySelector("[data-edit-stadiums]").onclick = editStadiums;
+  const auto = main.querySelector("[data-auto-dispatch]");
+  if (auto) auto.onchange = async () => {
+    auto.disabled = true;
+    try {
+      await setAutoDispatch(auto.checked);
+    } catch (error) {
+      auto.checked = Boolean(event.autoDispatch);
+      toast(error.message, "err");
+    } finally {
+      auto.disabled = false;
+    }
+  };
   const voiceToggle = main.querySelector("[data-voice-calls]");
   if (voiceToggle) voiceToggle.onchange = () => { voiceCalls = voiceToggle.checked; };
   for (const button of main.querySelectorAll("[data-announce]")) {
@@ -910,7 +950,7 @@ function renderEvent(main, event, { back, editStadiums, editGuests, showStats, s
   }
 }
 
-function openScorer(event, match, modal, mutate, toast, lineups) {
+function openScorer(event, match, modal, mutate, toast, lineups, dispatchAvailable) {
   const body = document.createElement("div");
   const games = [];
   const chosen = ["", ""];
@@ -966,9 +1006,10 @@ function openScorer(event, match, modal, mutate, toast, lineups) {
     body.querySelector("[data-save]").onclick = async () => {
       for (const button of body.querySelectorAll("button")) button.disabled = true;
       try {
-        await mutate(event.id, (latest) => recordResult(latest, match.id, match.assignment, games), undefined, { matchId: match.id, games });
+        const autoDispatch = await mutate(event.id, (latest) => recordResult(latest, match.id, match.assignment, games), undefined, { matchId: match.id, games });
         if (body.isConnected && !body.closest("[hidden]")) modal.close();
         toast("Result saved.");
+        if (autoDispatch) await dispatchAvailable(event.id);
       } catch (err) {
         draw();
         const error = body.querySelector("[data-error]");

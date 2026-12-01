@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  FORMATS, DEFAULT_POINTS, createTournament, queue, changeTable, recordResult, standings, tally, validateTournamentLineup, tournamentGameStats, matchTarget, stadiums, configureStadiums, matchSides, swapSides,
+  FORMATS, DEFAULT_POINTS, createTournament, queue, changeTable, dispatchNextMatch, recordResult, standings, tally, validateTournamentLineup, tournamentGameStats, matchTarget, stadiums, configureStadiums, matchSides, swapSides,
 } from "../js/tournament.js";
 
 function tournament(format, count, settings = {}) {
@@ -203,4 +203,18 @@ test("game logs count both players and the actual combo used on each side", () =
   assert.equal(a.combos.size, 2);
   assert.deepEqual(a.combos.get("dran sword · 3-60 · flat").finishes.spin, { wins: 0, losses: 1 });
   assert.equal(b.combos.values().next().value.losses, 2);
+});
+
+test("automatic dispatch fills only free stadiums in queue order and stops when disabled", () => {
+  const event = tournament("single", 8);
+  const [first, second, third] = queue(event);
+  assert.equal(dispatchNextMatch(event), null);
+  event.autoDispatch = true;
+  assert.deepEqual(dispatchNextMatch(event), { id: first.id, stadium: 1 });
+  assert.deepEqual(dispatchNextMatch(event), { id: second.id, stadium: 2 });
+  assert.equal(dispatchNextMatch(event), null);
+  recordResult(event, first.id, first.assignment, winningGames(0));
+  assert.deepEqual(dispatchNextMatch(event), { id: third.id, stadium: 1 });
+  assert.equal(second.table, 2);
+  assert.equal(dispatchNextMatch(event), null);
 });
