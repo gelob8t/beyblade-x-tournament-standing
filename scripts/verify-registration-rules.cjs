@@ -75,6 +75,24 @@ async function verifyRules() {
     if (matches.size !== 1 || matches.docs[0].id !== "verify-team") throw new Error("Added team was not discoverable.");
     await assertSucceeds(getDocs(collection(team(guest), "members")));
     console.log("Team owner roster rules passed.");
+
+    const hosted = doc(host, "users", "host", "hostedTournaments", "event");
+    await setDoc(hosted, { playerUids: [null, "guest"], matches: [{ a: 0, b: 1, table: null, winner: null }] });
+    const call = (db, uid) => doc(db, "matchCalls", uid, "items", "host_event_0");
+    const notice = { ownerUid: "host", eventId: "event", matchId: 0, stadium: 2, createdAt: serverTimestamp() };
+    await assertFails(setDoc(call(host, "guest"), notice));
+    const sendCall = (uid) => {
+      const batch = writeBatch(host);
+      batch.update(hosted, { matches: [{ a: 0, b: 1, table: 2, winner: null }] });
+      batch.set(call(host, uid), notice);
+      return batch.commit();
+    };
+    await assertFails(sendCall("other"));
+    await assertSucceeds(sendCall("guest"));
+    const delivered = await assertSucceeds(getDoc(call(guest, "guest")));
+    if (delivered.data().stadium !== 2) throw new Error("Wrong stadium in match call.");
+    await assertFails(getDoc(call(other, "guest")));
+    console.log("Player match call rules passed.");
   } finally {
     await env.cleanup();
   }

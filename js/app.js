@@ -9,6 +9,7 @@ import {
   updateProfile,
   sendPasswordResetEmail,
   waitForPendingWrites,
+  collection, limit, onSnapshot, orderBy, query,
 } from "./firebase.js";
 import * as store from "./store.js";
 import * as teams from "./teams.js";
@@ -4660,11 +4661,31 @@ initShell();
 state.sharedDeck = takeSharedDeck();
 const tournamentInvite = () => new URLSearchParams(location.search).get("tournament");
 
+let stopMatchCalls;
+const seenMatchCalls = new Map();
+function watchMatchCalls(uid) {
+  const recent = query(collection(db, "matchCalls", uid, "items"), orderBy("createdAt", "desc"), limit(10));
+  return onSnapshot(recent, (snapshot) => {
+    if (auth.currentUser?.uid !== uid) return;
+    const calls = snapshot.docChanges().flatMap(({ type, doc }) => {
+      const { stadium, createdAt } = doc.data();
+      const time = createdAt?.toMillis();
+      const key = `${uid}/${doc.id}`;
+      if (type === "removed" || !time || Date.now() - time > 5 * 60_000 || seenMatchCalls.get(key) === time) return [];
+      seenMatchCalls.set(key, time);
+      return [`Stadium ${stadium}`];
+    });
+    if (calls.length) toast(`You’ve been called to ${calls.join(" and ")}.`);
+  }, (error) => console.error("Match notifications unavailable", error));
+}
+
 if (!isConfigured) {
   showLanding();
   if (state.sharedDeck) sharedDeckPreview(state.sharedDeck, { signedIn: false });
 } else {
   onAuthStateChanged(auth, async (user) => {
+    stopMatchCalls?.();
+    stopMatchCalls = user ? watchMatchCalls(user.uid) : undefined;
     $("#app-loading").hidden = true;
     if (user) {
       $("#landing").hidden = true;
