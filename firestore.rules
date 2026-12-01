@@ -85,6 +85,21 @@ service cloud.firestore {
     function tournamentPlayerPath(code, playerUid) {
       return /databases/$(database)/documents/tournamentInvites/$(code)/players/$(playerUid);
     }
+    function chatSettingsPath(code) {
+      return /databases/$(database)/documents/tournamentInvites/$(code)/chatSettings/main;
+    }
+    function chatPostPath(code, uid) {
+      return /databases/$(database)/documents/tournamentInvites/$(code)/chatPostLimits/$(uid);
+    }
+    function chatMessagePath(code, id) {
+      return /databases/$(database)/documents/tournamentInvites/$(code)/chatMessages/$(id);
+    }
+    function chatMember(code) {
+      return signedIn() && (tournamentHost(code) || exists(tournamentPlayerPath(code, request.auth.uid)));
+    }
+    function chatMode(code) {
+      return get(chatSettingsPath(code)).data.mode;
+    }
     function entryPath(code, uid) {
       return /databases/$(database)/documents/users/$(uid)/tournamentEntries/$(code);
     }
@@ -135,6 +150,44 @@ service cloud.firestore {
     }
 
     match /tournamentInvites/{code} {
+      match /chatSettings/main {
+        allow get: if chatMember(code);
+        allow create, update: if tournamentHost(code)
+          && request.resource.data.keys().hasOnly(['mode'])
+          && request.resource.data.mode in ['off', 'announcements', 'conversation'];
+      }
+
+      match /chatMessages/{messageId} {
+        allow list: if request.query.limit <= 40 && chatMember(code)
+          && chatMode(code) in ['announcements', 'conversation'];
+        allow create: if chatMember(code) && validChatMessage();
+        allow delete: if tournamentHost(code);
+
+        function validChatMessage() {
+          let message = request.resource.data;
+          let post = getAfter(chatPostPath(code, request.auth.uid)).data;
+          let host = tournamentHost(code);
+          let mode = chatMode(code);
+          return (mode == 'conversation' || (mode == 'announcements' && host))
+            && message.keys().hasOnly(['author', 'host', 'text', 'createdAt'])
+            && message.host == host
+            && message.author == (host ? 'Host' : get(tournamentPlayerPath(code, request.auth.uid)).data.name)
+            && message.text is string && message.text.size() > 0 && message.text.size() <= 500
+            && message.createdAt == request.time
+            && post.at == request.time && post.messageId == messageId;
+        }
+      }
+
+      match /chatPostLimits/{playerUid} {
+        allow create, update: if signedIn() && playerUid == request.auth.uid
+          && request.resource.data.keys().hasOnly(['at', 'messageId'])
+          && request.resource.data.at == request.time
+          && (resource == null || request.time >= resource.data.at + duration.value(3, 's'))
+          && request.resource.data.messageId is string
+          && !exists(chatMessagePath(code, request.resource.data.messageId))
+          && existsAfter(chatMessagePath(code, request.resource.data.messageId));
+      }
+
       function canAddPlayer() {
         return !resource.data.get('signupPaused', false)
           && !ballotPending(resource.data)

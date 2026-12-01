@@ -1,0 +1,160 @@
+import {
+  auth, db, collection, deleteDoc, doc, limit, onSnapshot, orderBy, query, runTransaction, serverTimestamp, setDoc,
+} from "./firebase.js";
+
+export function openEventChat(modal, code, name, host = false) {
+  const uid = auth.currentUser?.uid;
+  if (!uid) return;
+  const parent = doc(db, "tournamentInvites", code);
+  const settings = doc(parent, "chatSettings", "main");
+  const messages = collection(parent, "chatMessages");
+  const body = document.createElement("div");
+  body.className = "entry-form";
+  body.innerHTML = `
+    ${host ? `<form class="entry-form" data-settings>
+      <label class="field"><span>Chat mode</span><select name="mode" disabled>
+        <option value="off">Off</option>
+        <option value="announcements">Announcements only</option>
+        <option value="conversation">Open conversation</option>
+      </select></label>
+      <div class="form-actions"><button class="btn btn-ghost" disabled>Save chat mode</button></div>
+    </form>` : ""}
+    <p class="muted" data-chat-status role="status">Connecting to event chat…</p>
+    <p class="muted" data-action-status role="status"></p>
+    <div class="event-chat-history card-list" role="log" aria-label="Recent messages"></div>
+    <form class="entry-form" data-composer hidden>
+      <label class="field"><span>Message</span><textarea name="message" rows="2" maxlength="500" required></textarea></label>
+      <div class="form-actions"><button class="btn btn-primary">Send message</button></div>
+    </form>`;
+  const controls = body.querySelector("[data-settings]");
+  const status = body.querySelector("[data-chat-status]");
+  const action = body.querySelector("[data-action-status]");
+  const history = body.querySelector("[role=log]");
+  const composer = body.querySelector("[data-composer]");
+  let mode;
+  let stopMessages;
+  let active = true;
+
+  function drawMessages(snapshot) {
+    if (!active || auth.currentUser?.uid !== uid) return;
+    if (snapshot.metadata.fromCache) {
+      history.replaceChildren();
+      status.textContent = "Waiting for a live chat connection…";
+      return;
+    }
+    const latest = snapshot.docs.filter((row) => !row.metadata.hasPendingWrites);
+    status.textContent = latest.length ? "Showing the latest 40 messages." : "No messages yet.";
+    history.replaceChildren(...latest.reverse().map((row) => {
+      const message = row.data();
+      const card = document.createElement("article");
+      card.className = "panel event-chat-message";
+      const author = document.createElement("strong");
+      author.textContent = message.host ? "Host · Organizer" : message.author;
+      const time = message.createdAt?.toDate();
+      const meta = document.createElement("small");
+      meta.className = "muted";
+      meta.textContent = time?.toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" }) ?? "";
+      const text = document.createElement("p");
+      text.textContent = message.text;
+      card.append(author, meta, text);
+      if (host) {
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "btn btn-ghost btn-sm";
+        remove.textContent = "Remove message";
+        remove.onclick = async () => {
+          if (!window.confirm("Remove this message for everyone in the chat?")) return;
+          remove.disabled = true;
+          try { await deleteDoc(row.ref); }
+          catch {
+            action.textContent = "Could not remove the message.";
+            remove.disabled = false;
+          }
+        };
+        card.append(remove);
+      }
+      return card;
+    }));
+    history.scrollTop = history.scrollHeight;
+  }
+
+  function unavailable(text) {
+    stopMessages?.();
+    stopMessages = undefined;
+    mode = undefined;
+    history.replaceChildren();
+    composer.hidden = true;
+    status.textContent = text;
+    if (controls) for (const field of controls.elements) field.disabled = true;
+  }
+
+  if (controls) controls.onsubmit = async (e) => {
+    e.preventDefault();
+    const button = controls.querySelector("button");
+    if (!navigator.onLine) { action.textContent = "Connect to the internet to change chat settings."; return; }
+    button.disabled = true;
+    try {
+      await setDoc(settings, { mode: controls.elements.mode.value });
+      action.textContent = "Chat mode saved.";
+    } catch { action.textContent = "Could not change the chat mode."; }
+    finally { button.disabled = mode === undefined; }
+  };
+
+  composer.onsubmit = async (e) => {
+    e.preventDefault();
+    const button = composer.querySelector("button");
+    const field = composer.elements.message;
+    const text = field.value.trim();
+    if (!text) return;
+    if (!navigator.onLine) { action.textContent = "Connect to the internet to send a message."; return; }
+    button.disabled = field.disabled = true;
+    action.textContent = "";
+    try {
+      await runTransaction(db, async (transaction) => {
+        const current = (await transaction.get(settings)).data()?.mode;
+        if (current !== "conversation" && !(current === "announcements" && host)) {
+          throw new Error("Posting is unavailable.");
+        }
+        const author = host ? "Host" : (await transaction.get(doc(parent, "players", uid))).data()?.name;
+        if (!author || auth.currentUser?.uid !== uid) throw new Error("Your chat access changed.");
+        const message = doc(messages);
+        transaction.set(message, { author, host, text, createdAt: serverTimestamp() });
+        transaction.set(doc(parent, "chatPostLimits", uid), { messageId: message.id, at: serverTimestamp() });
+      });
+      field.value = "";
+    } catch (error) {
+      action.textContent = error.code === "permission-denied" ? "Could not send. Wait at least 3 seconds between messages and check your chat access."
+        : error.message || "Could not send the message.";
+    } finally { button.disabled = field.disabled = false; }
+  };
+
+  let stopSettings;
+  modal.open(`Event chat · ${name}`, body, () => {
+    active = false;
+    stopSettings?.();
+    stopMessages?.();
+  });
+  stopSettings = onSnapshot(settings, { includeMetadataChanges: true }, (snapshot) => {
+    if (!active || auth.currentUser?.uid !== uid) return;
+    if (snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites) {
+      unavailable("Waiting for a live chat connection…");
+      return;
+    }
+    const next = snapshot.data()?.mode ?? "off";
+    if (next === mode) return;
+    stopMessages?.();
+    stopMessages = undefined;
+    history.replaceChildren();
+    mode = next;
+    if (controls) {
+      controls.elements.mode.value = mode;
+      for (const field of controls.elements) field.disabled = false;
+    }
+    composer.hidden = mode !== "conversation" && !(mode === "announcements" && host);
+    status.textContent = mode === "off" ? "Event chat is off." : "Loading recent messages…";
+    if (mode !== "off") {
+      stopMessages = onSnapshot(query(messages, orderBy("createdAt", "desc"), limit(40)),
+        { includeMetadataChanges: true }, drawMessages, () => unavailable("Event chat is unavailable."));
+    }
+  }, () => unavailable("Event chat is unavailable."));
+}

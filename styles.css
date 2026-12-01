@@ -1228,6 +1228,10 @@ fieldset.host-fields { border: 1px solid var(--line); border-radius: 8px; }
 .venue-waiting li + li { margin-top: .8rem; padding-top: .8rem; border-top: 1px solid var(--line); }
 .venue-waiting p { margin: .2em 0 0; }
 .venue-champion p { font-size: clamp(1.75rem, 4vw, 3.5rem); overflow-wrap: anywhere; }
+.event-chat-history { max-height: min(45vh, 28rem); overflow: auto; }
+.event-chat-message { min-width: 0; overflow-wrap: anywhere; }
+.event-chat-message small { margin-inline-start: .6rem; }
+.event-chat-message p { margin: .3rem 0; white-space: pre-wrap; }
 .stream-overlay-page, .stream-overlay-page body { background: transparent; }
 .stream-overlay-page body { min-height: 0; }
 .stream-scoreboard {
