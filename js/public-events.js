@@ -23,7 +23,7 @@ export function openPublicEvents(modal, onJoin) {
     const filter = search.value.trim().toLowerCase();
     const matches = [...events.values()].filter(({ name, venue, format }) =>
       `${name} ${venue} ${FORMATS[format]}`.toLowerCase().includes(filter));
-    list.replaceChildren(...matches.map(({ code, name, venue, format, date }) => {
+    list.replaceChildren(...matches.map(({ code, name, venue, format, date, signupPaused }) => {
       const card = document.createElement("article");
       card.className = "card public-event-card";
       const text = document.createElement("div");
@@ -35,6 +35,14 @@ export function openPublicEvents(modal, onJoin) {
       const day = new Date(`${date}T00:00:00`).toLocaleDateString(undefined, { dateStyle: "medium" });
       details.textContent = [day, venue, FORMATS[format]].join(" · ");
       text.append(heading, details);
+      card.append(text);
+      if (signupPaused) {
+        const paused = document.createElement("span");
+        paused.className = "chip";
+        paused.textContent = "Registration paused";
+        card.append(paused);
+        return card;
+      }
       const join = document.createElement(onJoin ? "button" : "a");
       join.className = "btn btn-ghost btn-sm";
       join.textContent = onJoin ? "Join" : "Sign in to join";
@@ -47,7 +55,7 @@ export function openPublicEvents(modal, onJoin) {
         link.searchParams.set("tournament", code);
         join.href = link.href;
       }
-      card.append(text, join);
+      card.append(join);
       return card;
     }));
     status.textContent = loading ? "Loading public events…"

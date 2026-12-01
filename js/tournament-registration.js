@@ -1,6 +1,6 @@
 import {
   auth, db, collection, doc, getDoc, getDocs, onSnapshot, orderBy, query, where, limit, startAfter,
-  deleteDoc, runTransaction, serverTimestamp, setDoc, writeBatch,
+  deleteDoc, runTransaction, serverTimestamp, writeBatch,
 } from "./firebase.js";
 import { MAX_PLAYERS, normalizeManualPlayers, buildRegisteredTournament, validateTournamentLineup } from "./tournament.js";
 
@@ -47,7 +47,14 @@ export function savePublicEvent(event, date, rawVenue) {
   signedInUser();
   const venue = rawVenue.trim();
   if (!venue || venue.length > 120) throw new Error("Enter a venue up to 120 characters.");
-  return setDoc(publicEventRef(event.registrationCode), { name: event.name, format: event.format, date, venue });
+  const code = event.registrationCode;
+  return runTransaction(db, async (transaction) => {
+    const registration = (await transaction.get(inviteRef(code))).data();
+    if (!registration?.open) throw new Error("Registration is closed.");
+    transaction.set(publicEventRef(code), {
+      name: event.name, format: event.format, date, venue, signupPaused: registration.signupPaused ?? false,
+    });
+  });
 }
 
 export function removePublicEvent(code) {
@@ -78,6 +85,32 @@ export function watchRegistrations(code, onChange, onError) {
   }, onError);
 }
 
+export function registrationUnavailable(registration) {
+  if (!registration?.open) return "Registration is closed.";
+  if (registration.signupPaused) return "Registration is paused.";
+  if (registration.count >= (registration.capacity ?? MAX_PLAYERS)) return "This tournament is full.";
+  return "";
+}
+
+export function saveRegistrationControls(code, capacity, signupPaused) {
+  const { uid } = signedInUser();
+  const ref = inviteRef(code);
+  return runTransaction(db, async (transaction) => {
+    const registration = (await transaction.get(ref)).data();
+    if (registration?.ownerUid !== uid) throw new Error("Only the host can edit registration settings.");
+    if (!registration.open) throw new Error("Registration is closed.");
+    if (!Number.isInteger(capacity) || capacity < 2 || capacity > MAX_PLAYERS) {
+      throw new Error(`Enter a player limit from 2 to ${MAX_PLAYERS}.`);
+    }
+    if (capacity < registration.count) throw new Error(`There are already ${registration.count} players on the roster.`);
+    const listing = publicEventRef(code);
+    if (Boolean(registration.signupPaused) !== signupPaused && (await transaction.get(listing)).exists()) {
+      transaction.update(listing, { signupPaused });
+    }
+    transaction.update(ref, { capacity, signupPaused });
+  });
+}
+
 async function register(code, selectedUid) {
   const user = signedInUser();
   const invite = inviteRef(code);
@@ -97,9 +130,9 @@ async function register(code, selectedUid) {
       transaction.set(membership, { name: lobby.name });
       return { name: lobby.name, joined: false };
     }
-    if (!lobby.open) throw new Error("Registration is closed.");
     if (!selectedUid && !lobby.inviteOnly) throw new Error("This tournament uses a host-managed roster.");
-    if (lobby.count >= MAX_PLAYERS) throw new Error("This tournament is full.");
+    const unavailable = registrationUnavailable(lobby);
+    if (unavailable) throw new Error(unavailable);
     const card = await transaction.get(doc(db, "playerCards", player));
     if (selectedUid && !card.exists()) throw new Error("This player profile is unavailable.");
     const cardName = card.data()?.bladerName ?? card.data()?.name;
@@ -143,12 +176,17 @@ export function addAccount(code, playerUid) {
   return register(code, playerUid);
 }
 
-export async function getInviteName(rawCode) {
+export async function getInviteDetails(rawCode) {
   const code = normalizeInviteCode(rawCode);
   if (!code) throw new Error("This tournament invite code is invalid.");
   try {
-    const snap = await getDoc(inviteRef(code));
-    if (snap.data()?.inviteOnly) return snap.data().name;
+    const registration = (await getDoc(inviteRef(code))).data();
+    if (registration?.inviteOnly) {
+      const unavailable = registrationUnavailable(registration);
+      const uid = auth.currentUser?.uid;
+      const alreadyJoined = Boolean(unavailable && uid && (await getDoc(doc(rosterRef(code), uid))).exists());
+      return { name: registration.name, unavailable, alreadyJoined };
+    }
   } catch (error) {
     if (error.code !== "permission-denied") throw error;
   }

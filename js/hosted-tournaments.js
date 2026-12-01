@@ -2,15 +2,16 @@ import {
   auth, db, collection, doc, getDoc, getDocs, onSnapshot, orderBy, query, runTransaction, serverTimestamp,
 } from "./firebase.js";
 import {
-  HOSTED_COLLECTION, addAccount, findBladers, createRegistration, getInviteName, joinRegistration,
-  startRegistration, watchRegistrations, lineupPhase, updateLineupPhase, readMatchLineups,
+  HOSTED_COLLECTION, addAccount, findBladers, createRegistration, getInviteDetails, joinRegistration,
+  startRegistration, watchRegistrations, watchTournamentRegistration, registrationUnavailable,
+  saveRegistrationControls, lineupPhase, updateLineupPhase, readMatchLineups,
   listMyTournamentEntries, watchMyTournamentEntries, setPlayerCheckIn, getMyLineup, saveMyLineup,
 } from "./tournament-registration.js";
 import { mountPassCheckIn, openCheckInAssignments, openCheckInStaff, passCheckInFields } from "./check-in.js";
 import { openPublicEventSettings } from "./public-events.js";
 import {
   FORMATS, DEFAULT_POINTS, FINISH_LABELS, standings, queue,
-  MAX_STADIUMS, OFFICIAL_ROLES, stadiums, configureStadiums, matchSides,
+  MAX_STADIUMS, MAX_PLAYERS, OFFICIAL_ROLES, stadiums, configureStadiums, matchSides,
   changeTable, dispatchNextMatch, swapSides, tally, matchTarget, recordResult, validateTournamentLineup, tournamentGameStats,
 } from "./tournament.js";
 
@@ -498,13 +499,49 @@ export function openJoinTournament(modal, inviteCode = "") {
     const button = form.querySelector("button");
     const description = form.querySelector("[data-invite-name]");
     button.disabled = true;
-    getInviteName(inviteCode).then((name) => {
-      description.textContent = `Register for ${name} with your signed-in account.`;
-      button.disabled = false;
+    getInviteDetails(inviteCode).then(({ name, unavailable, alreadyJoined }) => {
+      description.textContent = alreadyJoined ? `You’re already registered for ${name}.` : unavailable
+        ? `${name} · ${unavailable}`
+        : `Register for ${name} with your signed-in account.`;
+      button.disabled = Boolean(unavailable && !alreadyJoined);
     }).catch((err) => {
       description.textContent = err.message;
     });
   }
+}
+
+function openRegistrationControls(modal, code, registration, minimum, toast) {
+  const form = document.createElement("form");
+  form.className = "entry-form";
+  form.innerHTML = `
+    <label class="field"><span>Player limit</span>
+      <input type="number" name="capacity" min="${minimum}" max="${MAX_PLAYERS}" step="1" required>
+    </label>
+    <label class="field field--check"><input type="checkbox" name="signupPaused"><span>Pause new registrations</span></label>
+    <p class="muted">The limit includes guests. Registered players can still check in and update their lineups while registration is paused.</p>
+    <p class="muted" role="alert" hidden></p>
+    <div class="form-actions"><button class="btn btn-primary">Save registration settings</button></div>`;
+  const { capacity, signupPaused } = form.elements;
+  const error = form.querySelector("[role=alert]");
+  const submit = form.querySelector("button");
+  capacity.value = registration.capacity ?? MAX_PLAYERS;
+  signupPaused.checked = Boolean(registration.signupPaused);
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    submit.disabled = true;
+    error.hidden = true;
+    try {
+      await saveRegistrationControls(code, capacity.valueAsNumber, signupPaused.checked);
+      if (form.isConnected && !form.closest("[hidden]")) modal.close();
+      toast("Registration settings saved.");
+    } catch (err) {
+      error.hidden = false;
+      error.textContent = err.message || "Could not save registration settings.";
+    } finally {
+      submit.disabled = false;
+    }
+  };
+  modal.open("Registration settings", form);
 }
 
 function renderRegistration(main, event, { back, modal, toast, getFriendCards }) {
@@ -525,6 +562,8 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
       </section>` : ""}
       <section class="panel entry-form">
         <h2>Players <span data-count></span></h2>
+        <p class="muted" data-registration-status role="status">Loading registration settings…</p>
+        <div class="form-actions"><button type="button" class="btn btn-ghost" data-registration-settings disabled>Registration settings</button></div>
         <p data-roster-status class="muted">Loading roster…</p>
         <p class="muted" data-check-in-count></p>
         <details class="check-in-tools" data-pass-tools>
@@ -574,10 +613,27 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
   const status = main.querySelector("[data-roster-status]");
   const start = main.querySelector("[data-start]");
   const form = main.querySelector("[data-add-player]");
+  const registrationStatus = main.querySelector("[data-registration-status]");
+  const settings = main.querySelector("[data-registration-settings]");
   const error = main.querySelector("[data-error]");
   let starting = false;
   let playerCount = 0;
   const needed = event.format.endsWith("-cut") ? event.settings.cut : 2;
+  form.hidden = true;
+  const stopRegistration = watchTournamentRegistration(code, (registration) => {
+    const unavailable = registrationUnavailable(registration);
+    registrationStatus.textContent = unavailable || "Registration is open.";
+    settings.disabled = !registration?.open;
+    form.hidden = Boolean(unavailable);
+    count.textContent = registration ? `(${registration.count}/${registration.capacity ?? MAX_PLAYERS})` : "";
+    if (registration) {
+      settings.onclick = () => openRegistrationControls(modal, code, registration, Math.max(needed, registration.count), toast);
+    }
+  }, () => {
+    registrationStatus.textContent = "Could not load registration settings.";
+    settings.disabled = true;
+    form.hidden = true;
+  });
   function renderStartButton() {
     start.disabled = starting || playerCount < needed;
   }
@@ -608,7 +664,6 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
       };
     }
     playerCount = names.length;
-    count.textContent = `(${playerCount}/32)`;
     status.textContent = playerCount < needed ? `Add at least ${needed} players to start.` : "";
     status.hidden = playerCount >= needed;
     renderStartButton();
@@ -688,6 +743,7 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
   };
   return () => {
     stopPassCheckIn();
+    stopRegistration();
     stop();
   };
 }
