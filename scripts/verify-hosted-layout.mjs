@@ -15,17 +15,20 @@ while (event.phase === "qualifying") {
 }
 const root = new URL("../", import.meta.url);
 const html = `<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">
-  <link rel="stylesheet" href="/styles.css"><main id="main" class="main"></main>
+  <link rel="stylesheet" href="/styles.css"><main id="main" class="main"></main><div id="modal"></div>
   <script type="module">
     import { renderHostedTournaments } from "/js/hosted-tournaments.js";
-    renderHostedTournaments(document.querySelector("main"), { modal: {}, toast() {} });
+    renderHostedTournaments(document.querySelector("main"), { modal: {
+      open(title, body) { document.querySelector("#modal").replaceChildren(body); },
+      close() { document.querySelector("#modal").replaceChildren(); },
+    }, toast() {} });
   </script>`;
 const firebase = `
   const event = ${JSON.stringify(event)};
   export const auth = { currentUser: { uid: "host" } };
   export const db = {};
   export const collection = () => {};
-  export const doc = () => {};
+  export const doc = () => ({ id: "new-tournament" });
   export const orderBy = () => {};
   export const query = () => {};
   export const getDoc = () => {};
@@ -37,7 +40,10 @@ const firebase = `
     window.refreshTournament();
   }
   export const serverTimestamp = () => {};
-  export const writeBatch = () => {};
+  export const writeBatch = () => ({
+    set(_, data) { if (data.draft) window.createdTournament = data; },
+    async commit() {},
+  });
   export function onSnapshot(_, callback) {
     window.refreshTournament = () => callback({ docs: [{ id: "open", data: () => event }] });
     window.refreshTournament();
@@ -63,6 +69,18 @@ try {
         await route.fulfill({ body, contentType });
       });
       await page.goto("https://layout.test/");
+      const modal = page.locator("#modal");
+      await page.getByRole("button", { name: "+ Create tournament", exact: true }).click();
+      await modal.getByLabel("Tournament name").fill("Test Open");
+      assert.equal(await modal.getByLabel("Top Cut points to win").isVisible(), false);
+      await modal.getByRole("combobox", { name: /^Format/ }).selectOption("swiss-cut");
+      await modal.getByLabel("Swiss points to win").fill("4");
+      await modal.getByLabel("Top Cut points to win").fill("5");
+      await modal.getByLabel("Final points to win").fill("7");
+      await modal.getByRole("button", { name: "Create tournament", exact: true }).click();
+      await page.waitForFunction(() => !document.querySelector("#modal").children.length);
+      const settings = await page.evaluate(() => window.createdTournament.settings);
+      assert.deepEqual([settings.target, settings.cutTarget, settings.finalTarget], [4, 5, 7]);
       await page.getByRole("button", { name: "Open", exact: true }).click();
       const round = page.getByRole("combobox", { name: "Bracket round" });
       const visibleRound = page.locator("[data-round]:visible");

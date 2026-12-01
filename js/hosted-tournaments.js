@@ -172,7 +172,7 @@ function openSetup(modal, toast, onCreate) {
       field.disabled = cut.disabled;
       field.closest("label").hidden = field.disabled;
     }
-    target.labels[0].querySelector("span").textContent = cut.disabled ? "Points to win a match"
+    target.closest("label").querySelector("span").textContent = cut.disabled ? "Points to win a match"
       : format.value.startsWith("swiss") ? "Swiss points to win" : "Round Robin points to win";
   }
   format.onchange = updateOptions;
