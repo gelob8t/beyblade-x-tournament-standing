@@ -25,6 +25,11 @@ jobs:
         with:
           node-version: 22
       - run: node --test
+      - name: Verify tournament registration rules
+        run: |
+          npm install --prefix "$RUNNER_TEMP/firestore-check" firebase-tools@13 firebase@10.12.2 @firebase/rules-unit-testing@3.0.3
+          export NODE_PATH="$RUNNER_TEMP/firestore-check/node_modules"
+          "$NODE_PATH/.bin/firebase" emulators:exec --only firestore --project demo-beyblade-rules 'node scripts/verify-registration-rules.cjs'
 
   # Publish the Firestore security rules so they can't drift from the code.
   # Needs a repo secret FIREBASE_TOKEN (run `npx firebase-tools login:ci`
