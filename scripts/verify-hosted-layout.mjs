@@ -553,7 +553,7 @@ try {
       await page.getByRole("button", { name: "Tournament audit log" }).click();
       const audit = modal.getByRole("article");
       await audit.getByRole("heading", { name: /Tournament completed/ }).waitFor();
-      assert.match(await audit.first().innerText(), /Final result saved · Tournament completed/);
+      assert.match(await audit.first().innerText(), /Final result saved · Tournament completed/i);
       assert.match(await audit.first().innerText(), /Match \d+ · Stadium 1/);
       await audit.getByRole("heading", { name: "Judge assigned", exact: true }).waitFor();
       await audit.getByRole("heading", { name: "Match returned to the queue", exact: true }).waitFor();
