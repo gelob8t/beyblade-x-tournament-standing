@@ -21,22 +21,27 @@ const html = `<!doctype html><meta name="viewport" content="width=device-width, 
     renderHostedTournaments(document.querySelector("main"), { modal: {
       open(title, body) { document.querySelector("#modal").replaceChildren(body); },
       close() { document.querySelector("#modal").replaceChildren(); },
-    }, toast() {} });
+    }, toast() {}, decks: [{ name: "Tournament deck", combos: ["Dran Sword 3-60 Flat"] }] });
   </script>`;
 const firebase = `
   const event = ${JSON.stringify(event)};
   export const auth = { currentUser: { uid: "host" } };
   export const db = {};
   export const collection = () => {};
-  export const doc = () => ({ id: "new-tournament" });
+  export const doc = (...path) => ({ id: path.at(-1) === "ABCDEFGHJKLM" ? path.at(-1) : "new-tournament" });
   export const orderBy = () => {};
   export const query = () => {};
-  export const getDoc = () => {};
-  export const getDocs = () => {};
+  const lobby = { open: false, lineupPhase: "qualifying" };
+  const player = { lineup: [] };
+  window.lockTestLineup = () => { lobby.lineupPhase = "locked"; };
+  export const getDoc = async (ref) => ({
+    exists: () => true, data: () => ref.id === "ABCDEFGHJKLM" ? lobby : player,
+  });
+  export const getDocs = async () => ({ docs: [{ id: "ABCDEFGHJKLM", data: () => ({ name: "Joined Open" }) }] });
   export async function runTransaction(_, callback) {
     const draft = structuredClone(event);
-    await callback({ get: async () => ({ exists: () => true, data: () => draft }),
-      update: (_, updated) => Object.assign(event, updated) });
+    await callback({ get: async (ref) => ref.id === "ABCDEFGHJKLM" ? getDoc(ref) : ({ exists: () => true, data: () => draft }),
+      update: (_, updated) => Object.assign(updated.lineup ? player : event, updated) });
     window.refreshTournament();
   }
   export const serverTimestamp = () => {};
@@ -70,6 +75,16 @@ try {
       });
       await page.goto("https://layout.test/");
       const modal = page.locator("#modal");
+      const openLineups = page.getByRole("button", { name: "My tournament lineups" });
+      await openLineups.click();
+      await modal.getByRole("combobox", { name: /Copy from a saved deck/ }).selectOption({ label: "Tournament deck" });
+      await modal.getByRole("button", { name: "Save lineup" }).click();
+      await modal.getByText("Lineup saved.").waitFor();
+      await page.evaluate(() => window.lockTestLineup());
+      await openLineups.click();
+      await modal.getByText("This lineup is locked for the rest of the tournament.").waitFor();
+      assert.equal(await modal.getByRole("textbox", { name: /Combos/ }).inputValue(), "Dran Sword 3-60 Flat");
+      assert.equal(await modal.getByRole("button", { name: "Save lineup" }).count(), 0);
       await page.getByRole("button", { name: "+ Create tournament", exact: true }).click();
       await modal.getByLabel("Tournament name").fill("Test Open");
       assert.equal(await modal.getByLabel("Top Cut points to win").isVisible(), false);
