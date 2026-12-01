@@ -1,5 +1,5 @@
 import {
-  auth, db, collection, doc, onSnapshot, orderBy, query, runTransaction,
+  auth, db, collection, doc, onSnapshot, orderBy, query, runTransaction, serverTimestamp,
 } from "./firebase.js";
 import {
   HOSTED_COLLECTION, addAccount, createRegistration, getInviteName, joinRegistration,
@@ -100,7 +100,7 @@ export function renderHostedTournaments(main, { modal, toast }) {
     }
   }
 
-  async function mutate(eventId, update) {
+  async function mutate(eventId, update, calledMatch) {
     if (auth.currentUser?.uid !== owner) throw new Error("Sign in again to update this tournament.");
     if (!navigator.onLine) throw new Error("Connect to the internet to update this tournament.");
     const ref = doc(db, "users", owner, HOSTED_COLLECTION, eventId);
@@ -110,6 +110,18 @@ export function renderHostedTournaments(main, { modal, toast }) {
       const event = snap.data();
       update(event);
       transaction.update(ref, event);
+      if (calledMatch !== undefined) {
+        const match = event.matches[calledMatch];
+        for (const player of [match.a, match.b]) {
+          const uid = event.playerUids?.[player];
+          if (!uid || uid === owner) continue;
+          const notice = doc(db, "matchCalls", uid, "items", `${owner}_${eventId}_${match.id}`);
+          transaction.set(notice, {
+            ownerUid: owner, eventId, matchId: match.id, stadium: match.table,
+            createdAt: serverTimestamp(),
+          });
+        }
+      }
     });
   }
 
@@ -543,8 +555,7 @@ function bindBracket(main) {
 }
 
 function matchCall(event, match, stadium) {
-  const [b, x] = matchSides(match);
-  return `Stadium ${stadium}. ${event.players[b.player]}, B side. ${event.players[x.player]}, X side.`;
+  return `${event.players[match.a]} and ${event.players[match.b]}, please report to Stadium ${stadium}.`;
 }
 
 function speakCall(message, toast) {
@@ -628,10 +639,10 @@ function renderEvent(main, event, { back, editStadiums, score, mutate, toast }) 
     const match = queued.find(({ id }) => id === Number(button.dataset.announce));
     button.onclick = () => speakCall(matchCall(event, match, match.table), toast);
   }
-  async function runQueueAction(button, update, onSuccess) {
+  async function runQueueAction(button, update, onSuccess, calledMatch) {
     button.disabled = true;
     try {
-      await mutate(event.id, update);
+      await mutate(event.id, update, calledMatch);
       onSuccess?.();
     } catch (error) {
       toast(error.message, "err");
@@ -647,10 +658,10 @@ function renderEvent(main, event, { back, editStadiums, score, mutate, toast }) 
       const bSide = Number(form.elements.bSide.value);
       runQueueAction(form.querySelector("button"), (latest) =>
         changeTable(latest, match.id, stadium, match.assignment, bSide), () => {
-          const message = matchCall(event, { ...match, bSide }, stadium);
+          const message = matchCall(event, match, stadium);
           toast(message);
           if (canSpeak && voiceCalls) speakCall(message, toast);
-        });
+        }, match.id);
     };
   }
   for (const button of main.querySelectorAll("[data-release]")) {

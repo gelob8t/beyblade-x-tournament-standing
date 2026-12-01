@@ -75,6 +75,30 @@ service cloud.firestore {
       }
     }
 
+    // ---- match calls ------------------------------------------------
+    match /matchCalls/{playerUid}/items/{callId} {
+      allow read: if signedIn() && request.auth.uid == playerUid;
+
+      function validCall() {
+        let notice = request.resource.data;
+        let eventPath = /databases/$(database)/documents/users/$(request.auth.uid)/hostedTournaments/$(notice.eventId);
+        let event = getAfter(eventPath).data;
+        let called = event.matches[notice.matchId];
+        return notice.keys().hasOnly(['ownerUid', 'eventId', 'matchId', 'stadium', 'createdAt'])
+          && notice.ownerUid == request.auth.uid
+          && notice.createdAt == request.time
+          && notice.stadium is int && notice.stadium > 0
+          && called.table == notice.stadium && called.winner == null
+          && get(eventPath).data.matches[notice.matchId].table == null
+          && (event.playerUids[called.a] == playerUid || event.playerUids[called.b] == playerUid);
+      }
+      allow create, update: if signedIn()
+        && request.resource.data.eventId is string
+        && request.resource.data.matchId is int && request.resource.data.matchId >= 0
+        && validCall()
+        && (resource == null || resource.data.ownerUid == request.auth.uid);
+    }
+
     // ---- friends -------------------------------------------------
     // Public card: name, photo, region, team, aggregate record. Any
     // signed-in user can read one; you only write your own.

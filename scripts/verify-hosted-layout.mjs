@@ -118,7 +118,7 @@ try {
       await page.getByRole("button", { name: "Call match" }).first().click();
       await page.waitForFunction(() => window.calls.length === 1);
       const first = await page.evaluate(() => window.calls[0]);
-      assert.match(first, /^Stadium 1\. .+, B side\. .+, X side\.$/);
+      assert.match(first, /^.+ and .+, please report to Stadium 1\.$/);
       await page.getByRole("button", { name: "Announce again" }).click();
       assert.deepEqual(await page.evaluate(() => window.calls), [first, first]);
       console.log(`Hosted tournament layout and match calls passed at ${width}px.`);
