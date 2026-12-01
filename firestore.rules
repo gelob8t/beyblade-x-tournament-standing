@@ -18,6 +18,9 @@ service cloud.firestore {
     function tournamentInvitePath(code) {
       return /databases/$(database)/documents/tournamentInvites/$(code);
     }
+    function publicEventPath(code) {
+      return /databases/$(database)/documents/publicTournamentEvents/$(code);
+    }
     function tournamentPlayerPath(code, playerUid) {
       return /databases/$(database)/documents/tournamentInvites/$(code)/players/$(playerUid);
     }
@@ -74,6 +77,7 @@ service cloud.firestore {
         (resource.data.ownerUid == request.auth.uid && (
           (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['open', 'lineupPhase'])
             && request.resource.data.open == false
+            && !existsAfter(publicEventPath(code))
             && request.resource.data.get('lineupPhase', 'locked') in ['qualifying', 'locked'])
           || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['count'])
             && request.resource.data.count == resource.data.count + 1
@@ -172,6 +176,22 @@ service cloud.firestore {
           && getAfter(tournamentInvitePath(code)).data.count == get(tournamentInvitePath(code)).data.count + 1
           && getAfter(tournamentInvitePath(code)).data.count <= 32;
       }
+    }
+
+    match /publicTournamentEvents/{code} {
+      allow get: if true;
+      allow list: if request.query.limit <= 50;
+      allow create, update: if tournamentHost(code)
+        && getAfter(tournamentInvitePath(code)).data.open
+        && getAfter(tournamentInvitePath(code)).data.inviteOnly
+        && request.resource.data.keys().hasOnly(['name', 'format', 'date', 'venue'])
+        && request.resource.data.name == getAfter(tournamentInvitePath(code)).data.name
+        && request.resource.data.format in ['swiss', 'swiss-cut', 'robin', 'robin-cut', 'single', 'double']
+        && request.resource.data.date is string
+        && request.resource.data.date.matches('[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])')
+        && request.resource.data.venue is string
+        && request.resource.data.venue.size() > 0 && request.resource.data.venue.size() <= 120;
+      allow delete: if tournamentHost(code);
     }
 
     match /checkInAssignments/{staffUid}/events/{code} {

@@ -20,6 +20,7 @@ import * as challonge from "./challonge.js";
 import * as sharecard from "./sharecard.js";
 import * as decks from "./decks.js";
 import { openPlayerCheckInPass } from "./check-in.js";
+import { openPublicEvents } from "./public-events.js";
 import { watchMyTournamentEntries, watchTournamentRegistration } from "./tournament-registration.js";
 import { renderHostedTournaments, leaveHostedTournaments, mountHostedTournamentList, mountJoinedTournamentList, openPlayerLineup, openJoinTournament } from "./hosted-tournaments.js";
 import {
@@ -1895,6 +1896,7 @@ function renderTournaments(main) {
     <div class="view-head">
       <h1>Tournaments</h1>
       <div class="head-actions">
+        <button type="button" class="btn btn-ghost" id="find-public-events">Find public events</button>
         <button class="btn btn-ghost" id="import-challonge">Import from Challonge</button>
         <button class="btn btn-primary" id="add-tournament">+ Add tournament</button>
       </div>
@@ -1945,6 +1947,7 @@ function renderTournaments(main) {
     $("#joined-tournament-list", main), q, (code) => openPlayerLineup(modal, tournamentDecks(), code)
   );
   stopTournamentLists = () => { stopHosted(); stopJoined(); };
+  $("#find-public-events", main).onclick = () => openPublicEvents(modal, (code) => openJoinTournament(modal, code));
   $("#add-tournament").addEventListener("click", () => tournamentForm());
   $("#import-challonge").addEventListener("click", () => challongeImport());
   $$("[data-edit]", main).forEach((b) =>
@@ -4778,6 +4781,8 @@ function today() {
 // ---------------------------------------------------------------------------
 initAuthUi();
 initShell();
+$("#landing-public-events").hidden = !isConfigured;
+$("#landing-public-events").onclick = () => openPublicEvents(modal);
 state.sharedDeck = takeSharedDeck();
 const tournamentInvite = () => new URLSearchParams(location.search).get("tournament");
 

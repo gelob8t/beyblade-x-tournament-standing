@@ -17,8 +17,9 @@ const root = new URL("../", import.meta.url);
 const html = `<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="stylesheet" href="/styles.css"><main id="main" class="main"></main><div id="modal"></div>
   <script type="module">
-    import { renderHostedTournaments, leaveHostedTournaments, mountHostedTournamentList, mountJoinedTournamentList, openPlayerLineup } from "/js/hosted-tournaments.js";
+    import { renderHostedTournaments, leaveHostedTournaments, mountHostedTournamentList, mountJoinedTournamentList, openPlayerLineup, openJoinTournament } from "/js/hosted-tournaments.js";
     import { auth } from "/js/firebase.js";
+    import { openPublicEvents } from "/js/public-events.js";
     import { openPlayerCheckInPass } from "/js/check-in.js";
     const main = document.querySelector("main");
     let modalCleanup;
@@ -38,6 +39,8 @@ const html = `<!doctype html><meta name="viewport" content="width=device-width, 
     };
     window.openTestPass = () => openPlayerCheckInPass(options.modal, "BCDEFGHJKLMN");
     window.closeTestModal = () => options.modal.close();
+    window.openTestPublicEvents = (signedIn) => openPublicEvents(options.modal,
+      signedIn ? (code) => openJoinTournament(options.modal, code) : undefined);
     let stopDirectory;
     window.showTournamentDirectory = (filter = "") => {
       stopDirectory?.();
@@ -63,8 +66,10 @@ const firebase = `
     name: "Check-in test", registrationCode: checkInCode, names: [], format: "swiss",
     draft: true, settings: {}, inviteOnly: false,
   };
-  const checkInLobby = { ownerUid: "host", open: true };
+  const checkInLobby = { ownerUid: "host", open: true, name: registration.name, count: 1 };
   const checkInPlayer = { name: "Casey" };
+  let publicEvent;
+  window.enableTestPublicListing = () => { registration.inviteOnly = checkInLobby.inviteOnly = true; };
   let rosterListener;
   let staffListener;
   export const auth = { currentUser: { uid: "host" } };
@@ -73,6 +78,7 @@ const firebase = `
     ? "check-in-roster" : path[1] === "checkInAssignments" ? { staffInboxFor: path[2] } : path.at(-1);
   export const where = (...args) => args;
   export const limit = () => {};
+  export const startAfter = () => {};
   export const doc = (...path) => ({
     id: path.at(-1) === "ABCDEFGHJKLM" ? path.at(-1) : "new-tournament",
     judgePath: path[1] === "judgeAssignments" ? path.at(-1) : undefined,
@@ -81,11 +87,12 @@ const firebase = `
     pass: path[1] === "checkInPasses" ? path.at(-1) : null,
     staff: path[0] === "checkInStaff" ? path.at(-1) : null,
     staffInboxFor: path[0]?.staffInboxFor,
+    publicCode: path[0] === "publicTournamentEvents" ? path.at(-1) : null,
   });
   export const orderBy = () => {};
   export const query = (source, filter) => {
     if (source === "check-in-roster") return filter?.[0] === "checkInPass" ? { pass: filter[2] } : source;
-    return source === "bladerDirectory" ? source : undefined;
+    return ["bladerDirectory", "publicTournamentEvents"].includes(source) ? source : undefined;
   };
   const lobby = { open: false, lineupPhase: "qualifying" };
   const player = { lineup: [] };
@@ -101,11 +108,14 @@ const firebase = `
       }
       if (ref.checkInLobby) return checkInLobby;
       if (ref.checkInPlayer) return checkInPlayer;
+      if (ref.publicCode) return publicEvent;
       return ref.judgePath ? assignments.get(ref.judgePath) : ref.id === "ABCDEFGHJKLM" ? lobby : player;
     },
   });
   const rosterDoc = { id: "casey", ref: doc("check-in-roster", "casey"), data: () => checkInPlayer };
-  export const getDocs = async (source) => source?.staffInboxFor
+  export const getDocs = async (source) => source === "publicTournamentEvents"
+    ? { docs: publicEvent ? [{ id: checkInCode, data: () => publicEvent }] : [] }
+    : source?.staffInboxFor
     ? { docs: staffInbox.has(source.staffInboxFor)
         ? [{ id: checkInCode, data: () => staffInbox.get(source.staffInboxFor) }] : [] }
     : source?.pass
@@ -139,6 +149,8 @@ const firebase = `
     return result;
   }
   export const serverTimestamp = () => "test-timestamp";
+  export const setDoc = async (ref, payload) => { if (ref.publicCode) publicEvent = payload; };
+  export const deleteDoc = async (ref) => { if (ref.publicCode) publicEvent = undefined; };
   export const updateDoc = async (ref, updated) => {
     if (ref.checkInPlayer) {
       Object.assign(checkInPlayer, updated);
@@ -444,6 +456,36 @@ try {
         await page.getByRole("button", { name: "My check-in assignments" }).click();
         await modal.getByText("No check-in assignments.").waitFor();
         console.log("Staff assignment, QR scan, duplicate handling, and removal passed.");
+      }
+      if (width !== 1440) {
+        await page.evaluate(() => {
+          window.closeTestModal();
+          window.enableTestPublicListing();
+          window.switchTestAccount("host", "registration");
+        });
+        await page.getByRole("button", { name: "Public event listing" }).click();
+        await modal.getByText("The event is unlisted.", { exact: true }).waitFor();
+        await modal.getByRole("textbox", { name: "Venue" }).fill("Bay Hall, Manila");
+        await modal.getByLabel("Event date").fill("2027-01-16");
+        await modal.getByRole("button", { name: "Publish event" }).click();
+        await modal.getByText("The event is listed publicly.", { exact: true }).waitFor();
+        await page.evaluate(() => window.openTestPublicEvents(false));
+        const eventLink = modal.getByRole("link", { name: "Sign in to join Check-in test" });
+        await eventLink.waitFor();
+        assert.equal(new URL(await eventLink.getAttribute("href")).searchParams.get("tournament"), "BCDEFGHJKLMN");
+        await modal.getByRole("searchbox").fill("quezon");
+        await modal.getByText("No public events match your search.", { exact: true }).waitFor();
+        await modal.getByRole("searchbox").fill("manila");
+        await eventLink.waitFor();
+        await page.evaluate(() => window.openTestPublicEvents(true));
+        await modal.getByRole("button", { name: "Join Check-in test" }).click();
+        await modal.getByText("Register for Check-in test with your signed-in account.", { exact: true }).waitFor();
+        await page.getByRole("button", { name: "Public event listing" }).click();
+        await modal.getByRole("button", { name: "Remove listing" }).click();
+        await modal.getByText("Public listing removed.", { exact: true }).waitFor();
+        await page.evaluate(() => window.openTestPublicEvents(false));
+        await modal.getByText("No public events are listed.", { exact: true }).waitFor();
+        console.log(`Public event publication, discovery, join, and removal passed at ${width}px.`);
       }
     } finally {
       await page.close();

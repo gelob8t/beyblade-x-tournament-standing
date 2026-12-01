@@ -1,0 +1,143 @@
+import { FORMATS } from "./tournament.js";
+import { getPublicEvent, listPublicEvents, removePublicEvent, savePublicEvent } from "./tournament-registration.js";
+
+export function openPublicEvents(modal, onJoin) {
+  const body = document.createElement("div");
+  body.className = "entry-form";
+  body.innerHTML = `
+    <label class="field"><span>Search by name, venue or format</span><input type="search" data-search></label>
+    <p class="muted" role="status"></p>
+    <div class="card-list" data-events></div>
+    <button type="button" class="btn btn-ghost" data-more>Load more events</button>`;
+  const search = body.querySelector("[data-search]");
+  const status = body.querySelector("[role=status]");
+  const list = body.querySelector("[data-events]");
+  const more = body.querySelector("[data-more]");
+  const events = new Map();
+  let next;
+  let loading = false;
+  let loadError = false;
+  let active = true;
+
+  function draw() {
+    const filter = search.value.trim().toLowerCase();
+    const matches = [...events.values()].filter(({ name, venue, format }) =>
+      `${name} ${venue} ${FORMATS[format]}`.toLowerCase().includes(filter));
+    list.replaceChildren(...matches.map(({ code, name, venue, format, date }) => {
+      const card = document.createElement("article");
+      card.className = "card public-event-card";
+      const text = document.createElement("div");
+      text.className = "card-main";
+      const heading = document.createElement("h3");
+      heading.textContent = name;
+      const details = document.createElement("p");
+      details.className = "muted";
+      const day = new Date(`${date}T00:00:00`).toLocaleDateString(undefined, { dateStyle: "medium" });
+      details.textContent = [day, venue, FORMATS[format]].join(" · ");
+      text.append(heading, details);
+      const join = document.createElement(onJoin ? "button" : "a");
+      join.className = "btn btn-ghost btn-sm";
+      join.textContent = onJoin ? "Join" : "Sign in to join";
+      join.setAttribute("aria-label", `${join.textContent} ${name}`);
+      if (onJoin) {
+        join.type = "button";
+        join.onclick = () => onJoin(code);
+      } else {
+        const link = new URL(location.pathname, location.origin);
+        link.searchParams.set("tournament", code);
+        join.href = link.href;
+      }
+      card.append(text, join);
+      return card;
+    }));
+    status.textContent = loading ? "Loading public events…"
+      : loadError ? "Could not load public events."
+      : !events.size ? "No public events are listed."
+      : !matches.length ? (next ? "No matches in the events loaded so far." : "No public events match your search.")
+      : "";
+    more.hidden = !loading && !loadError && !next;
+    more.disabled = loading;
+    more.textContent = loadError ? "Try again" : "Load more events";
+  }
+
+  async function load() {
+    if (loading) return;
+    loading = true;
+    loadError = false;
+    draw();
+    try {
+      const page = await listPublicEvents(next);
+      for (const event of page.events) events.set(event.code, event);
+      next = page.next;
+    } catch {
+      loadError = true;
+    } finally {
+      loading = false;
+      if (active) draw();
+    }
+  }
+  search.oninput = draw;
+  more.onclick = load;
+  modal.open("Find public events", body, () => { active = false; });
+  void load();
+}
+
+export function openPublicEventSettings(modal, event) {
+  const form = document.createElement("form");
+  form.className = "entry-form";
+  form.innerHTML = `
+    <p class="muted">Publishing makes this event’s name, date, venue, format and registration link visible to anyone. Anyone with the link can register while registration is open.</p>
+    <label class="field"><span>Event date</span><input name="date" type="date" max="9999-12-31" required></label>
+    <label class="field"><span>Venue</span><input name="venue" maxlength="120" required></label>
+    <p class="muted" role="status">Loading listing…</p>
+    <div class="form-actions">
+      <button class="btn btn-primary" disabled>Publish event</button>
+      <button type="button" class="btn btn-ghost" data-remove hidden>Remove listing</button>
+    </div>
+    <p class="muted" data-link-note hidden>Removing a listing leaves existing registration links usable.</p>`;
+  const status = form.querySelector("[role=status]");
+  const publish = form.querySelector("button");
+  const remove = form.querySelector("[data-remove]");
+  const note = form.querySelector("[data-link-note]");
+  const fields = [form.elements.date, form.elements.venue];
+  fields.forEach((field) => { field.disabled = true; });
+  function showListing(listing) {
+    publish.textContent = listing ? "Save public listing" : "Publish event";
+    remove.hidden = note.hidden = !listing;
+  }
+
+  async function save(removeListing) {
+    publish.disabled = remove.disabled = true;
+    try {
+      if (removeListing) {
+        await removePublicEvent(event.registrationCode);
+        showListing(false);
+        status.textContent = "Public listing removed.";
+      } else {
+        await savePublicEvent(event, form.elements.date.value, form.elements.venue.value);
+        showListing(true);
+        status.textContent = "The event is listed publicly.";
+      }
+    } catch (error) {
+      status.textContent = error.message || "Could not update the listing.";
+    } finally {
+      publish.disabled = remove.disabled = false;
+    }
+  }
+  form.onsubmit = (submit) => {
+    submit.preventDefault();
+    void save(false);
+  };
+  remove.onclick = () => save(true);
+  modal.open("Public event listing", form);
+  getPublicEvent(event.registrationCode).then((listing) => {
+    if (listing) {
+      form.elements.date.value = listing.date;
+      form.elements.venue.value = listing.venue;
+    }
+    showListing(listing);
+    status.textContent = listing ? "The event is listed publicly." : "The event is unlisted.";
+    fields.forEach((field) => { field.disabled = false; });
+    publish.disabled = false;
+  }).catch(() => { status.textContent = "Could not load the listing. Reopen this dialog to try again."; });
+}
