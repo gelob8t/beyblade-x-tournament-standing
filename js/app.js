@@ -73,7 +73,10 @@ function undoToast(msg, onUndo) {
 // Modal
 // ---------------------------------------------------------------------------
 const modal = {
-  open(title, bodyNode) {
+  cleanup: null,
+  open(title, bodyNode, cleanup = null) {
+    modal.cleanup?.();
+    modal.cleanup = cleanup;
     $("#modal-title").textContent = title;
     const body = $("#modal-body");
     body.innerHTML = "";
@@ -82,6 +85,8 @@ const modal = {
     document.body.style.overflow = "hidden";
   },
   close() {
+    modal.cleanup?.();
+    modal.cleanup = null;
     $("#modal").hidden = true;
     document.body.style.overflow = "";
   },
@@ -4831,6 +4836,7 @@ if (!isConfigured) {
         forgetSharedDeck();
       }
     } else {
+      modal.close();
       state.loaded = false;
       state.deckDraft = null;
       state.friendCards = {};

@@ -1,4 +1,7 @@
-import { checkInWithPass, getMyCheckInPass, normalizeCheckInPass } from "./tournament-registration.js";
+import {
+  changeCheckInStaff, checkInWithPass, findBladers, getMyCheckInPass, listMyCheckInAssignments,
+  normalizeCheckInPass, staffCheckInWithPass, watchCheckInStaff,
+} from "./tournament-registration.js";
 
 const QR_PREFIX = "BBX-CHECK-IN:";
 
@@ -37,7 +40,20 @@ export function openPlayerCheckInPass(modal, code) {
   });
 }
 
-export function mountHostPassCheckIn(tools, code) {
+export const passCheckInFields = `
+  <div class="entry-form">
+    <div class="form-actions"><button type="button" class="btn btn-ghost" data-camera>Scan QR pass</button></div>
+    <video class="check-in-preview" aria-label="Check-in camera preview" muted playsinline hidden></video>
+    <p class="muted" role="status"></p>
+    <form class="entry-form">
+      <label class="field"><span>Check-in code</span>
+        <input name="pass" maxlength="16" required autocomplete="off" autocapitalize="characters" spellcheck="false">
+      </label>
+      <div class="form-actions"><button class="btn btn-primary">Check in</button></div>
+    </form>
+  </div>`;
+
+export function mountPassCheckIn(tools, code, submitPass = checkInWithPass) {
   const form = tools.querySelector("form");
   const field = form.elements.pass;
   const submit = form.querySelector("button");
@@ -70,7 +86,7 @@ export function mountHostPassCheckIn(tools, code) {
     submit.disabled = camera.disabled = true;
     status.textContent = "Checking pass…";
     try {
-      const result = await checkInWithPass(code, pass);
+      const result = await submitPass(code, pass);
       status.textContent = result.alreadyCheckedIn
         ? `${result.name} is already checked in.`
         : `${result.name} checked in.`;
@@ -162,4 +178,96 @@ export function mountHostPassCheckIn(tools, code) {
     document.removeEventListener("visibilitychange", stopWhenHidden);
     stopScan();
   };
+}
+
+export function openCheckInStaff(modal, event, getFriendCards) {
+  const body = document.createElement("div");
+  body.className = "entry-form";
+  body.innerHTML = `
+    <p class="muted">Staff can scan or enter a player’s pass while registration is open.</p>
+    <div class="card-list" data-staff></div>
+    <form class="entry-form">
+      <label class="field"><span>Staff member’s blader name</span>
+        <input name="nameSearch" minlength="2" maxlength="80" required autocomplete="off">
+      </label>
+      <div class="form-actions"><button class="btn btn-ghost">Find staff</button></div>
+    </form>
+    <div class="card-list" data-results></div>
+    <p class="muted" role="status"></p>`;
+  const staff = body.querySelector("[data-staff]");
+  const results = body.querySelector("[data-results]");
+  const status = body.querySelector("[role=status]");
+  const form = body.querySelector("form");
+  const search = form.querySelector("button");
+  let active = true;
+  const change = async (player, assign, button) => {
+    button.disabled = true;
+    try {
+      await changeCheckInStaff(event, player.uid, assign ? player.name : null);
+      status.textContent = assign ? "Staff assigned. They can open My check-in assignments." : "Staff access removed.";
+    } catch (error) {
+      status.textContent = error.message || "Could not update staff access.";
+    } finally {
+      button.disabled = false;
+    }
+  };
+  function staffCard(player, assign) {
+    const card = document.createElement("article");
+    card.className = "card";
+    const label = document.createElement("div");
+    label.className = "card-main";
+    label.textContent = [player.name, player.region, `Account …${player.uid.slice(-6)}`].filter(Boolean).join(" · ");
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "btn btn-ghost btn-sm";
+    button.textContent = assign ? "Assign" : "Remove";
+    button.setAttribute("aria-label", `${button.textContent} ${player.name}`);
+    button.onclick = () => change(player, assign, button);
+    card.append(label, button);
+    return card;
+  }
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    search.disabled = true;
+    results.textContent = "Searching…";
+    try {
+      const players = await findBladers(form.elements.nameSearch.value, getFriendCards());
+      if (!active) return;
+      results.replaceChildren(...players.map((player) => staffCard(player, true)));
+      if (!players.length) results.textContent = "No matching blader names.";
+    } catch (error) {
+      results.textContent = error.message || "Could not find staff.";
+    } finally {
+      search.disabled = false;
+    }
+  };
+  const stop = watchCheckInStaff(event.registrationCode, (players) => {
+    staff.replaceChildren(...players.map((player) => staffCard(player, false)));
+    if (!players.length) staff.textContent = "No check-in staff assigned.";
+  }, () => { staff.textContent = "Could not load check-in staff."; });
+  modal.open("Manage check-in staff", body, () => { active = false; stop(); });
+}
+
+export function openCheckInAssignments(modal) {
+  const body = document.createElement("div");
+  body.className = "entry-form";
+  body.textContent = "Loading assignments…";
+  modal.open("My check-in assignments", body);
+  listMyCheckInAssignments().then((assignments) => {
+    body.replaceChildren();
+    if (!assignments.length) body.textContent = "No check-in assignments.";
+    for (const { name, code } of assignments) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "btn btn-ghost";
+      button.textContent = name;
+      button.onclick = () => {
+        const desk = document.createElement("div");
+        desk.innerHTML = passCheckInFields;
+        const stop = mountPassCheckIn(desk, code, staffCheckInWithPass);
+        modal.open(`Check in · ${name}`, desk, stop);
+      };
+      body.append(button);
+    }
+  }).catch(() => { body.textContent = "Could not load check-in assignments."; });
 }

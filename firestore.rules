@@ -24,6 +24,21 @@ service cloud.firestore {
     function tournamentHost(code) {
       return signedIn() && get(tournamentInvitePath(code)).data.ownerUid == request.auth.uid;
     }
+    function registrationOpen(code) {
+      return get(tournamentInvitePath(code)).data.open;
+    }
+    function staffPath(code, uid) {
+      return /databases/$(database)/documents/tournamentInvites/$(code)/checkInStaff/$(uid);
+    }
+    function staffAssignmentPath(code, uid) {
+      return /databases/$(database)/documents/checkInAssignments/$(uid)/events/$(code);
+    }
+    function activeCheckInStaff(code) {
+      return signedIn() && registrationOpen(code) && exists(staffPath(code, request.auth.uid));
+    }
+    function passPath(code, pass) {
+      return /databases/$(database)/documents/tournamentInvites/$(code)/checkInPasses/$(pass);
+    }
 
     match /tournamentInvites/{code} {
       // The code is a bearer invite. Knowing it exposes only registration metadata.
@@ -73,6 +88,35 @@ service cloud.firestore {
         ))
       );
 
+      match /checkInStaff/{staffUid} {
+        allow read: if tournamentHost(code);
+        allow create, update: if tournamentHost(code) && registrationOpen(code)
+          && staffUid != request.auth.uid
+          && request.resource.data.keys().hasOnly(['name'])
+          && request.resource.data.name is string
+          && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 80
+          && existsAfter(staffAssignmentPath(code, staffUid));
+        allow delete: if tournamentHost(code) && !existsAfter(staffAssignmentPath(code, staffUid));
+      }
+
+      // Staff can resolve a presented pass, but cannot browse passes or read the roster.
+      match /checkInPasses/{pass} {
+        allow get: if signedIn() && (tournamentHost(code) || activeCheckInStaff(code)
+          || get(tournamentPlayerPath(code, request.auth.uid)).data.checkInPass == pass);
+        allow create: if signedIn() && registrationOpen(code)
+          && pass.matches('[A-HJ-NP-Z2-9]{16}')
+          && request.resource.data.keys().hasOnly(['playerUid', 'name', 'checkedInAt'])
+          && request.resource.data.playerUid == request.auth.uid
+          && getAfter(tournamentPlayerPath(code, request.auth.uid)).data.checkInPass == pass
+          && getAfter(tournamentPlayerPath(code, request.auth.uid)).data.name == request.resource.data.name
+          && getAfter(tournamentPlayerPath(code, request.auth.uid)).data.get('checkedInAt', null) == request.resource.data.checkedInAt;
+        allow update: if registrationOpen(code) && (tournamentHost(code) || activeCheckInStaff(code))
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['checkedInAt'])
+          && (request.resource.data.checkedInAt == request.time
+            || (tournamentHost(code) && request.resource.data.checkedInAt == null))
+          && getAfter(tournamentPlayerPath(code, resource.data.playerUid)).data.checkedInAt == request.resource.data.checkedInAt;
+      }
+
       match /players/{playerUid} {
         allow get: if signedIn() && (playerUid == request.auth.uid || tournamentHost(code));
         allow list: if tournamentHost(code);
@@ -101,9 +145,21 @@ service cloud.firestore {
           && request.resource.data.checkInPass is string
           && request.resource.data.checkInPass.matches('[A-HJ-NP-Z2-9]{16}');
         allow update: if tournamentHost(code)
-          && get(tournamentInvitePath(code)).data.open
+          && registrationOpen(code)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['checkedInAt'])
-          && (request.resource.data.checkedInAt == null || request.resource.data.checkedInAt == request.time);
+          && (request.resource.data.checkedInAt == null || request.resource.data.checkedInAt == request.time)
+          && (!('checkInPass' in resource.data) || !exists(passPath(code, resource.data.checkInPass))
+            || linkedPassMatches());
+        allow update: if activeCheckInStaff(code)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['checkedInAt'])
+          && resource.data.get('checkedInAt', null) == null
+          && request.resource.data.checkedInAt == request.time
+          && linkedPassMatches();
+
+        function linkedPassMatches() {
+          let linked = getAfter(passPath(code, resource.data.checkInPass)).data;
+          return linked.playerUid == playerUid && linked.checkedInAt == request.resource.data.checkedInAt;
+        }
         allow create: if signedIn()
           && request.resource.data.keys().hasOnly(['name', 'createdAt'])
           && request.resource.data.name is string
@@ -116,6 +172,15 @@ service cloud.firestore {
           && getAfter(tournamentInvitePath(code)).data.count == get(tournamentInvitePath(code)).data.count + 1
           && getAfter(tournamentInvitePath(code)).data.count <= 32;
       }
+    }
+
+    match /checkInAssignments/{staffUid}/events/{code} {
+      allow read: if signedIn() && request.auth.uid == staffUid;
+      allow create, update: if tournamentHost(code) && registrationOpen(code)
+        && request.resource.data.keys().hasOnly(['eventName'])
+        && request.resource.data.eventName == get(tournamentInvitePath(code)).data.name
+        && existsAfter(staffPath(code, staffUid));
+      allow delete: if tournamentHost(code) && !existsAfter(staffPath(code, staffUid));
     }
 
     match /users/{playerUid}/tournamentEntries/{code} {

@@ -1,6 +1,6 @@
 import {
   auth, db, collection, doc, getDoc, getDocs, onSnapshot, orderBy, query, where, limit,
-  runTransaction, serverTimestamp, updateDoc, writeBatch,
+  runTransaction, serverTimestamp, writeBatch,
 } from "./firebase.js";
 import { MAX_PLAYERS, normalizeManualPlayers, buildRegisteredTournament, validateTournamentLineup } from "./tournament.js";
 
@@ -204,7 +204,22 @@ export function watchTournamentRegistration(code, onChange, onError) {
 
 export function setPlayerCheckIn(code, playerUid, checkedIn) {
   signedInUser();
-  return updateDoc(doc(rosterRef(code), playerUid), { checkedInAt: checkedIn ? serverTimestamp() : null });
+  return runTransaction(db, async (transaction) => {
+    const ref = doc(rosterRef(code), playerUid);
+    const player = (await transaction.get(ref)).data();
+    await writeHostCheckIn(transaction, code, ref, player, checkedIn);
+  });
+}
+
+const checkInPassRef = (code, pass) => doc(inviteRef(code), "checkInPasses", pass);
+
+async function writeHostCheckIn(transaction, code, ref, player, checkedIn) {
+  const checkedInAt = checkedIn ? serverTimestamp() : null;
+  if (player.checkInPass) {
+    const passRef = checkInPassRef(code, player.checkInPass);
+    if ((await transaction.get(passRef)).exists()) transaction.update(passRef, { checkedInAt });
+  }
+  transaction.update(ref, { checkedInAt });
 }
 
 export function normalizeCheckInPass(value) {
@@ -221,10 +236,13 @@ export async function getMyCheckInPass(code) {
     if (!lobby.data()?.open) throw new Error("Check-in is closed.");
     if (player.data().checkedInAt) return { checkedIn: true };
 
-    const existing = player.data().checkInPass;
-    if (existing) return { pass: existing };
-    const pass = makeCode(16);
-    transaction.update(ref, { checkInPass: pass });
+    const { checkInPass: existing, name } = player.data();
+    const pass = existing || makeCode(16);
+    const passRef = checkInPassRef(code, pass);
+    if (!existing || !(await transaction.get(passRef)).exists()) {
+      transaction.set(passRef, { playerUid: uid, name, checkedInAt: null });
+    }
+    if (!existing) transaction.update(ref, { checkInPass: pass });
     return { pass };
   });
 }
@@ -248,9 +266,67 @@ export async function checkInWithPass(code, value) {
     const data = player.data();
     if (data?.checkInPass !== pass) throw new Error("This pass is no longer available.");
     if (data.checkedInAt) return { name: data.name, alreadyCheckedIn: true };
-    transaction.update(ref, { checkedInAt: serverTimestamp() });
+    await writeHostCheckIn(transaction, code, ref, data, true);
     return { name: data.name, alreadyCheckedIn: false };
   });
+}
+
+function checkInStaffCollection(code) {
+  return collection(inviteRef(code), "checkInStaff");
+}
+
+function checkInAssignments(uid) {
+  return collection(db, "checkInAssignments", uid, "events");
+}
+
+export function watchCheckInStaff(code, onChange, onError) {
+  return onSnapshot(checkInStaffCollection(code), (snapshot) => {
+    onChange(snapshot.docs.map((row) => ({ uid: row.id, name: row.data().name })));
+  }, onError);
+}
+
+export function changeCheckInStaff(event, uid, name) {
+  signedInUser();
+  const staff = doc(checkInStaffCollection(event.registrationCode), uid);
+  const assignment = doc(checkInAssignments(uid), event.registrationCode);
+  const batch = writeBatch(db);
+  if (name) {
+    batch.set(staff, { name });
+    batch.set(assignment, { eventName: event.name });
+  } else {
+    batch.delete(staff);
+    batch.delete(assignment);
+  }
+  return batch.commit();
+}
+
+export async function listMyCheckInAssignments() {
+  const { uid } = signedInUser();
+  const snapshot = await getDocs(checkInAssignments(uid));
+  return snapshot.docs.map((row) => ({ code: row.id, name: row.data().eventName }));
+}
+
+export async function staffCheckInWithPass(code, value) {
+  signedInUser();
+  const pass = normalizeCheckInPass(value);
+  if (!pass) throw new Error("Enter the 16-character check-in code.");
+
+  try {
+    return await runTransaction(db, async (transaction) => {
+      const passRef = checkInPassRef(code, pass);
+      const ticket = (await transaction.get(passRef)).data();
+      if (!ticket) throw new Error("Pass unavailable. Ask the player to reopen their check-in pass.");
+      const { name, playerUid } = ticket;
+      if (ticket.checkedInAt) return { name, alreadyCheckedIn: true };
+      const checkedInAt = serverTimestamp();
+      transaction.update(passRef, { checkedInAt });
+      transaction.update(doc(rosterRef(code), playerUid), { checkedInAt });
+      return { name, alreadyCheckedIn: false };
+    });
+  } catch (error) {
+    if (error.code === "permission-denied") throw new Error("Check-in is closed or your staff assignment has ended.");
+    throw error;
+  }
 }
 
 export async function getMyLineup(code) {

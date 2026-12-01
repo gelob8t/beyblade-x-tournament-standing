@@ -21,9 +21,14 @@ const html = `<!doctype html><meta name="viewport" content="width=device-width, 
     import { auth } from "/js/firebase.js";
     import { openPlayerCheckInPass } from "/js/check-in.js";
     const main = document.querySelector("main");
+    let modalCleanup;
     const options = { modal: {
-      open(title, body) { document.querySelector("#modal").replaceChildren(body); },
-      close() { document.querySelector("#modal").replaceChildren(); },
+      open(title, body, cleanup) {
+        this.close();
+        document.querySelector("#modal").replaceChildren(body);
+        modalCleanup = cleanup;
+      },
+      close() { modalCleanup?.(); modalCleanup = null; document.querySelector("#modal").replaceChildren(); },
     }, toast() {}, getFriendCards: () => ({ "judge-account": { bladerName: "Judge Test", region: "Manila" } }), decks: [{ name: "Tournament deck", combos: ["Dran Sword 3-60 Flat"] }] };
     renderHostedTournaments(main, options);
     window.switchTestAccount = (uid, eventId) => {
@@ -32,6 +37,7 @@ const html = `<!doctype html><meta name="viewport" content="width=device-width, 
       renderHostedTournaments(main, { ...options, eventId });
     };
     window.openTestPass = () => openPlayerCheckInPass(options.modal, "BCDEFGHJKLMN");
+    window.closeTestModal = () => options.modal.close();
     let stopDirectory;
     window.showTournamentDirectory = (filter = "") => {
       stopDirectory?.();
@@ -49,6 +55,9 @@ const html = `<!doctype html><meta name="viewport" content="width=device-width, 
 const firebase = `
   const event = ${JSON.stringify(event)};
   const assignments = new Map();
+  const staff = new Map();
+  const staffInbox = new Map();
+  const passes = new Map();
   const checkInCode = "BCDEFGHJKLMN";
   const registration = {
     name: "Check-in test", registrationCode: checkInCode, names: [], format: "swiss",
@@ -57,16 +66,21 @@ const firebase = `
   const checkInLobby = { ownerUid: "host", open: true };
   const checkInPlayer = { name: "Casey" };
   let rosterListener;
+  let staffListener;
   export const auth = { currentUser: { uid: "host" } };
   export const db = {};
-  export const collection = (...path) => path[0]?.checkInLobby ? "check-in-roster" : path.at(-1);
+  export const collection = (...path) => path.at(-1) === "players" && path[0]?.checkInLobby
+    ? "check-in-roster" : path[1] === "checkInAssignments" ? { staffInboxFor: path[2] } : path.at(-1);
   export const where = (...args) => args;
   export const limit = () => {};
   export const doc = (...path) => ({
     id: path.at(-1) === "ABCDEFGHJKLM" ? path.at(-1) : "new-tournament",
     judgePath: path[1] === "judgeAssignments" ? path.at(-1) : undefined,
-    checkInLobby: path.at(-1) === checkInCode,
+    checkInLobby: path[1] === "tournamentInvites" && path.at(-1) === checkInCode,
     checkInPlayer: path[0] === "check-in-roster",
+    pass: path[1] === "checkInPasses" ? path.at(-1) : null,
+    staff: path[0] === "checkInStaff" ? path.at(-1) : null,
+    staffInboxFor: path[0]?.staffInboxFor,
   });
   export const orderBy = () => {};
   export const query = (source, filter) => {
@@ -77,15 +91,24 @@ const firebase = `
   const player = { lineup: [] };
   window.lockTestLineup = () => { lobby.lineupPhase = "locked"; };
   export const getDoc = async (ref) => ({
-    exists: () => true,
+    exists: () => !ref.pass || passes.has(ref.pass),
     data: () => {
+      if (ref.pass) {
+        if (!["host", "casey"].includes(auth.currentUser.uid) && !staff.has(auth.currentUser.uid)) {
+          throw Object.assign(new Error("Access denied"), { code: "permission-denied" });
+        }
+        return passes.get(ref.pass);
+      }
       if (ref.checkInLobby) return checkInLobby;
       if (ref.checkInPlayer) return checkInPlayer;
       return ref.judgePath ? assignments.get(ref.judgePath) : ref.id === "ABCDEFGHJKLM" ? lobby : player;
     },
   });
   const rosterDoc = { id: "casey", ref: doc("check-in-roster", "casey"), data: () => checkInPlayer };
-  export const getDocs = async (source) => source?.pass
+  export const getDocs = async (source) => source?.staffInboxFor
+    ? { docs: staffInbox.has(source.staffInboxFor)
+        ? [{ id: checkInCode, data: () => staffInbox.get(source.staffInboxFor) }] : [] }
+    : source?.pass
     ? { docs: source.pass === checkInPlayer.checkInPass ? [rosterDoc] : [] }
     : source === "stadiums"
     ? { docs: [...assignments].map(([judgePath, data]) => ({ ref: { judgePath }, data: () => data })) }
@@ -94,14 +117,19 @@ const firebase = `
   export async function runTransaction(_, callback) {
     const draft = structuredClone(event);
     const result = await callback({
-      set(ref, value) { if (ref.judgePath) assignments.set(ref.judgePath, value); },
+      set(ref, value) {
+        if (ref.judgePath) assignments.set(ref.judgePath, value);
+        if (ref.pass) passes.set(ref.pass, value);
+      },
       delete(ref) { assignments.delete(ref.judgePath); },
-      get: async (ref) => ref.checkInPlayer || ref.checkInLobby || ref.judgePath || ref.id === "ABCDEFGHJKLM"
+      get: async (ref) => ref.pass || ref.checkInPlayer || ref.checkInLobby || ref.judgePath || ref.id === "ABCDEFGHJKLM"
         ? getDoc(ref) : ({ exists: () => true, data: () => draft }),
       update(ref, updated) {
         if (ref.checkInPlayer) {
           Object.assign(checkInPlayer, updated);
           rosterListener?.({ docs: [rosterDoc] });
+        } else if (ref.pass) {
+          Object.assign(passes.get(ref.pass), updated);
         } else {
           Object.assign(ref.judgePath ? assignments.get(ref.judgePath) : updated.lineup ? player : event, updated);
         }
@@ -118,10 +146,23 @@ const firebase = `
     }
   };
   export const writeBatch = () => ({
-    set(_, data) { if (data.draft) window.createdTournament = data; },
-    async commit() {},
+    set(ref, data) {
+      if (data.draft) window.createdTournament = data;
+      if (ref.staff) staff.set(ref.staff, data);
+      if (ref.staffInboxFor) staffInbox.set(ref.staffInboxFor, data);
+    },
+    delete(ref) {
+      if (ref.staff) staff.delete(ref.staff);
+      if (ref.staffInboxFor) staffInbox.delete(ref.staffInboxFor);
+    },
+    async commit() { staffListener?.(); },
   });
   export function onSnapshot(source, callback) {
+    if (source === "checkInStaff") {
+      staffListener = () => callback({ docs: [...staff].map(([id, data]) => ({ id, data: () => data })) });
+      staffListener();
+      return () => { staffListener = undefined; };
+    }
     if (source === "tournamentEntries") {
       getDocs().then(callback);
       return () => {};
@@ -364,6 +405,45 @@ try {
         });
         await modal.getByText("You’re checked in.", { exact: true }).waitFor();
         console.log("QR scan, typed code, duplicate handling, and player status passed.");
+
+        await page.evaluate(() => {
+          window.closeTestModal();
+          window.switchTestAccount("host", "registration");
+        });
+        await row.uncheck();
+        await page.getByRole("button", { name: "Manage check-in staff" }).click();
+        await modal.getByRole("textbox", { name: "Staff member’s blader name" }).fill("Judge");
+        await modal.getByRole("button", { name: "Find staff" }).click();
+        await modal.getByRole("button", { name: "Assign Judge Test" }).click();
+        await modal.getByRole("button", { name: "Remove Judge Test" }).waitFor();
+        await page.evaluate(() => {
+          window.closeTestModal();
+          window.switchTestAccount("judge-account");
+        });
+        await page.getByRole("button", { name: "My check-in assignments" }).click();
+        await modal.getByRole("button", { name: "Check-in test" }).click();
+        await modal.getByRole("button", { name: "Scan QR pass" }).click();
+        await modal.getByText("Casey checked in.", { exact: true }).waitFor();
+        const staffField = modal.getByRole("textbox", { name: "Check-in code" });
+        const staffSubmit = modal.getByRole("button", { name: "Check in", exact: true });
+        await staffField.fill(passCode);
+        await staffSubmit.click();
+        await modal.getByText("Casey is already checked in.", { exact: true }).waitFor();
+        await page.evaluate(() => {
+          window.closeTestModal();
+          window.switchTestAccount("host", "registration");
+        });
+        assert.equal(await row.isChecked(), true);
+        await page.getByRole("button", { name: "Manage check-in staff" }).click();
+        await modal.getByRole("button", { name: "Remove Judge Test" }).click();
+        await modal.getByText("Staff access removed.").waitFor();
+        await page.evaluate(() => {
+          window.closeTestModal();
+          window.switchTestAccount("judge-account");
+        });
+        await page.getByRole("button", { name: "My check-in assignments" }).click();
+        await modal.getByText("No check-in assignments.").waitFor();
+        console.log("Staff assignment, QR scan, duplicate handling, and removal passed.");
       }
     } finally {
       await page.close();

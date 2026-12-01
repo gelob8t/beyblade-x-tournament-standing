@@ -6,7 +6,7 @@ import {
   startRegistration, watchRegistrations, lineupPhase, updateLineupPhase, readMatchLineups,
   listMyTournamentEntries, watchMyTournamentEntries, setPlayerCheckIn, getMyLineup, saveMyLineup,
 } from "./tournament-registration.js";
-import { mountHostPassCheckIn } from "./check-in.js";
+import { mountPassCheckIn, openCheckInAssignments, openCheckInStaff, passCheckInFields } from "./check-in.js";
 import {
   FORMATS, DEFAULT_POINTS, FINISH_LABELS, standings, queue,
   MAX_STADIUMS, OFFICIAL_ROLES, stadiums, configureStadiums, matchSides,
@@ -117,7 +117,7 @@ export function renderHostedTournaments(main, { modal, toast, decks = [], eventI
     if (event?.draft) {
       unsubscribeRoster = renderRegistration(main, event, {
         back() { currentId = null; draw(); },
-        toast, getFriendCards,
+        modal, toast, getFriendCards,
       });
       return;
     }
@@ -183,6 +183,7 @@ export function renderHostedTournaments(main, { modal, toast, decks = [], eventI
       <div class="view-head"><h1>Host Tournaments</h1>
         <div class="head-actions host-queue-actions">
           <button type="button" class="btn btn-ghost" data-judge-assignments>My judging assignments</button>
+          <button type="button" class="btn btn-ghost" data-check-in-assignments>My check-in assignments</button>
           <button type="button" class="btn btn-ghost" data-my-lineup>My tournament lineups</button>
           <button type="button" class="btn btn-ghost" data-join>Join tournament</button>
           <button type="button" class="btn btn-primary" data-create>+ Create tournament</button>
@@ -193,6 +194,7 @@ export function renderHostedTournaments(main, { modal, toast, decks = [], eventI
       ${!loading && !loadError && !events.length ? '<p class="empty">No hosted tournaments yet.</p>' : ""}
       ${hostedCards(events)}`;
     main.querySelector("[data-judge-assignments]").onclick = () => openJudgeInbox(modal, toast);
+    main.querySelector("[data-check-in-assignments]").onclick = () => openCheckInAssignments(modal);
     main.querySelector("[data-my-lineup]").onclick = () => openPlayerLineup(modal, decks);
     main.querySelector("[data-join]").onclick = () => openJoinTournament(modal);
     main.querySelector("[data-create]").onclick = () => openSetup(modal, toast, (id) => {
@@ -504,7 +506,7 @@ export function openJoinTournament(modal, inviteCode = "") {
   }
 }
 
-function renderRegistration(main, event, { back, toast, getFriendCards }) {
+function renderRegistration(main, event, { back, modal, toast, getFriendCards }) {
   main.innerHTML = `
     <div class="view-head"><div><h1>${esc(event.name)}</h1>
       <p class="muted">${FORMATS[event.format]} · Registration</p></div>
@@ -525,18 +527,9 @@ function renderRegistration(main, event, { back, toast, getFriendCards }) {
         <p class="muted" data-check-in-count></p>
         <details class="check-in-tools" data-pass-tools>
           <summary>Check in with a pass</summary>
-          <div class="entry-form">
-            <div class="form-actions"><button type="button" class="btn btn-ghost" data-camera>Scan QR pass</button></div>
-            <video class="check-in-preview" aria-label="Check-in camera preview" muted playsinline hidden></video>
-            <p class="muted" role="status"></p>
-            <form class="entry-form">
-              <label class="field"><span>Check-in code</span>
-                <input name="pass" maxlength="16" required autocomplete="off" autocapitalize="characters" spellcheck="false">
-              </label>
-              <div class="form-actions"><button class="btn btn-primary">Check in</button></div>
-            </form>
-          </div>
+          ${passCheckInFields}
         </details>
+        <div class="form-actions"><button type="button" class="btn btn-ghost" data-manage-staff>Manage check-in staff</button></div>
         <ol data-roster></ol>
         <form class="entry-form" data-add-player>
           <label class="field"><span>Blader name</span>
@@ -571,7 +564,8 @@ function renderRegistration(main, event, { back, toast, getFriendCards }) {
     bindCopy("[data-copy-link]", "[data-link]", "Invite link copied.");
   }
 
-  const stopPassCheckIn = mountHostPassCheckIn(main.querySelector("[data-pass-tools]"), code);
+  main.querySelector("[data-manage-staff]").onclick = () => openCheckInStaff(modal, event, getFriendCards);
+  const stopPassCheckIn = mountPassCheckIn(main.querySelector("[data-pass-tools]"), code);
   const roster = main.querySelector("[data-roster]");
   const count = main.querySelector("[data-count]");
   const status = main.querySelector("[data-roster-status]");
