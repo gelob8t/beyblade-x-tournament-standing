@@ -115,6 +115,45 @@ service cloud.firestore {
         && request.resource.data.name == get(tournamentInvitePath(code)).data.name;
     }
 
+    // ---- judge assignments and score submissions -------------------
+    match /judgeAssignments/{judgeUid}/stadiums/{assignmentId} {
+      function hostedPath(entry) {
+        return /databases/$(database)/documents/users/$(entry.ownerUid)/hostedTournaments/$(entry.eventId);
+      }
+
+      function isPublisher() {
+        let entry = request.resource.data;
+        return entry.ownerUid == request.auth.uid
+          && getAfter(hostedPath(entry)).data.judges[entry.stadiumKey].uid == judgeUid;
+      }
+
+      function isActiveAssignment() {
+        let entry = resource.data;
+        let event = get(hostedPath(entry)).data;
+        let pairing = event.matches[entry.match.id];
+        return event.judges[entry.stadiumKey].uid == judgeUid
+          && pairing.table == entry.stadium
+          && pairing.assignment == entry.match.assignment
+          && pairing.winner == null;
+      }
+
+      allow list: if signedIn() && request.auth.uid == judgeUid;
+      allow get: if signedIn() && (request.auth.uid == judgeUid || resource.data.ownerUid == request.auth.uid);
+      allow create: if signedIn() && isPublisher();
+      allow update: if signedIn() && (
+        (resource.data.ownerUid == request.auth.uid && isPublisher())
+        || (request.auth.uid == judgeUid
+          && resource.data.match != null
+          && !('games' in resource.data)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['games', 'submittedAt'])
+          && request.resource.data.submittedAt == request.time
+          && request.resource.data.games is list
+          && request.resource.data.games.size() > 0 && request.resource.data.games.size() <= 197
+          && isActiveAssignment())
+      );
+      allow delete: if signedIn() && resource.data.ownerUid == request.auth.uid;
+    }
+
     // ---- match calls ------------------------------------------------
     match /matchCalls/{playerUid}/items/{callId} {
       allow read: if signedIn() && request.auth.uid == playerUid;
