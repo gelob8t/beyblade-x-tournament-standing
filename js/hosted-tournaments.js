@@ -96,7 +96,7 @@ export function leaveHostedTournaments() {
   events = [];
 }
 
-export function renderHostedTournaments(main, { modal, toast, decks = [], eventId }) {
+export function renderHostedTournaments(main, { modal, toast, decks = [], eventId, getFriendCards = () => ({}) }) {
   const owner = auth.currentUser.uid;
   if (activeOwner !== owner) {
     leaveHostedTournaments();
@@ -116,7 +116,7 @@ export function renderHostedTournaments(main, { modal, toast, decks = [], eventI
     if (event?.draft) {
       unsubscribeRoster = renderRegistration(main, event, {
         back() { currentId = null; draw(); },
-        toast,
+        toast, getFriendCards,
       });
       return;
     }
@@ -442,7 +442,7 @@ export function openJoinTournament(modal, inviteCode = "") {
   }
 }
 
-function renderRegistration(main, event, { back, toast }) {
+function renderRegistration(main, event, { back, toast, getFriendCards }) {
   main.innerHTML = `
     <div class="view-head"><div><h1>${esc(event.name)}</h1>
       <p class="muted">${FORMATS[event.format]} · Registration</p></div>
@@ -533,7 +533,7 @@ function renderRegistration(main, event, { back, toast }) {
     error.hidden = true;
     results.textContent = "Searching…";
     try {
-      const players = await findBladers(input.value);
+      const players = await findBladers(input.value, getFriendCards());
       if (version !== searchVersion || !form.isConnected) return;
       results.replaceChildren();
       if (!players.length) results.textContent = "No matching blader names.";

@@ -84,14 +84,31 @@ async function register(code, selectedUid) {
   });
 }
 
-export async function findBladers(rawName) {
+export async function findBladers(rawName, friendCards = {}) {
   signedInUser();
   const prefix = rawName.trim().toLowerCase();
   if ([...prefix].length < 2) throw new Error("Enter at least two characters of the blader name.");
-  const results = await getDocs(query(collection(db, "bladerDirectory"),
-    where("searchName", ">=", prefix), where("searchName", "<=", prefix + "\u{10ffff}"),
-    orderBy("searchName"), limit(20)));
-  return results.docs.map((row) => ({ ...row.data(), uid: row.id }));
+  const friends = Object.entries(friendCards).flatMap(([uid, card]) => {
+    const name = String(card?.bladerName ?? card?.name ?? "").trim();
+    return name.toLowerCase().startsWith(prefix) ? [{ uid, name, region: card.region }] : [];
+  });
+
+  let directory = [];
+  try {
+    const results = await getDocs(query(collection(db, "bladerDirectory"),
+      where("searchName", ">=", prefix), where("searchName", "<=", prefix + "\u{10ffff}"),
+      orderBy("searchName"), limit(20)));
+    directory = results.docs.map((row) => ({ ...row.data(), uid: row.id }));
+  } catch (error) {
+    if (!friends.length) throw error;
+    return friends;
+  }
+
+  const matches = new Map(friends.map((player) => [player.uid, player]));
+  for (const player of directory) {
+    if (!matches.has(player.uid)) matches.set(player.uid, player);
+  }
+  return [...matches.values()];
 }
 
 export function addAccount(code, playerUid) {
