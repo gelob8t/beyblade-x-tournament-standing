@@ -440,6 +440,37 @@ async function verifyRules() {
     await assertSucceeds(getDoc(hosted));
     await assertFails(getDoc(doc(guest, "users", "host", "hostedTournaments", "event")));
     await assertFails(getDoc(doc(anon, "users", "host", "hostedTournaments", "event")));
+    const resultEvent = doc(host, "users", "host", "hostedTournaments", "records");
+    const participants = Array.from({ length: 32 }, (_, i) => i === 0 ? "guest" : `entrant-${i}`);
+    const resultRef = (db, uid = "guest") => doc(db, "hostedPlayerRecords", uid, "events", "host_records");
+    const resultData = (player) => ({
+      eventId: "records", name: "Record Open", format: "swiss", player, wins: 0, losses: 0,
+      champion: player === 0, publishedAt: serverTimestamp(),
+    });
+    await setDoc(resultEvent, {
+      name: "Record Open", format: "swiss", champion: null, draft: false, playerUids: participants, matches: [],
+    });
+    function publishResults(champion, rows) {
+      const batch = writeBatch(host);
+      batch.update(resultEvent, { champion, recordsPublishedAt: serverTimestamp() });
+      for (const [uid, record] of rows) batch.set(resultRef(host, uid), record);
+      return batch.commit();
+    }
+    await assertFails(setDoc(resultRef(host), resultData(0)));
+    await assertFails(publishResults(null, [["guest", resultData(0)]]));
+    await assertFails(publishResults(0, [["other", resultData(0)]]));
+    await assertFails(publishResults(0, [["guest", { ...resultData(0), email: "private@example.test" }]]));
+    await assertFails(publishResults(0, [["guest", { ...resultData(0), champion: false }]]));
+    await assertSucceeds(publishResults(0, participants.map((uid, index) => [uid, resultData(index)])));
+    await assertSucceeds(getDoc(resultRef(guest)));
+    await assertSucceeds(getDocs(collection(guest, "hostedPlayerRecords", "guest", "events")));
+    await assertFails(getDoc(resultRef(other)));
+    await assertFails(getDoc(resultRef(anon)));
+    await assertFails(getDoc(resultRef(host)));
+    await assertFails(updateDoc(resultRef(guest), { wins: 1 }));
+    await assertFails(updateDoc(resultRef(host), { wins: 1 }));
+    await assertFails(publishResults(0, [["guest", resultData(0)]]));
+    console.log("Private hosted player records permissions passed.");
     const overlayToken = "8".repeat(32);
     const overlay = (db) => doc(db, "streamOverlays", overlayToken);
     const overlayOwner = (db) => doc(db, "streamOverlayOwners", overlayToken);
