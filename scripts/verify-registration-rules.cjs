@@ -437,6 +437,9 @@ async function verifyRules() {
 
     const hosted = doc(host, "users", "host", "hostedTournaments", "event");
     await setDoc(hosted, { name: "Summer Open", players: ["Host Player", "Guest"], playerUids: [null, "guest"], matches: [{ a: 0, b: 1, table: null, winner: null }] });
+    await assertSucceeds(getDoc(hosted));
+    await assertFails(getDoc(doc(guest, "users", "host", "hostedTournaments", "event")));
+    await assertFails(getDoc(doc(anon, "users", "host", "hostedTournaments", "event")));
     const call = (db, uid) => doc(db, "matchCalls", uid, "items", "host_event_0");
     const notice = { ownerUid: "host", eventId: "event", matchId: 0, stadium: 2, eventName: "Summer Open", opponent: "Host Player", round: 1, createdAt: serverTimestamp() };
     await assertFails(setDoc(call(host, "guest"), notice));

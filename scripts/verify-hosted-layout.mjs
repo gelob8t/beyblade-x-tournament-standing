@@ -21,6 +21,7 @@ const html = `<!doctype html><meta name="viewport" content="width=device-width, 
     import { auth } from "/js/firebase.js";
     import { openPublicEvents } from "/js/public-events.js";
     import { openPlayerCheckInPass } from "/js/check-in.js";
+    import { mountVenueDisplay } from "/js/venue-display.js";
     const main = document.querySelector("main");
     let modalCleanup;
     const options = { modal: {
@@ -38,6 +39,15 @@ const html = `<!doctype html><meta name="viewport" content="width=device-width, 
       renderHostedTournaments(main, { ...options, eventId });
     };
     window.openTestPass = () => openPlayerCheckInPass(options.modal, "BCDEFGHJKLMN");
+    let stopVenue;
+    window.openTestVenue = (owner) => {
+      stopVenue?.();
+      options.modal.close();
+      leaveHostedTournaments();
+      main.className = "venue-display";
+      stopVenue = mountVenueDisplay(main, owner, "open");
+    };
+    window.closeTestVenue = () => stopVenue?.();
     window.openTestWaitlists = () => openMyWaitlists(options.modal);
     window.closeTestModal = () => options.modal.close();
     window.openTestPublicEvents = (signedIn) => openPublicEvents(options.modal,
@@ -104,6 +114,7 @@ const firebase = `
     playerCard: path[1] === "playerCards",
     publicCode: path[0] === "publicTournamentEvents" ? path.at(-1) : null,
     ballotDraw: path[1] === "ballot",
+    venueOwner: path[1] === "users" && path[3] === "hostedTournaments" ? path[2] : null,
   });
   export const orderBy = () => {};
   export const query = (source, filter) => {
@@ -220,7 +231,16 @@ const firebase = `
     },
     async commit() { staffListener?.(); },
   });
-  export function onSnapshot(source, callback) {
+  export function onSnapshot(source, callback, venueCallback) {
+    if (source?.venueOwner) {
+      window.publishTestVenue = (data, fromCache = false) => {
+        venueCallback({
+          metadata: { fromCache, hasPendingWrites: false },
+          data: () => source.venueOwner === "host" ? data : undefined,
+        });
+      };
+      return () => { window.publishTestVenue = undefined; };
+    }
     if (source === "waitlist") {
       waitlistListener = callback;
       callback({ docs: waitlistDocs() });
@@ -320,6 +340,9 @@ try {
       await hosted.getByRole("heading", { name: "Championship" }).waitFor();
       await hosted.getByRole("button", { name: "Open", exact: true }).click();
       await page.getByRole("heading", { name: "Championship", level: 1 }).waitFor();
+      const venue = page.getByRole("link", { name: "Open venue display" });
+      assert.equal(await venue.getAttribute("href"), "?venue=open");
+      assert.equal(await venue.getAttribute("target"), "_blank");
       const sections = page.getByRole("navigation", { name: "Tournament sections" });
       await sections.getByRole("button", { name: "Queue", exact: true }).click();
       assert.equal(await page.evaluate(() => document.activeElement.id), "host-queue");
@@ -731,6 +754,45 @@ try {
         assert.equal(await page.evaluate(() => window.testAlertMessages.length), 1);
         console.log("Match alert opt-in, background delivery, and suppression passed.");
       }
+      const venueEvent = createTournament({
+        name: "Arena & Circuit", format: "swiss", names, points: DEFAULT_POINTS, target: 4,
+        rounds: 2, tables: 2,
+      });
+      venueEvent.guestLineups = { 0: ["PRIVATE LINEUP"] };
+      venueEvent.playerUids = ["PRIVATE PLAYER UID"];
+      venueEvent.judges = { 2: { name: "PRIVATE JUDGE" } };
+      const [called] = queue(venueEvent);
+      changeTable(venueEvent, called.id, 2, called.assignment, 1);
+      await page.evaluate((data) => {
+        window.openTestVenue("host");
+        window.publishTestVenue(data, true);
+      }, venueEvent);
+      await page.getByText("Waiting for a live connection…").waitFor();
+      assert.equal(await page.getByRole("heading", { name: "Arena & Circuit" }).count(), 0);
+      await page.evaluate((data) => window.publishTestVenue(data), venueEvent);
+      const board = page.locator("main");
+      await board.getByRole("heading", { name: "Arena & Circuit" }).waitFor();
+      const calledStadium = board.locator(".venue-stadium");
+      await calledStadium.getByRole("heading", { name: "Stadium 2" }).waitFor();
+      await calledStadium.getByText("First to 4", { exact: false }).waitFor();
+      assert.equal(await board.locator(".venue-waiting li").count(), queue(venueEvent).length - 1);
+      assert.doesNotMatch(await board.innerText(), /PRIVATE/);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth === document.documentElement.clientWidth), true);
+      await page.evaluate((data) => window.publishTestVenue(data, true), venueEvent);
+      await board.getByText("Waiting for sync · Showing the last confirmed update.").waitFor();
+      await calledStadium.getByRole("heading", { name: "Stadium 2" }).waitFor();
+      recordResult(venueEvent, called.id, called.assignment, [{ side: 0, finish: "burst" }, { side: 0, finish: "over" }]);
+      await page.evaluate((data) => window.publishTestVenue(data), venueEvent);
+      await board.getByText("No matches are called to a stadium.").waitFor();
+      await page.evaluate((data) => {
+        window.openTestVenue("different-account");
+        window.publishTestVenue(data);
+      }, venueEvent);
+      await board.getByText("Tournament unavailable.", { exact: false }).waitFor();
+      assert.doesNotMatch(await board.innerText(), /Arena & Circuit/);
+      await page.evaluate(() => window.closeTestVenue());
+      assert.equal(await board.textContent(), "");
+      console.log(`Private venue display, live updates, and layout passed at ${width}px.`);
     } finally {
       await page.close();
     }

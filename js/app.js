@@ -22,6 +22,7 @@ import * as decks from "./decks.js";
 import { openPlayerCheckInPass } from "./check-in.js";
 import { openPublicEvents } from "./public-events.js";
 import { bindMatchAlertControls, watchBackgroundMatchAlerts } from "./match-alerts.js";
+import { mountVenueDisplay, venueEventId } from "./venue-display.js";
 import { watchMyTournamentEntries, watchTournamentRegistration } from "./tournament-registration.js";
 import { renderHostedTournaments, leaveHostedTournaments, mountHostedTournamentList, mountJoinedTournamentList, openPlayerLineup, openJoinTournament, openMyWaitlists } from "./hosted-tournaments.js";
 import {
@@ -4793,8 +4794,11 @@ $("#landing-public-events").hidden = !isConfigured;
 $("#landing-public-events").onclick = () => openPublicEvents(modal);
 state.sharedDeck = takeSharedDeck();
 const tournamentInvite = () => new URLSearchParams(location.search).get("tournament");
+const venueEvent = venueEventId(new URLSearchParams(location.search).get("venue"));
+const venueDisplay = $("#venue-display");
 
 let stopMatchCalls;
+let stopVenueDisplay;
 const seenMatchCalls = new Map();
 function watchMatchCalls(uid) {
   const recent = query(collection(db, "matchCalls", uid, "items"), orderBy("createdAt", "desc"), limit(10));
@@ -4817,7 +4821,7 @@ function watchMatchCalls(uid) {
 }
 
 navigator.serviceWorker?.addEventListener("message", (event) => {
-  if (event.source === navigator.serviceWorker.controller && event.data?.type === "show-match-calls" && auth?.currentUser) {
+  if (!venueEvent && event.source === navigator.serviceWorker.controller && event.data?.type === "show-match-calls" && auth?.currentUser) {
     switchView("dashboard");
   }
 });
@@ -4827,11 +4831,23 @@ if (!isConfigured) {
   if (state.sharedDeck) sharedDeckPreview(state.sharedDeck, { signedIn: false });
 } else {
   onAuthStateChanged(auth, async (user) => {
+    stopVenueDisplay?.();
+    stopVenueDisplay = undefined;
+    venueDisplay.hidden = true;
     stopMatchCalls?.();
     dashboardCalls = [];
     updateDashboardCalls();
-    stopMatchCalls = user ? watchMatchCalls(user.uid) : undefined;
+    stopMatchCalls = user && !venueEvent ? watchMatchCalls(user.uid) : undefined;
     $("#app-loading").hidden = true;
+    if (venueEvent && user) {
+      modal.close();
+      $("#landing").hidden = true;
+      $("#auth-view").hidden = true;
+      $("#shell").hidden = true;
+      venueDisplay.hidden = false;
+      stopVenueDisplay = mountVenueDisplay(venueDisplay, user.uid, venueEvent);
+      return;
+    }
     if (user) {
       $("#landing").hidden = true;
       $("#auth-view").hidden = true;
@@ -4868,7 +4884,7 @@ if (!isConfigured) {
       stopTournamentLists = undefined;
       $("#shell").hidden = true;
       // keep the auth card up if the user was mid sign-in, else show landing
-      if (tournamentInvite()) showAuth("signin");
+      if (venueEvent || tournamentInvite()) showAuth("signin");
       else {
         if ($("#auth-view").hidden) showLanding();
         if (state.sharedDeck) sharedDeckPreview(state.sharedDeck, { signedIn: false });

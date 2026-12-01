@@ -29,6 +29,7 @@ const SHELL = [
   "./js/check-in.js",
   "./js/public-events.js",
   "./js/match-alerts.js",
+  "./js/venue-display.js",
   "./data/meta.json",
   "./data/parts.json",
   "./data/part-stats.json",
@@ -64,7 +65,7 @@ let recentAlerts = {};
 function appWindow(client) {
   if (client?.type !== "window") return false;
   const url = new URL(client.url);
-  return url.origin === APP_URL.origin
+  return url.origin === APP_URL.origin && !url.searchParams.has("venue")
     && (url.pathname === APP_URL.pathname || url.pathname === `${APP_URL.pathname}index.html`);
 }
 

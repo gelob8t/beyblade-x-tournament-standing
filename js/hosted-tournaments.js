@@ -1167,6 +1167,7 @@ function renderEvent(main, event, { back, editStadiums, editGuests, showStats, s
       <button type="button" class="btn btn-ghost btn-sm" data-host-section="host-standings">Standings</button>
       <button type="button" class="btn btn-ghost btn-sm" data-host-section="host-bracket">${event.format === "robin" ? "Schedule" : "Bracket"}</button>
       <button type="button" class="btn btn-ghost btn-sm" data-host-section="host-details">Deck rules &amp; stats</button>
+      <a class="btn btn-ghost btn-sm" href="?venue=${encodeURIComponent(event.id)}" target="_blank" rel="noopener">Open venue display</a>
     </nav>
     <div class="host-layout" data-host-event="${esc(event.id)}">
       ${event.champion === null ? "" : `<section class="panel"><h2>Champion</h2><p>${esc(event.players[event.champion])}</p></section>`}

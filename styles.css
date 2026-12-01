@@ -1191,3 +1191,43 @@ fieldset.host-fields { border: 1px solid var(--line); border-radius: 8px; }
 .check-in-tools [role="status"] { margin: 0; }
 .check-in-qr { width: min(100%, 280px); height: auto; margin-inline: auto; }
 .check-in-preview { width: min(100%, 400px); border-radius: .5rem; }
+
+.venue-display {
+  min-height: 100vh;
+  padding: clamp(1rem, 3vw, 3rem);
+  background: var(--bg);
+}
+.venue-display:fullscreen { overflow: auto; }
+.venue-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  margin-bottom: clamp(1.25rem, 3vw, 3rem);
+}
+.venue-header > div { min-width: 0; overflow-wrap: anywhere; }
+.venue-header h1 { margin: .2em 0; font-size: clamp(2rem, 5vw, 4rem); }
+.venue-header p { margin: 0; }
+.venue-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(16rem, 1fr);
+  gap: clamp(1rem, 3vw, 3rem);
+}
+.venue-stadiums {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
+  gap: 1rem;
+}
+.venue-stadium { border-top: 3px solid var(--accent); }
+.venue-stadium h3 { margin-top: 0; color: var(--accent); font-size: clamp(1.35rem, 2.5vw, 2.4rem); }
+.venue-stadium p { margin: .4em 0; overflow-wrap: anywhere; }
+.venue-stadium .host-side { margin-inline-end: .35em; }
+.venue-player, .venue-waiting strong { font-size: clamp(1.1rem, 2.1vw, 2rem); font-weight: 700; }
+.venue-waiting { margin: 0; padding-inline-start: 2.6em; overflow-wrap: anywhere; }
+.venue-waiting li + li { margin-top: .8rem; padding-top: .8rem; border-top: 1px solid var(--line); }
+.venue-waiting p { margin: .2em 0 0; }
+.venue-champion p { font-size: clamp(1.75rem, 4vw, 3.5rem); overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .venue-columns { grid-template-columns: minmax(0, 1fr); }
+}
