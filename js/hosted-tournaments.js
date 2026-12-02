@@ -757,7 +757,9 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
   const chatButton = main.querySelector("[data-event-chat]");
   setLocalizedText(chatButton, "eventChat");
   chatButton.onclick = () => openEventChat(modal, code, event.name, true);
-  main.querySelector("[data-entry-fees]").onclick = () => openEntryFeeManager(modal, code);
+  const paymentButton = main.querySelector("[data-entry-fees]");
+  setLocalizedText(paymentButton, "hostEntryFees");
+  paymentButton.onclick = () => openEntryFeeManager(modal, code);
   main.querySelector("[data-audit-log]").onclick = () => openTournamentAudit(modal, auth.currentUser?.uid, event.id);
   main.querySelector("[data-challonge]").onclick = () => openChallongeHandoff(modal, auth.currentUser?.uid, event);
   if (event.inviteOnly) {
@@ -1484,7 +1486,10 @@ function renderEvent(main, event, { back, editStadiums, editGuests, showStats, s
     chatButton.onclick = chat;
   }
   const paymentButton = main.querySelector("[data-entry-fees]");
-  if (paymentButton) paymentButton.onclick = entryFees;
+  if (paymentButton) {
+    setLocalizedText(paymentButton, "hostEntryFees");
+    paymentButton.onclick = entryFees;
+  }
   main.querySelector("[data-back]").onclick = back;
   main.querySelector("[data-edit-stadiums]").onclick = editStadiums;
   for (const button of main.querySelectorAll("[data-assign-judge]")) {

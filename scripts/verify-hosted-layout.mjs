@@ -793,25 +793,31 @@ try {
         ]);
         const filipinoText = await readFile(await filipinoReceipt.path(), "utf8");
         assert.match(filipinoText, /Kumpirmasyon ng bayad\nEvent: Check-in test\nHalagang natanggap: PHP\s+150\.50\nNaitala noong \(UTC\): 1970-01-01T00:00:00\.000Z/u);
-        await setPaymentLanguage("en");
         await page.evaluate(() => {
           window.testReceiptServerUnavailable = false;
           window.cacheTestPayment();
           window.addTestPreviousPayment();
           window.switchTestAccount("host", "registration");
         });
-        await fees.click();
-        await paymentSummary.getByText(/USD\s+25\.00/).waitFor();
-        await paymentSummary.getByText(/PHP\s+150\.50/).waitFor();
-        await paymentSummary.getByText("2 confirmed payments", { exact: true }).waitFor();
-        await paymentSummary.getByText(/players removed from the roster/).waitFor();
-        page.once("dialog", (dialog) => dialog.accept());
-        await modal.getByRole("button", { name: "Void payment record for Casey" }).click();
-        await modal.getByText("Payment record voided.", { exact: true }).waitFor();
-        await paymentSummary.getByText("1 confirmed payment", { exact: true }).waitFor();
-        await paymentSummary.getByText("1 roster payment pending", { exact: true }).waitFor();
-        assert.equal(await paymentSummary.getByText(/PHP\s+150\.50/).count(), 0);
-        await page.evaluate(() => {
+        await page.getByRole("button", { name: "Mga bayad sa pagsali", exact: true }).click();
+        const filipinoSummary = modal.getByRole("region", { name: "Buod ng mga bayad" });
+        await filipinoSummary.getByText(/USD\s+25\.00/).waitFor();
+        await filipinoSummary.getByText(/PHP\s+150\.50/).waitFor();
+        await filipinoSummary.getByText("2 kumpirmadong bayad", { exact: true }).waitFor();
+        await filipinoSummary.getByText(/mga player na inalis sa roster/).waitFor();
+        page.once("dialog", async (dialog) => {
+          assert.equal(dialog.message(), "Kanselahin ang tala ng bayad ni Casey?");
+          await dialog.accept();
+        });
+        await modal.getByRole("button", { name: "Kanselahin ang tala ng bayad ni Casey" }).click();
+        await modal.getByText("Kinansela na ang tala ng bayad.", { exact: true }).waitFor();
+        await filipinoSummary.getByText("1 kumpirmadong bayad", { exact: true }).waitFor();
+        await filipinoSummary.getByText("1 bayad ang nakabinbin sa roster", { exact: true }).waitFor();
+        assert.equal(await filipinoSummary.getByText(/PHP\s+150\.50/).count(), 0);
+        await page.evaluate(async () => {
+          const { initLanguage } = await import("/js/language.js");
+          localStorage.setItem("bbx-language", "en");
+          initLanguage();
           window.switchTestAccount("casey");
           window.openTestPayment();
         });

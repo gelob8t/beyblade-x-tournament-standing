@@ -18,27 +18,28 @@ export function openEntryFeeManager(modal, code) {
   const uid = auth.currentUser?.uid;
   const body = document.createElement("div");
   body.className = "entry-form";
+  body.lang = currentLanguage();
   body.innerHTML = `
-    <p class="muted">Record fees collected at the venue for registered accounts. A payment record does not change their check-in or roster status.</p>
+    <p class="muted">${localizedText("hostFeeInstructions")}</p>
     <form class="entry-form" hidden>
-      <label class="field"><span>Fee amount (0 for free)</span><input name="amount" type="number" min="0" max="100000" step="0.01" required></label>
-      <label class="field"><span>Currency</span><select name="currency">${currencies.map((currency) => `<option>${currency}</option>`).join("")}</select></label>
-      <div class="form-actions"><button class="btn btn-primary">Save entry fee</button></div>
+      <label class="field"><span>${localizedText("hostFeeAmount")}</span><input name="amount" type="number" min="0" max="100000" step="0.01" required></label>
+      <label class="field"><span>${localizedText("hostFeeCurrency")}</span><select name="currency">${currencies.map((currency) => `<option>${currency}</option>`).join("")}</select></label>
+      <div class="form-actions"><button class="btn btn-primary">${localizedText("hostFeeSave")}</button></div>
     </form>
-    <p class="muted" role="status">Loading entry fees…</p>
-    <section class="panel" aria-label="Payment summary" hidden>
-      <h3>Payment summary</h3>
+    <p class="muted" role="status">${localizedText("hostFeeLoading")}</p>
+    <section class="panel" data-payment-summary aria-label="${localizedText("hostPaymentSummary")}" hidden>
+      <h3>${localizedText("hostPaymentSummary")}</h3>
       <p data-confirmed-count></p>
       <ul data-payment-totals hidden></ul>
       <p data-pending-count></p>
-      <p class="muted" data-removed-note hidden>Recorded totals include confirmed receipts for players removed from the roster.</p>
-      <p class="muted" data-cached-note hidden>Showing payment data saved on this device.</p>
+      <p class="muted" data-removed-note hidden>${localizedText("hostPaymentFormerPlayers")}</p>
+      <p class="muted" data-cached-note hidden>${localizedText("hostPaymentCached")}</p>
     </section>
     <div class="card-list" data-payments></div>`;
   const form = body.querySelector("form");
   const status = body.querySelector("[role=status]");
   const payments = body.querySelector("[data-payments]");
-  const summary = body.querySelector('[aria-label="Payment summary"]');
+  const summary = body.querySelector("[data-payment-summary]");
   const totalsList = summary.querySelector("[data-payment-totals]");
   const isConfirmed = (receipt) => Boolean(receipt?.paidAt && !receipt.voidedAt);
   let active = true;
@@ -46,13 +47,13 @@ export function openEntryFeeManager(modal, code) {
 
   async function save(work, success) {
     if (busy) return;
-    if (!navigator.onLine) { status.textContent = "Connect to the internet to update entry fees."; return; }
+    if (!navigator.onLine) { status.textContent = localizedText("hostFeeConnect"); return; }
     busy = true;
-    status.textContent = "Saving…";
+    status.textContent = localizedText("hostFeeSaving");
     try {
       await work();
       await load(success);
-    } catch (error) { status.textContent = error.message || "Could not save the payment update."; }
+    } catch (error) { status.textContent = error.message || localizedText("hostFeeSaveFailed"); }
     finally { busy = false; }
   }
 
@@ -78,8 +79,8 @@ export function openEntryFeeManager(modal, code) {
       }));
       totalsList.hidden = totals.size === 0;
       const pending = settings.amount ? roster.docs.filter(({ id }) => !isConfirmed(recorded.get(id))).length : 0;
-      summary.querySelector("[data-confirmed-count]").textContent = `${confirmed.length} confirmed payment${confirmed.length === 1 ? "" : "s"}`;
-      summary.querySelector("[data-pending-count]").textContent = `${pending} roster payment${pending === 1 ? "" : "s"} pending`;
+      summary.querySelector("[data-confirmed-count]").textContent = localizedText(confirmed.length === 1 ? "hostConfirmedPayment" : "hostConfirmedPayments", confirmed.length);
+      summary.querySelector("[data-pending-count]").textContent = localizedText(pending === 1 ? "hostPendingPayment" : "hostPendingPayments", pending);
       summary.querySelector("[data-removed-note]").hidden = !confirmed.some(([id]) => !rosterIds.has(id));
       summary.querySelector("[data-cached-note]").hidden =
         !(fee.metadata?.fromCache || roster.metadata?.fromCache || receipts.metadata?.fromCache);
@@ -87,7 +88,7 @@ export function openEntryFeeManager(modal, code) {
       form.hidden = !event.data()?.open;
       form.elements.amount.value = settings.amount / 100;
       form.elements.currency.value = settings.currency;
-      status.textContent = message || (settings.amount ? `${money(settings)} per registered player · Pay at venue` : "No entry fee is set.");
+      status.textContent = message || (settings.amount ? localizedText("hostFeePerPlayer", money(settings)) : localizedText("playerNoEntryFee"));
       payments.replaceChildren(...roster.docs.map((row) => {
         const receipt = recorded.get(row.id);
         const paid = isConfirmed(receipt);
@@ -99,51 +100,51 @@ export function openEntryFeeManager(modal, code) {
         heading.textContent = row.data().name;
         const text = document.createElement("p");
         text.className = "muted";
-        text.textContent = paid ? `Payment recorded · ${money(receipt)}`
-          : receipt?.voidedAt ? "Payment record voided" : settings.amount ? "Payment pending" : "No fee set";
+        text.textContent = paid ? localizedText("hostPaymentRecorded", money(receipt))
+          : receipt?.voidedAt ? localizedText("hostPaymentVoided") : settings.amount ? localizedText("hostPaymentPending") : localizedText("hostNoFeeSet");
         info.append(heading, text);
         card.append(info);
         if (paid || settings.amount) {
           const button = document.createElement("button");
           button.type = "button";
           button.className = "btn btn-ghost btn-sm";
-          button.textContent = paid ? "Void payment record" : "Record payment";
-          button.setAttribute("aria-label", `${button.textContent} for ${heading.textContent}`);
+          button.textContent = paid ? localizedText("hostVoidPayment") : localizedText("hostRecordPayment");
+          button.setAttribute("aria-label", localizedText(paid ? "hostVoidPlayerPayment" : "hostRecordPlayerPayment", heading.textContent));
           button.onclick = () => {
             if (busy) return;
-            const confirm = paid ? `Void the payment record for ${heading.textContent}?`
-              : `Record ${money(settings)} received from ${heading.textContent}?`;
+            const confirm = paid ? localizedText("hostConfirmVoidPayment", heading.textContent)
+              : localizedText("hostConfirmRecordPayment", money(settings)).replace("{player}", () => heading.textContent);
             if (!window.confirm(confirm)) return;
             void save(() => runTransaction(db, async (transaction) => {
               const ref = receiptRef(code, row.id);
               const current = (await transaction.get(ref)).data();
               if (paid) {
-                if (!current?.paidAt?.isEqual(receipt.paidAt) || current.voidedAt) throw new Error("This payment changed. Reopen entry fees.");
+                if (!current?.paidAt?.isEqual(receipt.paidAt) || current.voidedAt) throw new Error(localizedText("hostReceiptChanged"));
                 transaction.update(ref, { voidedAt: serverTimestamp() });
               } else {
                 const latestFee = (await transaction.get(feeRef(code))).data();
                 if (latestFee?.amount !== settings.amount || latestFee.currency !== settings.currency) {
-                  throw new Error("The fee changed. Reopen entry fees.");
+                  throw new Error(localizedText("hostFeeChanged"));
                 }
-                if (current && !current.voidedAt) throw new Error("A payment is already recorded. Reopen entry fees.");
+                if (current && !current.voidedAt) throw new Error(localizedText("hostReceiptAlreadyRecorded"));
                 transaction.set(ref, { ...latestFee, paidAt: serverTimestamp(), voidedAt: null });
               }
-            }), paid ? "Payment record voided." : "Payment recorded.");
+            }), paid ? localizedText("hostReceiptVoided") : localizedText("hostReceiptRecorded"));
           };
           card.append(button);
         }
         return card;
       }));
-    } catch { status.textContent = "Could not load entry fees."; }
+    } catch { status.textContent = localizedText("hostFeeLoadFailed"); }
   }
 
   form.onsubmit = (e) => {
     e.preventDefault();
     const amount = Math.round(form.elements.amount.valueAsNumber * 100);
     const currency = form.elements.currency.value;
-    void save(() => setDoc(feeRef(code), { amount, currency }), "Entry fee saved.");
+    void save(() => setDoc(feeRef(code), { amount, currency }), localizedText("hostFeeSaved"));
   };
-  modal.open("Entry fees", body, () => { active = false; });
+  modal.open(localizedText("hostEntryFees"), body, () => { active = false; });
   void load();
 }
 
