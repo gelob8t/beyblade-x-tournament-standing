@@ -26,6 +26,7 @@ const SHELL = [
   "./js/hosted-tournaments.js",
   "./js/hosted-player-records.js",
   "./js/event-chat.js",
+  "./js/entry-fees.js",
   "./js/tournament.js",
   "./js/tournament-analytics.js",
   "./js/tournament-audit.js",

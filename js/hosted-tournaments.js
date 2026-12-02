@@ -14,6 +14,7 @@ import { mountPassCheckIn, openCheckInAssignments, openCheckInStaff, passCheckIn
 import { openPublicEventSettings } from "./public-events.js";
 import { writeHostedPlayerRecords } from "./hosted-player-records.js";
 import { openEventChat } from "./event-chat.js";
+import { entryFeeNotice, openEntryFeeManager } from "./entry-fees.js";
 import { tournamentAnalytics } from "./tournament-analytics.js";
 import { openTournamentAudit, writeTournamentAudit } from "./tournament-audit.js";
 import { streamProjection } from "./stream-projection.js";
@@ -80,7 +81,7 @@ export function mountHostedTournamentList(container, filter, onOpen) {
   });
 }
 
-export function mountJoinedTournamentList(container, filter, onOpen, onChat) {
+export function mountJoinedTournamentList(container, filter, onOpen, onChat, onPayment) {
   container.innerHTML = '<p class="muted" role="status">Loading joined tournaments…</p>';
   return watchMyTournamentEntries((entries) => {
     const rows = entries.filter(({ name }) => (name ?? "").toLowerCase().includes(filter));
@@ -90,6 +91,7 @@ export function mountJoinedTournamentList(container, filter, onOpen, onChat) {
         <div class="head-actions check-in-actions">
           <button type="button" class="btn btn-ghost btn-sm" data-entry="${esc(code)}">View lineup</button>
           ${onChat ? `<button type="button" class="btn btn-ghost btn-sm" data-joined-chat="${esc(code)}">Event chat</button>` : ""}
+          ${onPayment ? `<button type="button" class="btn btn-ghost btn-sm" data-joined-payment="${esc(code)}">Entry fee</button>` : ""}
         </div>
       </article>`).join("")}</div>` : `<p class="muted">${entries.length
       ? "No joined tournaments match that search." : "No joined tournaments yet."}</p>`;
@@ -99,6 +101,10 @@ export function mountJoinedTournamentList(container, filter, onOpen, onChat) {
     for (const button of container.querySelectorAll("[data-joined-chat]")) {
       const event = rows.find(({ code }) => code === button.dataset.joinedChat);
       button.onclick = () => onChat(event.code, event.name);
+    }
+    for (const button of container.querySelectorAll("[data-joined-payment]")) {
+      const event = rows.find(({ code }) => code === button.dataset.joinedPayment);
+      button.onclick = () => onPayment(event.code, event.name);
     }
   }, () => {
     container.innerHTML = '<p class="muted" role="alert">Could not load joined tournaments.</p>';
@@ -146,6 +152,7 @@ export function renderHostedTournaments(main, { modal, toast, decks = [], eventI
         showAnalytics() { openTournamentAnalytics(owner, event, modal); },
         showAudit() { openTournamentAudit(modal, owner, event.id); },
         chat() { openEventChat(modal, event.registrationCode, event.name, true); },
+        entryFees() { openEntryFeeManager(modal, event.registrationCode); },
         async publishRecords() {
           const ref = doc(db, "users", owner, HOSTED_COLLECTION, event.id);
           await runTransaction(db, async (transaction) => {
@@ -518,7 +525,7 @@ export function openJoinTournament(modal, inviteCode = "") {
   const form = document.createElement("form");
   form.className = "entry-form";
   form.innerHTML = `
-    ${inviteCode ? '<p data-invite-name>Checking tournament invitation…</p>' : `
+    ${inviteCode ? '<p data-invite-name>Checking tournament invitation…</p><p class="muted" data-fee hidden></p>' : `
       <label class="field"><span>Tournament invite code</span>
         <input name="code" maxlength="12" required autocomplete="off" autocapitalize="characters">
       </label>`}
@@ -533,6 +540,12 @@ export function openJoinTournament(modal, inviteCode = "") {
     error.hidden = true;
     try {
       const code = inviteCode || form.elements.code.value;
+      if (!inviteCode) {
+        const normalized = normalizeInviteCode(code);
+        if (!normalized) throw new Error("Enter a valid 12-character tournament invite code.");
+        openJoinTournament(modal, normalized);
+        return;
+      }
       const result = queue ? { name: await joinWaitlist(code, queue === "ballot") } : await joinRegistration(code);
       if (inviteCode) {
         const url = new URL(location.href);
@@ -548,14 +561,6 @@ export function openJoinTournament(modal, inviteCode = "") {
         : result.joined ? `You joined ${result.name}.` : `You’re already registered for ${result.name}.`;
       modal.open("Tournament registration", message);
     } catch (err) {
-      if (!inviteCode) {
-        const code = normalizeInviteCode(form.elements.code.value);
-        const details = code && await getInviteDetails(code).catch(() => null);
-        if (form.isConnected && (details?.waitlisted || details?.canWaitlist)) {
-          openJoinTournament(modal, code);
-          return;
-        }
-      }
       error.textContent = err.message;
       error.hidden = false;
     } finally {
@@ -567,7 +572,10 @@ export function openJoinTournament(modal, inviteCode = "") {
     const button = form.querySelector("button");
     const description = form.querySelector("[data-invite-name]");
     button.disabled = true;
-    getInviteDetails(inviteCode).then(({ name, unavailable, alreadyJoined, waitlisted, canWaitlist, ballotPhase }) => {
+    getInviteDetails(inviteCode).then(async ({ name, unavailable, alreadyJoined, waitlisted, canWaitlist, ballotPhase }) => {
+      const fee = form.querySelector("[data-fee]");
+      fee.textContent = await entryFeeNotice(normalizeInviteCode(inviteCode));
+      fee.hidden = !fee.textContent;
       const ballot = ballotPhase === "collecting";
       queue = canWaitlist && !alreadyJoined ? (ballot ? "ballot" : "waitlist") : "";
       description.textContent = alreadyJoined ? `You’re already registered for ${name}.`
@@ -668,6 +676,7 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
       <p class="muted">${FORMATS[event.format]} · Registration</p></div>
       <div class="head-actions">
         <button type="button" class="btn btn-ghost" data-event-chat>Event chat</button>
+        <button type="button" class="btn btn-ghost" data-entry-fees>Entry fees</button>
         <button type="button" class="btn btn-ghost" data-audit-log>Tournament audit log</button>
         <button type="button" class="btn btn-ghost" data-back>All hosted tournaments</button>
       </div>
@@ -716,6 +725,7 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
   main.querySelector("[data-back]").onclick = back;
   const code = event.registrationCode;
   main.querySelector("[data-event-chat]").onclick = () => openEventChat(modal, code, event.name, true);
+  main.querySelector("[data-entry-fees]").onclick = () => openEntryFeeManager(modal, code);
   main.querySelector("[data-audit-log]").onclick = () => openTournamentAudit(modal, auth.currentUser?.uid, event.id);
   if (event.inviteOnly) {
     const link = new URL(location.pathname, location.origin);
@@ -1275,7 +1285,7 @@ function openStreamSettings(owner, event, modal) {
   modal.open("Stream overlay", form);
 }
 
-function renderEvent(main, event, { back, editStadiums, editGuests, showStats, showAnalytics, showAudit, chat, publishRecords, streamOverlay, score, assignJudge, setAutoDispatch, mutate, toast }) {
+function renderEvent(main, event, { back, editStadiums, editGuests, showStats, showAnalytics, showAudit, chat, entryFees, publishRecords, streamOverlay, score, assignJudge, setAutoDispatch, mutate, toast }) {
   const existing = main.querySelector("[data-host-event]");
   const round = existing?.dataset.hostEvent === event.id
     ? existing.querySelector('[data-round-select][data-follow-current="false"]')?.value
@@ -1312,6 +1322,7 @@ function renderEvent(main, event, { back, editStadiums, editGuests, showStats, s
       <a class="btn btn-ghost btn-sm" href="?venue=${encodeURIComponent(event.id)}" target="_blank" rel="noopener">Open venue display</a>
       <button type="button" class="btn btn-ghost btn-sm" data-stream-overlay>Stream overlay</button>
       ${event.registrationCode ? '<button type="button" class="btn btn-ghost btn-sm" data-event-chat>Event chat</button>' : ""}
+      ${event.registrationCode ? '<button type="button" class="btn btn-ghost btn-sm" data-entry-fees>Entry fees</button>' : ""}
     </nav>
     <div class="host-layout" data-host-event="${esc(event.id)}">
       ${event.champion == null ? "" : `<section class="panel"><h2>Champion</h2><p>${esc(event.players[event.champion])}</p>
@@ -1413,6 +1424,8 @@ function renderEvent(main, event, { back, editStadiums, editGuests, showStats, s
   main.querySelector("[data-stream-overlay]").onclick = streamOverlay;
   const chatButton = main.querySelector("[data-event-chat]");
   if (chatButton) chatButton.onclick = chat;
+  const paymentButton = main.querySelector("[data-entry-fees]");
+  if (paymentButton) paymentButton.onclick = entryFees;
   main.querySelector("[data-back]").onclick = back;
   main.querySelector("[data-edit-stadiums]").onclick = editStadiums;
   for (const button of main.querySelectorAll("[data-assign-judge]")) {

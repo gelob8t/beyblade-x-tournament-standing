@@ -167,6 +167,41 @@ service cloud.firestore {
     }
 
     match /tournamentInvites/{code} {
+      function feePath() {
+        return /databases/$(database)/documents/tournamentInvites/$(code)/entryFees/main;
+      }
+
+      match /entryFees/main {
+        allow get: if signedIn() && (tournamentHost(code)
+          || get(tournamentInvitePath(code)).data.inviteOnly
+          || exists(tournamentPlayerPath(code, request.auth.uid)));
+        allow create, update: if tournamentHost(code) && registrationOpen(code)
+          && request.resource.data.keys().hasOnly(['amount', 'currency'])
+          && request.resource.data.currency in ['PHP', 'USD', 'SGD', 'MYR', 'EUR']
+          && request.resource.data.amount is int && request.resource.data.amount >= 0
+          && request.resource.data.amount <= 10000000;
+      }
+
+      match /paymentReceipts/{uid} {
+        allow get: if signedIn() && (uid == request.auth.uid || tournamentHost(code));
+        allow list: if tournamentHost(code);
+        allow create: if tournamentHost(code) && validPayment();
+        allow update: if tournamentHost(code) && (
+          (resource.data.voidedAt == null
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['voidedAt'])
+            && request.resource.data.voidedAt == request.time)
+          || (resource.data.voidedAt != null && validPayment()));
+
+        function validPayment() {
+          let payment = request.resource.data;
+          let fee = get(feePath()).data;
+          return exists(tournamentPlayerPath(code, uid))
+            && payment.keys().hasOnly(['amount', 'currency', 'paidAt', 'voidedAt'])
+            && payment.amount == fee.amount && payment.amount > 0 && payment.currency == fee.currency
+            && payment.paidAt == request.time && payment.voidedAt == null;
+        }
+      }
+
       match /chatSettings/main {
         allow get: if chatMember(code);
         allow create, update: if tournamentHost(code)
