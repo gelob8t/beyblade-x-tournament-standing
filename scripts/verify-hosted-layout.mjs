@@ -1043,14 +1043,15 @@ try {
           await modal.getByText("Check-in test · Puno na ang torneo.").waitFor();
           await modal.getByRole("button", { name: "Sumali sa waitlist", exact: true }).click();
           await modal.getByText("Nasa waitlist ka na para sa Check-in test.", { exact: true }).waitFor();
+          await page.evaluate(() => window.openTestWaitlists());
+          await modal.getByText("Nasa waitlist ka", { exact: true }).waitFor();
+          await modal.getByRole("button", { name: "Umalis sa waitlist para sa Check-in test" }).click();
+          await modal.getByText("Wala kang entry sa waitlist o bunutan.", { exact: true }).waitFor();
           await page.evaluate(async () => {
             const { initLanguage } = await import("/js/language.js");
             localStorage.setItem("bbx-language", "en");
             initLanguage();
-            window.openTestWaitlists();
           });
-          await modal.getByRole("button", { name: "Leave waitlist" }).click();
-          await modal.getByText("You have no waitlist or ballot entries.").waitFor();
         }
         const joinWaitlist = async () => {
           await page.evaluate(() => window.openTestPublicEvents(true));
@@ -1095,6 +1096,19 @@ try {
           }
           await page.evaluate(() => window.openTestWaitlists());
           await modal.getByText("Ballot entered", { exact: true }).waitFor();
+          await page.evaluate(async () => {
+            const { initLanguage } = await import("/js/language.js");
+            localStorage.setItem("bbx-language", "fil");
+            initLanguage();
+            window.openTestWaitlists();
+          });
+          await modal.getByText("Nakasali ka na sa bunutan", { exact: true }).waitFor();
+          await modal.getByRole("button", { name: "Bawiin ang entry sa bunutan para sa Check-in test" }).waitFor();
+          await page.evaluate(async () => {
+            const { initLanguage } = await import("/js/language.js");
+            localStorage.setItem("bbx-language", "en");
+            initLanguage();
+          });
           await page.evaluate(() => {
             window.closeTestModal();
             window.switchTestAccount("host", "registration");
