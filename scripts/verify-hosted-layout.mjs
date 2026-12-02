@@ -1246,9 +1246,27 @@ try {
       await page.evaluate((data) => window.publishTestVenue(data, true), venueEvent);
       await board.getByText("Waiting for sync · Showing the last confirmed update.").waitFor();
       await calledStadium.getByRole("heading", { name: "Stadium 2" }).waitFor();
+      const showStandings = board.getByRole("button", { name: "Show standings" });
+      await showStandings.click();
+      const standingsTable = board.getByRole("table");
+      await standingsTable.waitFor();
+      assert.equal(await showStandings.getAttribute("aria-pressed"), "true");
       recordResult(venueEvent, called.id, called.assignment, [{ side: 0, finish: "burst" }, { side: 0, finish: "over" }]);
       await page.evaluate((data) => window.publishTestVenue(data), venueEvent);
+      const firstStanding = standingsTable.getByRole("row").nth(1);
+      assert.equal(await firstStanding.getByRole("rowheader").textContent(), venueEvent.players[called.winner]);
+      assert.deepEqual(await firstStanding.getByRole("cell").allTextContents(), ["1", "1", "0", "4"]);
+      assert.equal(await standingsTable.getByRole("rowheader").count(), names.length);
+      assert.doesNotMatch(await board.innerText(), /PRIVATE/);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth === document.documentElement.clientWidth), true);
+      await showStandings.click();
       await board.getByText("No matches are called to a stadium.").waitFor();
+      assert.equal(await standingsTable.count(), 0);
+      await showStandings.click();
+      await page.evaluate(() => window.publishTestVenue(undefined));
+      await board.getByText("Tournament unavailable.", { exact: false }).waitFor();
+      assert.equal(await standingsTable.count(), 0);
+      assert.equal(await showStandings.count(), 0);
       await page.evaluate((data) => {
         window.openTestVenue("different-account");
         window.publishTestVenue(data);
