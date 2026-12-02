@@ -993,6 +993,18 @@ try {
         });
         const filipinoLink = modal.getByRole("link", { name: "Mag-sign in para sumali sa Check-in test" });
         await filipinoLink.waitFor();
+        if (width === 390) {
+          const [download] = await Promise.all([
+            page.waitForEvent("download"),
+            modal.getByRole("button", { name: "I-download ang Check-in test para sa kalendaryo" }).click(),
+          ]);
+          assert.equal(download.suggestedFilename(), "bbx-tournament.ics");
+          const eventFile = await readFile(await download.path(), "utf8");
+          assert.ok(eventFile.includes("DTSTART;VALUE=DATE:20270116\r\n"));
+          assert.ok(eventFile.includes("LOCATION:Bay Hall\\, Manila\r\n"));
+          assert.ok(eventFile.includes("SUMMARY:Check-in test\r\n"));
+          assert.ok(!eventFile.includes("BCDEFGHJKLMN"));
+        }
         assert.equal(new URL(await filipinoLink.getAttribute("href")).searchParams.get("tournament"), "BCDEFGHJKLMN");
         const filipinoSearch = modal.getByRole("searchbox", { name: "Maghanap ayon sa pangalan, lugar, o format" });
         await filipinoSearch.fill("quezon");
