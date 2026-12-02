@@ -82,6 +82,16 @@ const firebase = `
   const passes = new Map();
   const overlays = new Map();
   const hostedRecords = new Map();
+  window.seedTestRecordHistory = () => {
+    const current = hostedRecords.get("record-player");
+    hostedRecords.set("record-player", [
+      current,
+      ...Array.from({ length: 20 }, (_, i) => ({
+        name: "Previous event " + (i + 1), format: "swiss", wins: 1, losses: 1, champion: i === 19,
+      })),
+    ]);
+    return { wins: current.wins, losses: current.losses };
+  };
   const gameLogs = new Map();
   const auditLog = [];
   const chat = new Map();
@@ -138,7 +148,7 @@ const firebase = `
     : path[1] === "hostedPlayerRecords" ? { recordsFor: path[2] } : path.at(-1);
   export const where = (...args) => args;
   export const limit = () => {};
-  export const startAfter = () => {};
+  export const startAfter = (record) => record?.recordIndex;
   export const doc = (...path) => ({
     id: path[0] === "chatMessages" ? String(++chatId) : path.at(-1) === "ABCDEFGHJKLM" ? path.at(-1) : "new-tournament",
     judgePath: path[1] === "judgeAssignments" ? path.at(-1) : undefined,
@@ -163,9 +173,10 @@ const firebase = `
     auditEntry: path[0] === "entries",
   });
   export const orderBy = () => {};
-  export const query = (source, filter) => {
+  export const query = (source, filter, cursor) => {
     if (source === "check-in-roster") return filter?.[0] === "checkInPass" ? { pass: filter[2] } : source;
-    return source?.recordsFor || ["bladerDirectory", "publicTournamentEvents", "waitlist", "chatMessages", "entries"].includes(source) ? source : undefined;
+    if (source?.recordsFor) return { ...source, offset: cursor === undefined ? 0 : cursor + 1 };
+    return ["bladerDirectory", "publicTournamentEvents", "waitlist", "chatMessages", "entries"].includes(source) ? source : undefined;
   };
   const lobby = { open: false, lineupPhase: "qualifying" };
   const player = { lineup: [] };
@@ -203,6 +214,11 @@ const firebase = `
   const rosterDoc = { id: "casey", ref: doc("check-in-roster", "casey"), data: () => checkInPlayer };
   const rosterDocs = () => [...roster].map(([id, data]) => ({ id, ref: doc("check-in-roster", id), data: () => data }));
   const waitlistDocs = () => [...waitlist].map(([id, data]) => ({ id, ref: doc("waitlist", id), data: () => data }));
+  function recordDocs({ recordsFor, offset }) {
+    const records = hostedRecords.get(recordsFor);
+    return (records ? [].concat(records) : []).slice(offset, offset + 20)
+      .map((record, index) => ({ recordIndex: offset + index, data: () => record }));
+  }
   export const getDocs = async (source) => source === "publicTournamentEvents"
     ? { docs: publicEvent ? [{ id: checkInCode, data: () => publicEvent }] : [] }
     : source === "check-in-roster"
@@ -213,7 +229,7 @@ const firebase = `
     ? { docs: staffInbox.has(source.staffInboxFor)
         ? [{ id: checkInCode, data: () => staffInbox.get(source.staffInboxFor) }] : [] }
     : source?.recordsFor
-    ? { docs: hostedRecords.has(source.recordsFor) ? [{ data: () => hostedRecords.get(source.recordsFor) }] : [] }
+    ? { docs: recordDocs(source) }
     : source === "gameLogs"
     ? { docs: [...gameLogs.values()].map((value) => ({ data: () => value })) }
     : source === "entries"
@@ -668,11 +684,36 @@ try {
       await modal.getByRole("heading", { name: "Championship", exact: true }).waitFor();
       await modal.getByText("Champion", { exact: true }).waitFor();
       assert.match(await modal.innerText(), /Swiss \+ Top Cut · \d+ wins · \d+ losses/);
+      const summary = modal.getByRole("region", { name: "Hosted record summary" });
+      assert.equal(await summary.locator("[data-total]").textContent(), "1");
+      assert.equal(await summary.locator("[data-titles]").textContent(), "1");
+      if (width === 390) {
+        const initial = await page.evaluate(() => {
+          const current = window.seedTestRecordHistory();
+          window.openTestRecords();
+          return current;
+        });
+        const loadMore = modal.getByRole("button", { name: "Load more records" });
+        await summary.waitFor();
+        assert.equal(await summary.locator("[data-total]").textContent(), "20");
+        assert.equal(await summary.locator("[data-titles]").textContent(), "1");
+        assert.equal(await summary.locator("[data-match-record]").textContent(), `${initial.wins + 19} wins · ${initial.losses + 19} losses`);
+        await loadMore.click();
+        await modal.getByRole("heading", { name: "Previous event 20", exact: true }).waitFor();
+        const wins = initial.wins + 20;
+        const losses = initial.losses + 20;
+        assert.equal(await summary.locator("[data-total]").textContent(), "21");
+        assert.equal(await summary.locator("[data-titles]").textContent(), "2");
+        assert.equal(await summary.locator("[data-match-record]").textContent(), `${wins} wins · ${losses} losses`);
+        assert.equal(await summary.locator("[data-rate]").textContent(), `${Math.round(100 * wins / (wins + losses))}%`);
+        assert.equal(await loadMore.count(), 0);
+      }
       await page.evaluate(() => {
         window.switchTestAccount("judge-account");
         window.openTestRecords();
       });
       await modal.getByText("You have no completed hosted tournament records yet.", { exact: true }).waitFor();
+      assert.equal(await summary.count(), 0);
       await page.evaluate(() => window.closeTestModal());
       console.log(`Hosted tournament layout and match calls passed at ${width}px.`);
       if (width === 390) {
