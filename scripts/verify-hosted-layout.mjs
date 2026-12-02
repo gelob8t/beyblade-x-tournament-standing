@@ -176,7 +176,8 @@ const firebase = `
   export const query = (source, filter, cursor) => {
     if (source === "check-in-roster") return filter?.[0] === "checkInPass" ? { pass: filter[2] } : source;
     if (source?.recordsFor) return { ...source, offset: cursor === undefined ? 0 : cursor + 1 };
-    return ["bladerDirectory", "publicTournamentEvents", "waitlist", "chatMessages", "entries"].includes(source) ? source : undefined;
+    if (source === "publicTournamentEvents") return { publicEvents: true, fromDate: filter?.[0] === "date" ? filter[2] : "" };
+    return ["bladerDirectory", "waitlist", "chatMessages", "entries"].includes(source) ? source : undefined;
   };
   const lobby = { open: false, lineupPhase: "qualifying" };
   const player = { lineup: [] };
@@ -219,8 +220,8 @@ const firebase = `
     return (records ? [].concat(records) : []).slice(offset, offset + 20)
       .map((record, index) => ({ recordIndex: offset + index, data: () => record }));
   }
-  export const getDocs = async (source) => source === "publicTournamentEvents"
-    ? { docs: publicEvent ? [{ id: checkInCode, data: () => publicEvent }] : [] }
+  export const getDocs = async (source) => source?.publicEvents
+    ? { docs: publicEvent && publicEvent.date >= source.fromDate ? [{ id: checkInCode, data: () => publicEvent }] : [] }
     : source === "check-in-roster"
     ? { docs: rosterDocs() }
     : source === "paymentReceipts"
@@ -1033,6 +1034,14 @@ try {
           window.openTestPublicEvents(false);
         });
         const filipinoLink = modal.getByRole("link", { name: "Mag-sign in para sumali sa Check-in test" });
+        await filipinoLink.waitFor();
+        const fromDate = modal.getByLabel("Mula sa petsa");
+        await fromDate.fill("2027-01-17");
+        await modal.getByText("Walang nakalistang pampublikong event sa petsang ito o pagkatapos nito.").waitFor();
+        assert.equal(await filipinoLink.count(), 0);
+        await fromDate.fill("2027-01-16");
+        await filipinoLink.waitFor();
+        await fromDate.fill("");
         await filipinoLink.waitFor();
         if (width === 390) {
           const [download] = await Promise.all([

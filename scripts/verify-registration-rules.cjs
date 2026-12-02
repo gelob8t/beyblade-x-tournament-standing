@@ -1,6 +1,6 @@
 // Run from the repository root inside firebase emulators:exec.
 const { initializeTestEnvironment, assertSucceeds, assertFails } = require("@firebase/rules-unit-testing");
-const { doc, collection, getDoc, getDocs, query, where, limit, deleteDoc, setDoc, updateDoc, writeBatch, serverTimestamp } = require("firebase/firestore");
+const { doc, collection, getDoc, getDocs, query, where, orderBy, limit, deleteDoc, setDoc, updateDoc, writeBatch, serverTimestamp } = require("firebase/firestore");
 
 async function verifyRules() {
   const env = await initializeTestEnvironment({ projectId: "demo-beyblade-rules" });
@@ -66,6 +66,10 @@ async function verifyRules() {
     await assertFails(getDocs(query(publicFeed(anon), limit(51))));
     const published = await assertSucceeds(getDocs(query(publicFeed(anon), limit(25))));
     if (published.size !== 1 || published.docs[0].id !== publicCode) throw new Error("Published tournament was missing.");
+    const publicEventsFrom = (date) => query(publicFeed(anon), where("date", ">=", date), orderBy("date"), limit(25));
+    const fromEventDay = await assertSucceeds(getDocs(publicEventsFrom(publicDetails.date)));
+    const fromTomorrow = await assertSucceeds(getDocs(publicEventsFrom("2027-01-17")));
+    if (fromEventDay.docs[0]?.id !== publicCode || !fromTomorrow.empty) throw new Error("Public dates were filtered incorrectly.");
     await assertFails(getDoc(invite(anon, publicCode)));
     await assertFails(register(anon, "anonymous", 1, publicCode));
     await assertSucceeds(register(guest, "guest", 1, publicCode));
