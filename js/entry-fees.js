@@ -1,4 +1,4 @@
-import { localizedText } from "./language.js";
+import { currentLanguage, localizedText } from "./language.js";
 import { auth, collection, db, doc, getDoc, getDocFromServer, getDocs, runTransaction, serverTimestamp, setDoc } from "./firebase.js";
 
 const currencies = ["PHP", "USD", "SGD", "MYR", "EUR"];
@@ -123,10 +123,12 @@ export function openOwnPayment(modal, code, eventName) {
   const ref = receiptRef(code, uid);
   const body = document.createElement("div");
   body.className = "entry-form";
+  body.lang = currentLanguage();
+  const dateLocale = body.lang === "fil" ? "fil-PH" : undefined;
   body.innerHTML = `
-    <p role="status" data-payment>Loading entry fee and payment…</p>
+    <p role="status" data-payment>${localizedText("playerPaymentLoading")}</p>
     <div class="form-actions">
-      <button type="button" class="btn btn-ghost" hidden>Download payment confirmation</button>
+      <button type="button" class="btn btn-ghost" hidden>${localizedText("playerPaymentDownload")}</button>
     </div>
     <p class="muted" role="status" data-download-status></p>`;
   const payment = body.querySelector("[data-payment]");
@@ -142,19 +144,19 @@ export function openOwnPayment(modal, code, eventName) {
     const paid = Boolean(receipt?.paidAt && !receipt.voidedAt);
     download.hidden = !paid;
     if (paid) {
-      const date = receipt.paidAt.toDate().toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
-      payment.textContent = `Host confirmed ${money(receipt)} received at the venue · ${date}.`;
+      const date = receipt.paidAt.toDate().toLocaleString(dateLocale, { dateStyle: "medium", timeStyle: "short" });
+      payment.textContent = `${localizedText("playerPaymentReceived", money(receipt))} · ${date}.`;
     } else if (receipt?.voidedAt) {
-      payment.textContent = "The host voided this payment record. Contact the host if you have already paid.";
+      payment.textContent = localizedText("playerPaymentVoided");
     } else {
-      payment.textContent = settings?.amount ? `${money(settings)} · Pay at the venue. Payment has not been recorded.` : "No entry fee is set.";
+      payment.textContent = settings?.amount ? localizedText("playerPaymentPending", money(settings)) : localizedText("playerNoEntryFee");
     }
   }
 
   download.onclick = async () => {
     if (!isCurrent()) return;
     download.disabled = true;
-    status.textContent = "Verifying payment…";
+    status.textContent = localizedText("playerPaymentVerifying");
     try {
       const latest = await getDocFromServer(ref);
       if (!isCurrent()) return;
@@ -165,16 +167,16 @@ export function openOwnPayment(modal, code, eventName) {
       status.textContent = "";
       if (download.hidden) return;
       if (!receipt.paidAt.isEqual(previous.paidAt) || receipt.amount !== previous.amount || receipt.currency !== previous.currency) {
-        status.textContent = "The payment record changed. Review it and download again.";
+        status.textContent = localizedText("playerPaymentChanged");
         return;
       }
       const receivedAt = receipt.paidAt.toDate().toISOString();
       const text = [
-        "Beyblade X Journey · Payment confirmation",
-        `Event: ${eventName.replace(/\s+/g, " ").trim()}`,
-        `Amount received: ${money(receipt)}`,
-        `Recorded at (UTC): ${receivedAt}`,
-        "The tournament host confirmed payment received at the venue.",
+        localizedText("paymentFileTitle"),
+        localizedText("paymentFileEvent", eventName.replace(/\s+/g, " ").trim()),
+        localizedText("paymentFileAmount", money(receipt)),
+        localizedText("paymentFileDate", receivedAt),
+        localizedText("paymentFileNote"),
       ].join("\n") + "\n";
       const url = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
       const link = document.createElement("a");
@@ -185,18 +187,18 @@ export function openOwnPayment(modal, code, eventName) {
       link.remove();
       setTimeout(() => URL.revokeObjectURL(url), 2000);
     } catch {
-      if (isCurrent()) status.textContent = "Could not verify the payment. Check your connection and try again.";
+      if (isCurrent()) status.textContent = localizedText("playerPaymentVerifyFailed");
     } finally {
       download.disabled = false;
     }
   };
 
-  modal.open(`Entry fee · ${eventName}`, body, () => { active = false; });
+  modal.open(localizedText("playerEntryFeeTitle", eventName), body, () => { active = false; });
   Promise.all([getDoc(feeRef(code)), getDoc(ref)]).then(([fee, record]) => {
     if (!isCurrent()) return;
     settings = fee.data();
     showPayment(record.data());
   }).catch(() => {
-    if (isCurrent()) payment.textContent = "Could not load your entry fee and payment.";
+    if (isCurrent()) payment.textContent = localizedText("playerPaymentLoadFailed");
   });
 }

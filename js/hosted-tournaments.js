@@ -107,6 +107,7 @@ export function mountJoinedTournamentList(container, filter, onOpen, onChat, onP
       button.onclick = () => onChat(event.code, event.name);
     }
     for (const button of container.querySelectorAll("[data-joined-payment]")) {
+      setLocalizedText(button, "playerEntryFee");
       const event = rows.find(({ code }) => code === button.dataset.joinedPayment);
       button.onclick = () => onPayment(event.code, event.name);
     }
