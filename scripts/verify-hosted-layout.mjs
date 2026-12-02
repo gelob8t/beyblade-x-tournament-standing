@@ -978,15 +978,25 @@ try {
           window.closeTestModal();
           window.switchTestAccount("judge-account");
         });
-        await page.getByRole("button", { name: "My check-in assignments" }).click();
+        const setDeskLanguage = (value) => page.evaluate(async (locale) => {
+          const { initLanguage } = await import("/js/language.js");
+          localStorage.setItem("bbx-language", locale);
+          initLanguage();
+        }, value);
+        await setDeskLanguage("fil");
+        await page.getByRole("button", { name: "Mga nakaatas sa akin na check-in" }).click();
         await modal.getByRole("button", { name: "Check-in test" }).click();
-        await modal.getByRole("button", { name: "Scan QR pass" }).click();
-        await modal.getByText("Casey checked in.", { exact: true }).waitFor();
-        const staffField = modal.getByRole("textbox", { name: "Check-in code" });
-        const staffSubmit = modal.getByRole("button", { name: "Check in", exact: true });
+        await modal.getByRole("button", { name: "I-scan ang QR pass" }).click();
+        await modal.getByText("Na-check in na si Casey.", { exact: true }).waitFor();
+        const staffField = modal.getByRole("textbox", { name: "Code para sa check-in" });
+        const staffSubmit = modal.getByRole("button", { name: "Mag-check in", exact: true });
+        await staffField.fill("ABC");
+        await staffSubmit.click();
+        await modal.getByText("Ilagay ang 16-character na check-in code.", { exact: true }).waitFor();
         await staffField.fill(passCode);
         await staffSubmit.click();
-        await modal.getByText("Casey is already checked in.", { exact: true }).waitFor();
+        await modal.getByText("Nakapag-check in na si Casey.", { exact: true }).waitFor();
+        await setDeskLanguage("en");
         await page.evaluate(() => {
           window.closeTestModal();
           window.switchTestAccount("host", "registration");
