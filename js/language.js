@@ -44,6 +44,23 @@ const labels = {
   registrationFull: ["This tournament is full.", "Puno na ang torneo."],
   registrationWaitlistPriority: ["Open spots are reserved for the waitlist.", "Nakalaan sa mga nasa waitlist ang mga bakanteng puwesto."],
   venueFeeNotice: ["Entry fee: {value} · Pay at the venue.", "Bayad sa pagsali: {value} · Magbayad sa venue."],
+  upcomingJoinedEvents: ["Upcoming joined events", "Mga paparating na event na sinalihan mo"],
+  loadingJoinedEvents: ["Loading joined events…", "Nilo-load ang mga event na sinalihan mo…"],
+  noUpcomingJoinedEvents: ["No upcoming joined events.", "Wala kang sinalihang paparating na event."],
+  joinedEventsLoadFailed: ["Could not load joined events.", "Hindi ma-load ang mga event na sinalihan mo."],
+  eventRegistrationOpen: ["Registration open", "Bukas ang pagpaparehistro"],
+  viewEventLineup: ["View lineup", "Tingnan ang lineup"],
+  checkInPass: ["Check-in pass", "Pass para sa check-in"],
+  tournamentCheckInPass: ["Tournament check-in pass", "Pass para sa check-in sa torneo"],
+  loadingCheckInPass: ["Loading your check-in pass…", "Nilo-load ang iyong pass para sa check-in…"],
+  playerCheckInQr: ["Your tournament check-in QR code", "Ang iyong QR code para sa check-in sa torneo"],
+  playerCheckInCode: ["Check-in code", "Code para sa check-in"],
+  playerCheckedIn: ["You’re checked in.", "Nakapag-check in ka na."],
+  showCheckInPass: ["Show this pass at the check-in desk.", "Ipakita ang pass na ito sa check-in desk."],
+  showCheckInCode: ["Show the check-in code at the desk.", "Ipakita ang code para sa check-in sa desk."],
+  checkInPassLoadFailed: ["Could not load your check-in pass.", "Hindi ma-load ang iyong pass para sa check-in."],
+  checkInRegistrationUnavailable: ["Tournament registration unavailable.", "Hindi makita ang iyong pagpaparehistro sa torneo."],
+  checkInClosed: ["Check-in is closed.", "Sarado na ang check-in."],
   startJourney: ["Start your journey", "Simulan ang iyong journey"],
   back: ["← Back", "← Bumalik"],
   createAccount: ["Create account", "Gumawa ng account"],
@@ -89,12 +106,16 @@ export function setLocalizedText(element, key) {
   element.lang = language;
 }
 
+export function localizeLabels(root) {
+  root.querySelectorAll("[data-i18n]").forEach((element) => setLocalizedText(element, element.dataset.i18n));
+}
+
 export function initLanguage() {
   const pickers = document.querySelectorAll("[data-language-picker]");
   const apply = (value) => {
     language = value === "fil" ? "fil" : "en";
     pickers.forEach((picker) => { picker.value = language; });
-    document.querySelectorAll("[data-i18n]").forEach((element) => setLocalizedText(element, element.dataset.i18n));
+    localizeLabels(document);
   };
 
   try {
