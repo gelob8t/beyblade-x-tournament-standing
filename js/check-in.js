@@ -1,4 +1,4 @@
-import { currentLanguage, localizedText } from "./language.js";
+import { currentLanguage, localizeLabels, localizedText, setLocalizedText } from "./language.js";
 import {
   changeCheckInStaff, checkInWithPass, findBladers, getMyCheckInPass, listMyCheckInAssignments,
   normalizeCheckInPass, staffCheckInWithPass, watchCheckInStaff,
@@ -44,23 +44,26 @@ export function openPlayerCheckInPass(modal, code) {
 
 export const passCheckInFields = `
   <div class="entry-form">
-    <div class="form-actions"><button type="button" class="btn btn-ghost" data-camera>Scan QR pass</button></div>
+    <div class="form-actions"><button type="button" class="btn btn-ghost" data-camera data-i18n="scanCheckInPass">Scan QR pass</button></div>
     <video class="check-in-preview" aria-label="Check-in camera preview" muted playsinline hidden></video>
     <p class="muted" role="status"></p>
     <form class="entry-form">
-      <label class="field"><span>Check-in code</span>
+      <label class="field"><span data-i18n="playerCheckInCode">Check-in code</span>
         <input name="pass" maxlength="16" required autocomplete="off" autocapitalize="characters" spellcheck="false">
       </label>
-      <div class="form-actions"><button class="btn btn-primary">Check in</button></div>
+      <div class="form-actions"><button class="btn btn-primary" data-i18n="checkInSubmit">Check in</button></div>
     </form>
   </div>`;
 
 export function mountPassCheckIn(tools, code, submitPass = checkInWithPass) {
+  tools.lang = currentLanguage();
+  localizeLabels(tools);
   const form = tools.querySelector("form");
   const field = form.elements.pass;
   const submit = form.querySelector("button");
   const camera = tools.querySelector("[data-camera]");
   const video = tools.querySelector("video");
+  video.setAttribute("aria-label", localizedText("checkInCameraPreview"));
   const status = tools.querySelector("[role=status]");
   const canvas = document.createElement("canvas");
   const context = canvas.getContext("2d", { willReadFrequently: true });
@@ -78,7 +81,7 @@ export function mountPassCheckIn(tools, code, submitPass = checkInWithPass) {
     stream = null;
     video.srcObject = null;
     video.hidden = true;
-    camera.textContent = "Scan QR pass";
+    setLocalizedText(camera, "scanCheckInPass");
   }
 
   async function checkIn(pass) {
@@ -86,15 +89,13 @@ export function mountPassCheckIn(tools, code, submitPass = checkInWithPass) {
     stopScan();
     busy = true;
     submit.disabled = camera.disabled = true;
-    status.textContent = "Checking pass…";
+    status.textContent = localizedText("checkInPassChecking");
     try {
-      const result = await submitPass(code, pass);
-      status.textContent = result.alreadyCheckedIn
-        ? `${result.name} is already checked in.`
-        : `${result.name} checked in.`;
+      const result = await submitPass(code, pass, localizedText);
+      status.textContent = localizedText(result.alreadyCheckedIn ? "staffAlreadyCheckedIn" : "staffCheckedIn", result.name);
       field.value = "";
     } catch (error) {
-      status.textContent = error.message || "Could not check in this player.";
+      status.textContent = error.message || localizedText("staffCheckInFailed");
     } finally {
       busy = false;
       submit.disabled = camera.disabled = false;
@@ -113,8 +114,8 @@ export function mountPassCheckIn(tools, code, submitPass = checkInWithPass) {
     }
     scanning = true;
     const current = ++session;
-    camera.textContent = "Stop camera";
-    status.textContent = "Starting camera…";
+    setLocalizedText(camera, "checkInCameraStop");
+    status.textContent = localizedText("checkInCameraStarting");
     try {
       if (!navigator.mediaDevices?.getUserMedia || !context) throw new Error();
       const { default: decode } = await import("./vendor/jsqr.mjs");
@@ -129,7 +130,7 @@ export function mountPassCheckIn(tools, code, submitPass = checkInWithPass) {
       video.hidden = false;
       await video.play();
       if (current !== session) return;
-      status.textContent = "Point the camera at the player’s QR pass.";
+      status.textContent = localizedText("checkInPointCamera");
       const scan = () => {
         if (current !== session) return;
         try {
@@ -154,14 +155,14 @@ export function mountPassCheckIn(tools, code, submitPass = checkInWithPass) {
           timer = setTimeout(scan, 150);
         } catch {
           stopScan();
-          status.textContent = "Could not scan a pass. Enter the check-in code below.";
+          status.textContent = localizedText("checkInScanFailed");
         }
       };
       scan();
     } catch {
       if (current !== session) return;
       stopScan();
-      status.textContent = "Camera unavailable. Enter the check-in code below.";
+      status.textContent = localizedText("checkInCameraUnavailable");
     }
   };
   tools.ontoggle = () => {
@@ -253,11 +254,12 @@ export function openCheckInStaff(modal, event, getFriendCards) {
 export function openCheckInAssignments(modal) {
   const body = document.createElement("div");
   body.className = "entry-form";
-  body.textContent = "Loading assignments…";
-  modal.open("My check-in assignments", body);
+  body.lang = currentLanguage();
+  body.textContent = localizedText("checkInAssignmentsLoading");
+  modal.open(localizedText("checkInAssignments"), body);
   listMyCheckInAssignments().then((assignments) => {
     body.replaceChildren();
-    if (!assignments.length) body.textContent = "No check-in assignments.";
+    if (!assignments.length) body.textContent = localizedText("checkInAssignmentsEmpty");
     for (const { name, code } of assignments) {
       const button = document.createElement("button");
       button.type = "button";
@@ -267,9 +269,9 @@ export function openCheckInAssignments(modal) {
         const desk = document.createElement("div");
         desk.innerHTML = passCheckInFields;
         const stop = mountPassCheckIn(desk, code, staffCheckInWithPass);
-        modal.open(`Check in · ${name}`, desk, stop);
+        modal.open(localizedText("checkInDesk", name), desk, stop);
       };
       body.append(button);
     }
-  }).catch(() => { body.textContent = "Could not load check-in assignments."; });
+  }).catch(() => { body.textContent = localizedText("checkInAssignmentsFailed"); });
 }

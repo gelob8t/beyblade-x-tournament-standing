@@ -548,24 +548,24 @@ export async function getMyCheckInPass(code, text = englishText) {
   });
 }
 
-export async function checkInWithPass(code, value) {
+export async function checkInWithPass(code, value, text = englishText) {
   const { uid } = signedInUser();
   const pass = normalizeCheckInPass(value);
-  if (!pass) throw new Error("Enter the 16-character check-in code.");
+  if (!pass) throw new Error(text("checkInCodeLength"));
 
   const invite = inviteRef(code);
   const lobby = (await getDoc(invite)).data();
-  if (lobby?.ownerUid !== uid) throw new Error("Only the host can check in players.");
-  if (!lobby.open) throw new Error("Check-in is closed.");
+  if (lobby?.ownerUid !== uid) throw new Error(text("checkInHostOnly"));
+  if (!lobby.open) throw new Error(text("checkInClosed"));
   const matches = await getDocs(query(rosterRef(code), where("checkInPass", "==", pass), limit(2)));
-  if (matches.docs.length !== 1) throw new Error("This pass does not identify a player in this tournament.");
+  if (matches.docs.length !== 1) throw new Error(text("checkInPassNotFound"));
 
   const ref = matches.docs[0].ref;
   return runTransaction(db, async (transaction) => {
     const [currentLobby, player] = await Promise.all([transaction.get(invite), transaction.get(ref)]);
-    if (!currentLobby.data()?.open) throw new Error("Check-in is closed.");
+    if (!currentLobby.data()?.open) throw new Error(text("checkInClosed"));
     const data = player.data();
-    if (data?.checkInPass !== pass) throw new Error("This pass is no longer available.");
+    if (data?.checkInPass !== pass) throw new Error(text("checkInPassExpired"));
     if (data.checkedInAt) return { name: data.name, alreadyCheckedIn: true };
     await writeHostCheckIn(transaction, code, ref, data, true);
     return { name: data.name, alreadyCheckedIn: false };
@@ -607,16 +607,16 @@ export async function listMyCheckInAssignments() {
   return snapshot.docs.map((row) => ({ code: row.id, name: row.data().eventName }));
 }
 
-export async function staffCheckInWithPass(code, value) {
+export async function staffCheckInWithPass(code, value, text = englishText) {
   signedInUser();
   const pass = normalizeCheckInPass(value);
-  if (!pass) throw new Error("Enter the 16-character check-in code.");
+  if (!pass) throw new Error(text("checkInCodeLength"));
 
   try {
     return await runTransaction(db, async (transaction) => {
       const passRef = checkInPassRef(code, pass);
       const ticket = (await transaction.get(passRef)).data();
-      if (!ticket) throw new Error("Pass unavailable. Ask the player to reopen their check-in pass.");
+      if (!ticket) throw new Error(text("checkInReopenPass"));
       const { name, playerUid } = ticket;
       if (ticket.checkedInAt) return { name, alreadyCheckedIn: true };
       const checkedInAt = serverTimestamp();
@@ -625,7 +625,7 @@ export async function staffCheckInWithPass(code, value) {
       return { name, alreadyCheckedIn: false };
     });
   } catch (error) {
-    if (error.code === "permission-denied") throw new Error("Check-in is closed or your staff assignment has ended.");
+    if (error.code === "permission-denied") throw new Error(text("checkInStaffAccessEnded"));
     throw error;
   }
 }

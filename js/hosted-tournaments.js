@@ -240,7 +240,9 @@ export function renderHostedTournaments(main, { modal, toast, decks = [], eventI
       ${!loading && !loadError && !events.length ? '<p class="empty">No hosted tournaments yet.</p>' : ""}
       ${hostedCards(events)}`;
     main.querySelector("[data-judge-assignments]").onclick = () => openJudgeInbox(modal, toast);
-    main.querySelector("[data-check-in-assignments]").onclick = () => openCheckInAssignments(modal);
+    const checkInAssignments = main.querySelector("[data-check-in-assignments]");
+    setLocalizedText(checkInAssignments, "checkInAssignments");
+    checkInAssignments.onclick = () => openCheckInAssignments(modal);
     main.querySelector("[data-my-lineup]").onclick = () => openPlayerLineup(modal, decks);
     main.querySelector("[data-join]").onclick = () => openJoinTournament(modal);
     main.querySelector("[data-create]").onclick = () => openSetup(modal, toast, (id) => {
@@ -716,7 +718,7 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
         <p data-roster-status class="muted">Loading roster…</p>
         <p class="muted" data-check-in-count></p>
         <details class="check-in-tools" data-pass-tools>
-          <summary>Check in with a pass</summary>
+          <summary data-i18n="checkInWithPass">Check in with a pass</summary>
           ${passCheckInFields}
         </details>
         <div class="form-actions"><button type="button" class="btn btn-ghost" data-manage-staff>Manage check-in staff</button></div>
