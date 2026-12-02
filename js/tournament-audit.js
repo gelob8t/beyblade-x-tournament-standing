@@ -27,16 +27,34 @@ export function openTournamentAudit(modal, owner, eventId) {
   body.className = "entry-form";
   body.innerHTML = `
     <p class="muted">Host activity recorded by the tournament console.</p>
+    <label class="field" hidden><span>Filter loaded activity</span>
+      <select>
+        <option value="">All activity</option>
+        ${Object.entries(labels).map(([action, label]) => `<option value="${action}">${label}</option>`).join("")}
+      </select>
+    </label>
     <div class="card-list" data-entries></div>
-    <p class="muted" role="status"></p>
+    <p class="muted" data-no-results role="status" hidden>No loaded activity matches this filter.</p>
+    <p class="muted" data-load-status role="status"></p>
     <div class="form-actions"><button type="button" class="btn btn-ghost" hidden>Load older activity</button></div>`;
   const entries = body.querySelector("[data-entries]");
-  const status = body.querySelector("[role=status]");
+  const filter = body.querySelector("select");
+  const noResults = body.querySelector("[data-no-results]");
+  const status = body.querySelector("[data-load-status]");
   const more = body.querySelector("button");
   const pageSize = 25;
   const ref = entriesRef(owner, eventId);
   let cursor;
   let active = true;
+
+  function applyFilter() {
+    let hasMatch = false;
+    for (const card of entries.children) {
+      card.hidden = Boolean(filter.value) && card.dataset.action !== filter.value;
+      if (!card.hidden) hasMatch = true;
+    }
+    noResults.hidden = !filter.value || hasMatch;
+  }
 
   async function load() {
     more.disabled = true;
@@ -48,6 +66,7 @@ export function openTournamentAudit(modal, owner, eventId) {
         const { action, match, stadium, at } = item.data();
         const card = document.createElement("article");
         card.className = "panel";
+        card.dataset.action = action;
         const title = document.createElement("h3");
         title.textContent = labels[action] ?? "Tournament updated";
         const details = document.createElement("p");
@@ -59,11 +78,14 @@ export function openTournamentAudit(modal, owner, eventId) {
         card.append(title, details);
         entries.append(card);
       }
+      filter.closest("label").hidden = !entries.childElementCount;
+      applyFilter();
       cursor = page.docs.at(-1) ?? cursor;
       status.textContent = entries.childElementCount ? "" : "No activity has been recorded for this tournament yet.";
       more.hidden = page.docs.length < pageSize;
       more.textContent = "Load older activity";
     } catch {
+      if (!active || auth.currentUser?.uid !== owner) return;
       status.textContent = "Could not load tournament activity.";
       more.hidden = false;
       more.textContent = "Try again";
@@ -72,6 +94,7 @@ export function openTournamentAudit(modal, owner, eventId) {
     }
   }
 
+  filter.onchange = applyFilter;
   more.onclick = load;
   modal.open("Tournament audit log", body, () => { active = false; });
   void load();
