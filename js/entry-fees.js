@@ -26,10 +26,21 @@ export function openEntryFeeManager(modal, code) {
       <div class="form-actions"><button class="btn btn-primary">Save entry fee</button></div>
     </form>
     <p class="muted" role="status">Loading entry fees…</p>
+    <section class="panel" aria-label="Payment summary" hidden>
+      <h3>Payment summary</h3>
+      <p data-confirmed-count></p>
+      <ul data-payment-totals hidden></ul>
+      <p data-pending-count></p>
+      <p class="muted" data-removed-note hidden>Recorded totals include confirmed receipts for players removed from the roster.</p>
+      <p class="muted" data-cached-note hidden>Showing payment data saved on this device.</p>
+    </section>
     <div class="card-list" data-payments></div>`;
   const form = body.querySelector("form");
   const status = body.querySelector("[role=status]");
   const payments = body.querySelector("[data-payments]");
+  const summary = body.querySelector('[aria-label="Payment summary"]');
+  const totalsList = summary.querySelector("[data-payment-totals]");
+  const isConfirmed = (receipt) => Boolean(receipt?.paidAt && !receipt.voidedAt);
   let active = true;
   let busy = false;
 
@@ -54,13 +65,32 @@ export function openEntryFeeManager(modal, code) {
       if (!active || auth.currentUser?.uid !== uid) return;
       const settings = fee.data() ?? { amount: 0, currency: "PHP" };
       const recorded = new Map(receipts.docs.map((row) => [row.id, row.data()]));
+      const rosterIds = new Set(roster.docs.map((row) => row.id));
+      const confirmed = [...recorded].filter(([, receipt]) => isConfirmed(receipt));
+      const totals = new Map();
+      for (const [, { currency, amount }] of confirmed) {
+        totals.set(currency, (totals.get(currency) ?? 0) + amount);
+      }
+      totalsList.replaceChildren(...[...totals].sort(([a], [b]) => a.localeCompare(b)).map(([currency, amount]) => {
+        const item = document.createElement("li");
+        item.textContent = money({ currency, amount });
+        return item;
+      }));
+      totalsList.hidden = totals.size === 0;
+      const pending = settings.amount ? roster.docs.filter(({ id }) => !isConfirmed(recorded.get(id))).length : 0;
+      summary.querySelector("[data-confirmed-count]").textContent = `${confirmed.length} confirmed payment${confirmed.length === 1 ? "" : "s"}`;
+      summary.querySelector("[data-pending-count]").textContent = `${pending} roster payment${pending === 1 ? "" : "s"} pending`;
+      summary.querySelector("[data-removed-note]").hidden = !confirmed.some(([id]) => !rosterIds.has(id));
+      summary.querySelector("[data-cached-note]").hidden =
+        !(fee.metadata?.fromCache || roster.metadata?.fromCache || receipts.metadata?.fromCache);
+      summary.hidden = false;
       form.hidden = !event.data()?.open;
       form.elements.amount.value = settings.amount / 100;
       form.elements.currency.value = settings.currency;
       status.textContent = message || (settings.amount ? `${money(settings)} per registered player · Pay at venue` : "No entry fee is set.");
       payments.replaceChildren(...roster.docs.map((row) => {
         const receipt = recorded.get(row.id);
-        const paid = receipt?.paidAt && !receipt.voidedAt;
+        const paid = isConfirmed(receipt);
         const card = document.createElement("article");
         card.className = "card public-event-card";
         const info = document.createElement("div");

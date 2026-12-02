@@ -99,6 +99,9 @@ const firebase = `
   let entryFee;
   const paymentReceipts = new Map();
   const paymentTime = { toDate: () => new Date(0), isEqual: (other) => other === paymentTime };
+  window.addTestPreviousPayment = () => {
+    paymentReceipts.set("former-player", { amount: 25_00, currency: "USD", paidAt: paymentTime, voidedAt: null });
+  };
   let cachedCaseyReceipt;
   window.cacheTestPayment = () => { cachedCaseyReceipt = { ...paymentReceipts.get("casey") }; };
   export async function getDocFromServer(ref) {
@@ -752,9 +755,13 @@ try {
         await modal.getByRole("spinbutton", { name: "Fee amount (0 for free)" }).fill("150.50");
         await modal.getByRole("button", { name: "Save entry fee" }).click();
         await modal.getByText("Entry fee saved.").waitFor();
+        const paymentSummary = modal.getByRole("region", { name: "Payment summary" });
+        await paymentSummary.getByText("1 roster payment pending", { exact: true }).waitFor();
         page.once("dialog", (dialog) => dialog.accept());
         await modal.getByRole("button", { name: "Record payment for Casey" }).click();
         await modal.getByText(/Payment recorded · PHP\s+150\.50/).waitFor();
+        await paymentSummary.getByText(/PHP\s+150\.50/).waitFor();
+        await paymentSummary.getByText("0 roster payments pending", { exact: true }).waitFor();
         await page.evaluate(() => {
           window.switchTestAccount("casey");
           window.openTestPayment();
@@ -790,12 +797,20 @@ try {
         await page.evaluate(() => {
           window.testReceiptServerUnavailable = false;
           window.cacheTestPayment();
+          window.addTestPreviousPayment();
           window.switchTestAccount("host", "registration");
         });
         await fees.click();
+        await paymentSummary.getByText(/USD\s+25\.00/).waitFor();
+        await paymentSummary.getByText(/PHP\s+150\.50/).waitFor();
+        await paymentSummary.getByText("2 confirmed payments", { exact: true }).waitFor();
+        await paymentSummary.getByText(/players removed from the roster/).waitFor();
         page.once("dialog", (dialog) => dialog.accept());
         await modal.getByRole("button", { name: "Void payment record for Casey" }).click();
         await modal.getByText("Payment record voided.", { exact: true }).waitFor();
+        await paymentSummary.getByText("1 confirmed payment", { exact: true }).waitFor();
+        await paymentSummary.getByText("1 roster payment pending", { exact: true }).waitFor();
+        assert.equal(await paymentSummary.getByText(/PHP\s+150\.50/).count(), 0);
         await page.evaluate(() => {
           window.switchTestAccount("casey");
           window.openTestPayment();
