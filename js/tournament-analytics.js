@@ -50,3 +50,23 @@ export function tournamentAnalytics(event, logs) {
     summary, stages: [...stages.values()], stadiums: [...stadiums].sort(([a], [b]) => a - b), started, completed, duration,
   };
 }
+
+export function tournamentAnalyticsCsv({ summary, stages, stadiums }) {
+  const lanes = new Set(["Swiss", "Round Robin", "Top Cut", "Elimination", "Bracket",
+    "Upper Bracket", "Lower Bracket", "Grand Final", "Grand Final Reset"]);
+  const finishTypes = Object.keys(FINISH_LABELS);
+  const metrics = ({ scheduled, played, byes, points, logged, games, finishes }) => [
+    scheduled, played, byes, points, logged, logged ? games : "",
+    ...finishTypes.map((key) => logged ? finishes[key] : ""),
+  ].map((value) => Number.isFinite(value) ? value : "");
+  // Only fixed labels and numeric totals go into the file.
+  const rows = [
+    ["Scope", "Lane", "Round", "Stadium", "Matches scheduled", "Matches played", "Byes", "Points",
+      "Matches with game logs", "Games logged", ...finishTypes.map((key) => FINISH_LABELS[key] + " finishes")],
+    ["Tournament", "", "", "", ...metrics(summary)],
+    ...stages.map((row) => ["Round", lanes.has(row.lane) ? row.lane : "Other", Number.isInteger(row.round) ? row.round : "", "", ...metrics(row)]),
+    ...stadiums.map(([stadium, played]) => ["Stadium", "", "", stadium, "", played, "", "", "", "",
+      ...finishTypes.map(() => "")]),
+  ];
+  return rows.map((row) => row.join(",")).join("\r\n") + "\r\n";
+}

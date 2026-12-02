@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { tournamentAnalytics } from "../js/tournament-analytics.js";
+import { tournamentAnalytics, tournamentAnalyticsCsv } from "../js/tournament-analytics.js";
 
 const timestamp = (time) => ({ toMillis: () => time });
 
@@ -33,4 +33,18 @@ test("older or in-progress events leave overall duration unavailable", () => {
   assert.equal(tournamentAnalytics({ matches: [] }, []).duration, null);
   assert.equal(tournamentAnalytics({ matches: [], startedAt: timestamp(500) }, []).duration, null);
   assert.equal(tournamentAnalytics({ matches: [], startedAt: timestamp(500), completedAt: timestamp(400) }, []).duration, null);
+});
+
+test("analytics CSV exports numeric totals and omits unrecognized lane text", () => {
+  const report = tournamentAnalytics({ matches: [
+    { id: 0, phase: "qualifying", lane: "=Private text", round: 1, b: 1, winner: 0,
+      scoreA: 4, scoreB: 0, playedAtStadium: 2 },
+  ] }, []);
+  const [header, tournament, round, stadium] = tournamentAnalyticsCsv(report).trimEnd().split("\r\n")
+    .map((row) => row.split(","));
+  assert.equal(header.length, 14);
+  assert.deepEqual(tournament, ["Tournament", "", "", "", "1", "1", "0", "4", "0", "", "", "", "", ""]);
+  assert.deepEqual(round.slice(0, 5), ["Round", "Other", "1", "", "1"]);
+  assert.deepEqual(stadium.slice(0, 7), ["Stadium", "", "", "2", "", "1", ""]);
+  assert.equal(stadium.length, header.length);
 });

@@ -675,6 +675,21 @@ try {
       assert.match(await modal.innerText(), /Game logs cover 3 of \d+ played matches\./);
       assert.match(await modal.innerText(), /Games logged\n7/);
       assert.match(await modal.innerText(), /Duration\nUnavailable/);
+      if (width === 390) {
+        const [download] = await Promise.all([
+          page.waitForEvent("download"),
+          modal.getByRole("button", { name: "Download analytics CSV" }).click(),
+        ]);
+        assert.equal(download.suggestedFilename(), "bbx-tournament-analytics.csv");
+        const csv = await readFile(await download.path(), "utf8");
+        const rows = csv.trimEnd().split("\r\n").map((row) => row.split(","));
+        const report = rows.find((row) => row[0] === "Tournament");
+        assert.equal(report[8], "3");
+        assert.equal(report[9], "7");
+        assert.ok(rows.some((row) => row[0] === "Round" && row[1] === "Top Cut" && row[2] === "2"));
+        assert.ok(rows.some((row) => row[0] === "Stadium" && row[3] === "1"));
+        for (const name of names) assert.ok(!csv.includes(name));
+      }
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth === document.documentElement.clientWidth), true);
       await page.evaluate(() => window.closeTestModal());
       await page.evaluate(() => {
