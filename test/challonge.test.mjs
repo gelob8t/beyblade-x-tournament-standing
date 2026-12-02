@@ -2,8 +2,21 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  parseChallongeInput, apiUrl, normalizeTournament, matchResultsFor, buildImportPlan,
+  parseChallongeInput, apiUrl, normalizeTournament, matchResultsFor, buildImportPlan, challongeBracketLink, challongeRosterText,
 } from "../js/challonge.js";
+
+test("host bracket links accept Challonge only and strip query strings and fragments", () => {
+  assert.equal(challongeBracketLink("http://www.challonge.com/my_event/#stage"), "https://challonge.com/my_event");
+  assert.equal(challongeBracketLink("https://arcade.challonge.com/open?key=example"), "https://arcade.challonge.com/open");
+  for (const value of ["https://challonge.com.example/open", "https://owner:token@challonge.com/open",
+    "https://api.challonge.com/v1/tournaments", "https://challonge.com:8080/open", "javascript:alert(1)", "", "open"]) {
+    assert.throws(() => challongeBracketLink(value), /Enter a Challonge bracket URL/);
+  }
+});
+
+test("bulk-entry text keeps each display name on one line", () => {
+  assert.equal(challongeRosterText(["  Amy  ", "Lee\nMendoza", "Kai\tLopez", "", "雪"]), "Amy\nLee Mendoza\nKai Lopez\n雪");
+});
 
 test("parseChallongeInput: full URL, trailing path/query, www, bare slug", () => {
   assert.equal(parseChallongeInput("https://challonge.com/abc123"), "abc123");

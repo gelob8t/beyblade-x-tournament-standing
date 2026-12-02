@@ -350,8 +350,8 @@ export function normalizeManualPlayers(names) {
   return players;
 }
 
-export function buildRegisteredTournament(draft, registrations) {
-  const names = [...draft.names];
+export function registeredPlayerNames(guests, registrations) {
+  const names = [...guests];
   const used = new Set(names.map((name) => name.toLowerCase()));
   for (const { name } of registrations) {
     let label = name;
@@ -362,6 +362,11 @@ export function buildRegisteredTournament(draft, registrations) {
     used.add(label.toLowerCase());
     names.push(label);
   }
+  return names;
+}
+
+export function buildRegisteredTournament(draft, registrations) {
+  const names = registeredPlayerNames(draft.names, registrations);
   const rounds = Math.min(draft.settings.rounds, names.length - (names.length % 2 === 0 ? 1 : 0));
   const tournament = createTournament({ ...draft.settings, name: draft.name, names, rounds });
   return {

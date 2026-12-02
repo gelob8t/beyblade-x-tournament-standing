@@ -94,6 +94,11 @@ export function watchRegistrations(code, onChange, onError) {
   }, onError);
 }
 
+export async function readRegistrationRoster(code) {
+  const snapshot = await getDocs(query(rosterRef(code), orderBy("createdAt")));
+  return snapshot.docs.map((row) => ({ ...row.data(), uid: row.id }));
+}
+
 export function registrationUnavailable(registration) {
   if (!registration?.open) return "Registration is closed.";
   if (registration.signupPaused) return "Registration is paused.";
@@ -424,8 +429,7 @@ export async function startRegistration(draft) {
   const change = rosterChangeRef(draft.registrationCode);
   const previousChange = (await getDoc(change)).data()?.at;
   // A removal and a promotion can leave the total unchanged.
-  const roster = await getDocs(query(rosterRef(draft.registrationCode), orderBy("createdAt")));
-  const accounts = roster.docs.map((row) => ({ ...row.data(), uid: row.id }));
+  const accounts = await readRegistrationRoster(draft.registrationCode);
   await runTransaction(db, async (transaction) => {
     const [current, registration, latestChange] = await Promise.all([
       transaction.get(event), transaction.get(invite), transaction.get(change),
@@ -441,6 +445,7 @@ export async function startRegistration(draft) {
     transaction.set(event, {
       ...tournament,
       ...(current.data().settings.deckRules ? { deckRules: current.data().settings.deckRules } : {}),
+      ...(current.data().challongeUrl ? { challongeUrl: current.data().challongeUrl } : {}),
       registrationCode: draft.registrationCode,
       createdAt: current.data().createdAt,
       startedAt: serverTimestamp(),
