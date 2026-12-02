@@ -34,6 +34,7 @@ const SHELL = [
   "./js/tournament-registration.js",
   "./js/check-in.js",
   "./js/public-events.js",
+  "./js/event-calendar.js",
   "./js/match-alerts.js",
   "./js/venue-display.js",
   "./data/meta.json",

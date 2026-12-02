@@ -1,3 +1,4 @@
+import { publicEventCalendar, publicEventDate } from "./event-calendar.js";
 import { currentLanguage, localizedText } from "./language.js";
 import { FORMATS } from "./tournament.js";
 import { getPublicEvent, listPublicEvents, removePublicEvent, savePublicEvent } from "./tournament-registration.js";
@@ -35,10 +36,30 @@ export function openPublicEvents(modal, onJoin) {
       heading.textContent = name;
       const details = document.createElement("p");
       details.className = "muted";
-      const day = new Date(`${date}T00:00:00`).toLocaleDateString(dateLocale, { dateStyle: "medium" });
-      details.textContent = [day, venue, FORMATS[format]].join(" · ");
+      const day = publicEventDate(date);
+      const formattedDay = day?.toLocaleDateString(dateLocale, { dateStyle: "medium", timeZone: "UTC" });
+      details.textContent = [formattedDay, venue, FORMATS[format]].filter(Boolean).join(" · ");
       text.append(heading, details);
       card.append(text);
+      if (day) {
+        const calendar = document.createElement("button");
+        calendar.type = "button";
+        calendar.className = "btn btn-ghost btn-sm";
+        calendar.textContent = localizedText("downloadEventCalendar");
+        calendar.setAttribute("aria-label", localizedText("downloadEventCalendarFor", name));
+        calendar.onclick = () => {
+          const file = new Blob([publicEventCalendar({ name, venue, date })], { type: "text/calendar;charset=utf-8" });
+          const url = URL.createObjectURL(file);
+          const link = document.createElement("a");
+          link.href = url;
+          link.download = "bbx-tournament.ics";
+          document.body.append(link);
+          link.click();
+          link.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 2000);
+        };
+        card.append(calendar);
+      }
       if (signupPaused || ballotPhase === "closed") {
         const paused = document.createElement("span");
         paused.className = "chip";
