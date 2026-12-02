@@ -1,3 +1,4 @@
+import { localizedText } from "./language.js";
 import { auth, collection, db, doc, getDoc, getDocs, runTransaction, serverTimestamp, setDoc } from "./firebase.js";
 
 const currencies = ["PHP", "USD", "SGD", "MYR", "EUR"];
@@ -10,7 +11,7 @@ const money = ({ amount, currency }) => new Intl.NumberFormat(undefined, {
 
 export async function entryFeeNotice(code) {
   const fee = (await getDoc(feeRef(code))).data();
-  return fee?.amount ? `Entry fee: ${money(fee)} · Pay at the venue.` : "";
+  return fee?.amount ? localizedText("venueFeeNotice", money(fee)) : "";
 }
 
 export function openEntryFeeManager(modal, code) {

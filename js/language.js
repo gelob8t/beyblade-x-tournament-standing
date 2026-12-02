@@ -21,6 +21,29 @@ const labels = {
   eventActionContext: [" ", " sa "],
   joinEvent: ["Join", "Sumali"],
   signInToJoinEvent: ["Sign in to join", "Mag-sign in para sumali"],
+  joinTournament: ["Join tournament", "Sumali sa torneo"],
+  tournamentRegistration: ["Tournament registration", "Pagpaparehistro sa torneo"],
+  tournamentInviteCode: ["Tournament invite code", "Code ng imbitasyon sa torneo"],
+  checkingTournamentInvite: ["Checking tournament invitation…", "Sinusuri ang imbitasyon sa torneo…"],
+  enterValidInvite: ["Enter a valid 12-character tournament invite code.", "Maglagay ng wastong 12-character na code ng imbitasyon sa torneo."],
+  invalidInvite: ["This tournament invite code is invalid.", "Hindi wasto ang code ng imbitasyon sa torneo."],
+  unavailableInvite: ["This tournament invite is unavailable.", "Hindi magamit ang imbitasyon sa torneo."],
+  joinTournamentWaitlist: ["Join waitlist", "Sumali sa waitlist"],
+  registrationAlreadyJoined: ["You’re already registered for {value}.", "Nakarehistro ka na sa {value}."],
+  registrationJoined: ["You joined {value}.", "Nakasali ka na sa {value}."],
+  registrationEnteredBallot: ["You entered the ballot for {value}.", "Nakasali ka sa bunutan para sa {value}."],
+  registrationEnteredWaitlist: ["You joined the waitlist for {value}.", "Nasa waitlist ka na para sa {value}."],
+  registrationViewBallot: ["You entered the ballot for {value}. See your entry on the dashboard.", "Nakasali ka sa bunutan para sa {value}. Tingnan ang iyong entry sa dashboard."],
+  registrationViewWaitlist: ["You’re on the waitlist for {value}. See your entry on the dashboard.", "Nasa waitlist ka na para sa {value}. Tingnan ang iyong entry sa dashboard."],
+  registrationWithAccount: ["Register for {value} with your signed-in account.", "Magparehistro sa {value} gamit ang account na naka-sign in."],
+  registrationClosed: ["Registration is closed.", "Sarado na ang pagpaparehistro."],
+  registrationPaused: ["Registration is paused.", "Pansamantalang sarado ang pagpaparehistro."],
+  registrationBallotFull: ["The ballot has reached its entry limit.", "Puno na ang listahan ng sasali sa bunutan."],
+  registrationBallotOpen: ["Enter the ballot to apply for a spot.", "Sumali sa bunutan para magkaroon ng puwesto."],
+  registrationBallotPending: ["Ballot entries are closed. The draw is pending.", "Sarado na ang pagsali sa bunutan. Hinihintay ang bunutan."],
+  registrationFull: ["This tournament is full.", "Puno na ang torneo."],
+  registrationWaitlistPriority: ["Open spots are reserved for the waitlist.", "Nakalaan sa mga nasa waitlist ang mga bakanteng puwesto."],
+  venueFeeNotice: ["Entry fee: {value} · Pay at the venue.", "Bayad sa pagsali: {value} · Magbayad sa venue."],
   startJourney: ["Start your journey", "Simulan ang iyong journey"],
   back: ["← Back", "← Bumalik"],
   createAccount: ["Create account", "Gumawa ng account"],
@@ -50,8 +73,13 @@ export function currentLanguage() {
   return language;
 }
 
-export function localizedText(key) {
-  return labels[key][language === "fil" ? 1 : 0];
+export function englishText(key) {
+  return labels[key][0];
+}
+
+export function localizedText(key, value) {
+  const text = labels[key][language === "fil" ? 1 : 0];
+  return value === undefined ? text : text.replace("{value}", () => value);
 }
 
 export function setLocalizedText(element, key) {

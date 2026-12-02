@@ -1,3 +1,4 @@
+import { englishText } from "./language.js";
 import {
   auth, db, collection, doc, getDoc, getDocs, onSnapshot, orderBy, query, where, limit, startAfter,
   deleteDoc, runTransaction, serverTimestamp, writeBatch,
@@ -99,14 +100,14 @@ export async function readRegistrationRoster(code) {
   return snapshot.docs.map((row) => ({ ...row.data(), uid: row.id }));
 }
 
-export function registrationUnavailable(registration) {
-  if (!registration?.open) return "Registration is closed.";
-  if (registration.signupPaused) return "Registration is paused.";
+export function registrationUnavailable(registration, text = englishText) {
+  if (!registration?.open) return text("registrationClosed");
+  if (registration.signupPaused) return text("registrationPaused");
   if (registration.ballotPhase === "collecting") return registration.waitlistCount >= MAX_WAITLIST
-    ? "The ballot has reached its entry limit." : "Enter the ballot to apply for a spot.";
-  if (registration.ballotPhase === "closed") return "Ballot entries are closed. The draw is pending.";
-  if (registration.count >= (registration.capacity ?? MAX_PLAYERS)) return "This tournament is full.";
-  if (registration.waitlistCount > 0) return "Open spots are reserved for the waitlist.";
+    ? text("registrationBallotFull") : text("registrationBallotOpen");
+  if (registration.ballotPhase === "closed") return text("registrationBallotPending");
+  if (registration.count >= (registration.capacity ?? MAX_PLAYERS)) return text("registrationFull");
+  if (registration.waitlistCount > 0) return text("registrationWaitlistPriority");
   return "";
 }
 
@@ -390,13 +391,13 @@ export function addAccount(code, playerUid) {
   return register(code, playerUid);
 }
 
-export async function getInviteDetails(rawCode) {
+export async function getInviteDetails(rawCode, text = englishText) {
   const code = normalizeInviteCode(rawCode);
-  if (!code) throw new Error("This tournament invite code is invalid.");
+  if (!code) throw new Error(text("invalidInvite"));
   try {
     const registration = (await getDoc(inviteRef(code))).data();
     if (registration?.inviteOnly) {
-      const unavailable = registrationUnavailable(registration);
+      const unavailable = registrationUnavailable(registration, text);
       const uid = auth.currentUser?.uid;
       const alreadyJoined = Boolean(unavailable && uid && (await getDoc(doc(rosterRef(code), uid))).exists());
       const waitlisted = Boolean(uid && registration.waitlistCount > 0 && (await getDoc(doc(waitlistRef(code), uid))).exists());
@@ -408,7 +409,7 @@ export async function getInviteDetails(rawCode) {
   } catch (error) {
     if (error.code !== "permission-denied") throw error;
   }
-  throw new Error("This tournament invite is unavailable.");
+  throw new Error(text("unavailableInvite"));
 }
 
 export async function joinRegistration(rawCode) {

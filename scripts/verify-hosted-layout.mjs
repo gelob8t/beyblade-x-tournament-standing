@@ -865,6 +865,13 @@ try {
         await modal.getByText("Walang pampublikong event na tugma sa iyong paghahanap.").waitFor();
         await filipinoSearch.fill("manila");
         await filipinoLink.waitFor();
+        await page.evaluate(() => window.openTestPublicEvents(true));
+        await modal.getByRole("button", { name: "Sumali sa Check-in test" }).click();
+        await modal.getByText("Magparehistro sa Check-in test gamit ang account na naka-sign in.").waitFor();
+        const joinButton = modal.getByRole("button", { name: "Sumali sa torneo" });
+        await joinButton.waitFor();
+        assert.equal(await joinButton.locator("xpath=ancestor::form").getAttribute("lang"), "fil");
+        if (width === 390) await modal.getByText(/Bayad sa pagsali: PHP\s+150\.50 · Magbayad sa venue/).waitFor();
         await page.evaluate(async () => {
           const { initLanguage } = await import("/js/language.js");
           localStorage.setItem("bbx-language", "en");
@@ -919,6 +926,26 @@ try {
         await modal.getByRole("button", { name: "Save registration settings" }).click();
         await page.getByRole("heading", { name: "Waitlist", exact: true }).waitFor();
         await page.evaluate(() => window.switchTestAccount("avery"));
+        if (width === 390) {
+          await page.evaluate(async () => {
+            const { initLanguage } = await import("/js/language.js");
+            localStorage.setItem("bbx-language", "fil");
+            initLanguage();
+            window.openTestPublicEvents(true);
+          });
+          await modal.getByRole("button", { name: "Sumali sa Check-in test" }).click();
+          await modal.getByText("Check-in test · Puno na ang torneo.").waitFor();
+          await modal.getByRole("button", { name: "Sumali sa waitlist", exact: true }).click();
+          await modal.getByText("Nasa waitlist ka na para sa Check-in test.", { exact: true }).waitFor();
+          await page.evaluate(async () => {
+            const { initLanguage } = await import("/js/language.js");
+            localStorage.setItem("bbx-language", "en");
+            initLanguage();
+            window.openTestWaitlists();
+          });
+          await modal.getByRole("button", { name: "Leave waitlist" }).click();
+          await modal.getByText("You have no waitlist or ballot entries.").waitFor();
+        }
         const joinWaitlist = async () => {
           await page.evaluate(() => window.openTestPublicEvents(true));
           await modal.getByRole("button", { name: "Join Check-in test" }).click();
