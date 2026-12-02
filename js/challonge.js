@@ -6,6 +6,8 @@
 // Community/org tournaments (played at https://<sub>.challonge.com/<slug>)
 // are addressed via the API as "<sub>-<slug>".
 
+import { englishText } from "./language.js";
+
 /** Parse a pasted Challonge URL or bare slug into the API tournament id. */
 export function parseChallongeInput(input) {
   const s = String(input || "").trim();
@@ -26,13 +28,13 @@ export function parseChallongeInput(input) {
   return slugPart;
 }
 
-export function challongeBracketLink(input) {
+export function challongeBracketLink(input, text = englishText) {
   let url;
   try { url = new URL(String(input ?? "").trim()); } catch { /* handled below */ }
   if (!url || !["http:", "https:"].includes(url.protocol) || url.port || url.username || url.password
     || !/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)?challonge\.com$/.test(url.hostname)
     || !/^\/[A-Za-z0-9_-]{1,150}\/?$/.test(url.pathname)) {
-    throw new Error("Enter a Challonge bracket URL, such as https://challonge.com/my-event.");
+    throw new Error(text("challongeInvalidLink"));
   }
   const host = url.hostname === "www.challonge.com" ? "challonge.com" : url.hostname;
   return `https://${host}${url.pathname.replace(/\/$/, "")}`;

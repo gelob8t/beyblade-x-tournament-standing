@@ -505,28 +505,36 @@ try {
       await hosted.getByRole("button", { name: "Open", exact: true }).click();
       await page.getByRole("heading", { name: "Championship", level: 1 }).waitFor();
       if (width === 390) {
-        await page.getByRole("button", { name: "Challonge handoff" }).click();
-        const roster = modal.getByRole("textbox", { name: "Roster for bulk entry" });
-        await modal.getByRole("button", { name: "Copy display names" }).waitFor();
+        const setHandoffLanguage = (value) => page.evaluate(async (locale) => {
+          const { initLanguage } = await import("/js/language.js");
+          localStorage.setItem("bbx-language", locale);
+          initLanguage();
+        }, value);
+        await setHandoffLanguage("fil");
+        await page.getByRole("button", { name: "Ihanda para sa Challonge" }).click();
+        const roster = modal.getByRole("textbox", { name: "Roster para sa sabayang pagdagdag" });
+        await modal.getByRole("button", { name: "Kopyahin ang mga display name" }).waitFor();
         assert.deepEqual((await roster.inputValue()).split("\n"), names);
-        const link = modal.getByRole("textbox", { name: "Challonge bracket URL" });
-        const save = modal.getByRole("button", { name: "Save bracket link" });
+        await modal.getByText(/Suriin ang mga pangalan/).waitFor();
+        const link = modal.getByRole("textbox", { name: "URL ng bracket sa Challonge" });
+        const save = modal.getByRole("button", { name: "I-save ang link ng bracket" });
         await link.fill("https://challonge.com.example/fake");
         await save.click();
-        await modal.getByText(/Enter a Challonge bracket URL/).waitFor();
+        await modal.getByText(/Maglagay ng URL ng bracket sa Challonge/).waitFor();
         await link.fill("https://arcade.challonge.com/spring_open?example=discard");
         await save.click();
-        await modal.getByText("Bracket link saved.").waitFor();
-        const bracketLink = modal.getByRole("link", { name: "Open Challonge bracket" });
+        await modal.getByText("Na-save na ang link ng bracket.").waitFor();
+        const bracketLink = modal.getByRole("link", { name: "Buksan ang bracket sa Challonge" });
         assert.equal(await bracketLink.getAttribute("href"), "https://arcade.challonge.com/spring_open");
         await page.evaluate(() => window.closeTestModal());
-        await page.getByRole("button", { name: "Challonge handoff" }).click();
+        await page.getByRole("button", { name: "Ihanda para sa Challonge" }).click();
         assert.equal(await link.inputValue(), "https://arcade.challonge.com/spring_open");
         await link.fill("");
         await save.click();
-        await modal.getByText("Bracket link removed.").waitFor();
+        await modal.getByText("Naalis na ang link ng bracket.").waitFor();
         assert.equal(await bracketLink.isVisible(), false);
         await page.evaluate(() => window.closeTestModal());
+        await setHandoffLanguage("en");
       }
       const venue = page.getByRole("link", { name: "Open venue display" });
       assert.equal(await venue.getAttribute("href"), "?venue=open");
