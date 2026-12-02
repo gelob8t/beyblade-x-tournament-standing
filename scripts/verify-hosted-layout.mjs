@@ -666,6 +666,19 @@ try {
       await audit.getByRole("heading", { name: "Match returned to the queue", exact: true }).waitFor();
       await audit.getByRole("heading", { name: "Automatic match calls enabled", exact: true }).waitFor();
       assert.ok(await audit.getByRole("heading", { name: "Match called", exact: true }).count() > 1);
+      const auditFilter = modal.getByRole("combobox", { name: "Filter loaded activity" });
+      await auditFilter.selectOption("judge-assigned");
+      await audit.getByRole("heading", { name: "Judge assigned", exact: true }).waitFor();
+      assert.equal(await audit.getByRole("heading", { name: "Match called", exact: true }).count(), 0);
+      const absentAction = await auditFilter.evaluate((select) => {
+        const loaded = new Set([...select.closest(".entry-form").querySelectorAll("[data-entries] article")].map((card) => card.dataset.action));
+        return [...select.options].find((option) => option.value && !loaded.has(option.value)).value;
+      });
+      await auditFilter.selectOption(absentAction);
+      await modal.getByText("No loaded activity matches this filter.").waitFor();
+      assert.equal(await audit.count(), 0);
+      await auditFilter.selectOption("");
+      assert.ok(await audit.getByRole("heading", { name: "Match called", exact: true }).count() > 1);
       await page.evaluate(() => window.closeTestModal());
       await page.getByRole("button", { name: "Tournament analytics", exact: true }).click();
       await modal.getByRole("heading", { name: "Event summary" }).waitFor();
