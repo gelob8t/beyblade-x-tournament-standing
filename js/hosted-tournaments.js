@@ -761,7 +761,9 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
   setLocalizedText(paymentButton, "hostEntryFees");
   paymentButton.onclick = () => openEntryFeeManager(modal, code);
   main.querySelector("[data-audit-log]").onclick = () => openTournamentAudit(modal, auth.currentUser?.uid, event.id);
-  main.querySelector("[data-challonge]").onclick = () => openChallongeHandoff(modal, auth.currentUser?.uid, event);
+  const challongeButton = main.querySelector("[data-challonge]");
+  setLocalizedText(challongeButton, "challongeHandoff");
+  challongeButton.onclick = () => openChallongeHandoff(modal, auth.currentUser?.uid, event);
   if (event.inviteOnly) {
     const link = new URL(location.pathname, location.origin);
     link.searchParams.set("tournament", code);
@@ -1471,7 +1473,9 @@ function renderEvent(main, event, { back, editStadiums, editGuests, showStats, s
   main.querySelector("[data-tournament-stats]").onclick = showStats;
   main.querySelector("[data-tournament-analytics]").onclick = showAnalytics;
   main.querySelector("[data-audit-log]").onclick = showAudit;
-  main.querySelector("[data-challonge]").onclick = openChallonge;
+  const challongeButton = main.querySelector("[data-challonge]");
+  setLocalizedText(challongeButton, "challongeHandoff");
+  challongeButton.onclick = openChallonge;
   const recordsButton = main.querySelector("[data-publish-records]");
   if (recordsButton) recordsButton.onclick = async () => {
     recordsButton.disabled = true;
@@ -1689,18 +1693,19 @@ function openChallongeHandoff(modal, owner, event) {
   if (!owner) return;
   const body = document.createElement("div");
   body.className = "entry-form";
+  body.lang = currentLanguage();
   body.innerHTML = `
     <form class="entry-form">
-      <label class="field"><span>Challonge bracket URL</span><input name="link" type="url" maxlength="250" autocomplete="off" placeholder="https://challonge.com/my-event"></label>
+      <label class="field"><span>${localizedText("challongeBracketUrl")}</span><input name="link" type="url" maxlength="250" autocomplete="off" placeholder="https://challonge.com/my-event"></label>
       <div class="form-actions">
-        <button class="btn btn-primary">Save bracket link</button>
-        <a class="btn btn-ghost" data-bracket target="_blank" rel="noopener noreferrer" hidden>Open Challonge bracket</a>
+        <button class="btn btn-primary">${localizedText("challongeSaveLink")}</button>
+        <a class="btn btn-ghost" data-bracket target="_blank" rel="noopener noreferrer" hidden>${localizedText("challongeOpenBracket")}</a>
       </div>
       <p class="muted" role="status"></p>
     </form>
-    <label class="field"><span>Roster for bulk entry</span><textarea rows="6" readonly></textarea></label>
-    <p class="muted" data-roster-status role="status">Loading roster…</p>
-    <div class="form-actions"><button type="button" class="btn btn-ghost" data-copy-roster disabled>Copy display names</button></div>`;
+    <label class="field"><span>${localizedText("challongeBulkRoster")}</span><textarea rows="6" readonly></textarea></label>
+    <p class="muted" data-roster-status role="status">${localizedText("challongeLoadingRoster")}</p>
+    <div class="form-actions"><button type="button" class="btn btn-ghost" data-copy-roster disabled>${localizedText("challongeCopyNames")}</button></div>`;
   const form = body.querySelector("form");
   const field = form.elements.link;
   const link = body.querySelector("[data-bracket]");
@@ -1726,34 +1731,34 @@ function openChallongeHandoff(modal, owner, event) {
     button.disabled = true;
     status.textContent = "";
     try {
-      if (auth.currentUser?.uid !== owner) throw new Error("Sign in again to edit the bracket link.");
-      const value = field.value.trim() ? challongeBracketLink(field.value) : null;
+      if (auth.currentUser?.uid !== owner) throw new Error(localizedText("challongeSignInAgain"));
+      const value = field.value.trim() ? challongeBracketLink(field.value, localizedText) : null;
       const ref = doc(db, "users", owner, HOSTED_COLLECTION, event.id);
       await runTransaction(db, async (transaction) => {
         const current = (await transaction.get(ref)).data();
-        if (!current) throw new Error("Tournament unavailable.");
-        if ((current.challongeUrl ?? null) !== saved) throw new Error("The bracket link changed. Reopen this window.");
+        if (!current) throw new Error(localizedText("challongeTournamentUnavailable"));
+        if ((current.challongeUrl ?? null) !== saved) throw new Error(localizedText("challongeLinkChanged"));
         transaction.update(ref, { challongeUrl: value });
       });
       saved = value;
       field.value = saved ?? "";
       showLink();
-      status.textContent = saved ? "Bracket link saved." : "Bracket link removed.";
+      status.textContent = saved ? localizedText("challongeLinkSaved") : localizedText("challongeLinkRemoved");
     } catch (error) {
-      status.textContent = error.message || "Could not save the bracket link.";
+      status.textContent = error.message || localizedText("challongeSaveFailed");
     } finally { button.disabled = false; }
   };
   copy.onclick = async () => {
     try {
       await navigator.clipboard.writeText(roster.value);
-      rosterStatus.textContent = "Display names copied.";
+      rosterStatus.textContent = localizedText("challongeNamesCopied");
     } catch {
       roster.focus();
       roster.select();
-      rosterStatus.textContent = "Display names selected. Copy them to your clipboard.";
+      rosterStatus.textContent = localizedText("challongeNamesSelected");
     }
   };
-  modal.open("Challonge handoff", body);
+  modal.open(localizedText("challongeHandoff"), body);
   const names = event.draft ? readRegistrationRoster(event.registrationCode)
     .then((rows) => registeredPlayerNames(event.names, rows)) : Promise.resolve(event.players);
   names.then((players) => {
@@ -1761,9 +1766,9 @@ function openChallongeHandoff(modal, owner, event) {
     roster.value = challongeRosterText(players);
     copy.disabled = !roster.value;
     rosterStatus.textContent = roster.value
-      ? "Review the names, then paste them into Challonge’s Participants → Bulk Add using Display Name."
-      : "No confirmed players to copy yet.";
-  }).catch(() => { rosterStatus.textContent = "Could not load the roster."; });
+      ? localizedText("challongeBulkInstructions")
+      : localizedText("challongeNoNames");
+  }).catch(() => { rosterStatus.textContent = localizedText("challongeRosterFailed"); });
 }
 
 function openTournamentAnalytics(owner, event, modal) {
