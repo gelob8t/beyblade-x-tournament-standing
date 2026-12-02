@@ -909,10 +909,24 @@ try {
         await field.fill(passCode.toLowerCase());
         await checkIn.click();
         await page.getByText("Casey is already checked in.", { exact: true }).waitFor();
-        await row.uncheck();
+        const rosterSearch = page.getByRole("searchbox", { name: "Find a player on the roster" });
+        const attendanceFilter = page.getByRole("combobox", { name: "Check-in status" });
+        await rosterSearch.fill("unknown blader");
+        await page.getByText("No players match these filters.").waitFor();
+        await rosterSearch.fill("cAs");
+        await attendanceFilter.selectOption("present");
+        assert.equal(await row.isChecked(), true);
+        await row.click();
+        await row.waitFor({ state: "hidden" });
+        await attendanceFilter.selectOption("pending");
+        assert.equal(await row.isChecked(), false);
         await field.fill(passCode);
         await checkIn.click();
         await page.getByText("Casey checked in.", { exact: true }).waitFor();
+        await row.waitFor({ state: "hidden" });
+        await attendanceFilter.selectOption("");
+        await rosterSearch.clear();
+        assert.equal(await row.isChecked(), true);
         await page.evaluate(() => {
           window.switchTestAccount("casey", "registration");
           window.openTestPass();
