@@ -1,3 +1,4 @@
+import { currentLanguage, localizedText } from "./language.js";
 import {
   auth, db, collection, doc, getDoc, getDocs, onSnapshot, orderBy, query, runTransaction, serverTimestamp,
 } from "./firebase.js";
@@ -527,13 +528,14 @@ function openSetup(modal, toast, onCreate) {
 export function openJoinTournament(modal, inviteCode = "") {
   const form = document.createElement("form");
   form.className = "entry-form";
+  form.lang = currentLanguage();
   form.innerHTML = `
-    ${inviteCode ? '<p data-invite-name>Checking tournament invitation…</p><p class="muted" data-fee hidden></p>' : `
-      <label class="field"><span>Tournament invite code</span>
+    ${inviteCode ? `<p data-invite-name>${localizedText("checkingTournamentInvite")}</p><p class="muted" data-fee hidden></p>` : `
+      <label class="field"><span>${localizedText("tournamentInviteCode")}</span>
         <input name="code" maxlength="12" required autocomplete="off" autocapitalize="characters">
       </label>`}
     <p role="alert" class="muted" data-error hidden></p>
-    <div class="form-actions"><button class="btn btn-primary">Join tournament</button></div>`;
+    <div class="form-actions"><button class="btn btn-primary">${localizedText("joinTournament")}</button></div>`;
   let queue = "";
   form.onsubmit = async (e) => {
     e.preventDefault();
@@ -545,7 +547,11 @@ export function openJoinTournament(modal, inviteCode = "") {
       const code = inviteCode || form.elements.code.value;
       if (!inviteCode) {
         const normalized = normalizeInviteCode(code);
-        if (!normalized) throw new Error("Enter a valid 12-character tournament invite code.");
+        if (!normalized) {
+          error.textContent = localizedText("enterValidInvite");
+          error.hidden = false;
+          return;
+        }
         openJoinTournament(modal, normalized);
         return;
       }
@@ -559,10 +565,12 @@ export function openJoinTournament(modal, inviteCode = "") {
       }
       if (!form.isConnected || form.closest("[hidden]")) return;
       const message = document.createElement("p");
-      message.textContent = queue === "ballot" ? `You entered the ballot for ${result.name}.`
-        : queue === "waitlist" ? `You joined the waitlist for ${result.name}.`
-        : result.joined ? `You joined ${result.name}.` : `You’re already registered for ${result.name}.`;
-      modal.open("Tournament registration", message);
+      message.lang = form.lang;
+      const resultLabel = queue === "ballot" ? "registrationEnteredBallot"
+        : queue === "waitlist" ? "registrationEnteredWaitlist"
+        : result.joined ? "registrationJoined" : "registrationAlreadyJoined";
+      message.textContent = localizedText(resultLabel, result.name);
+      modal.open(localizedText("tournamentRegistration"), message);
     } catch (err) {
       error.textContent = err.message;
       error.hidden = false;
@@ -570,23 +578,22 @@ export function openJoinTournament(modal, inviteCode = "") {
       button.disabled = false;
     }
   };
-  modal.open("Join tournament", form);
+  modal.open(localizedText("joinTournament"), form);
   if (inviteCode) {
     const button = form.querySelector("button");
     const description = form.querySelector("[data-invite-name]");
     button.disabled = true;
-    getInviteDetails(inviteCode).then(async ({ name, unavailable, alreadyJoined, waitlisted, canWaitlist, ballotPhase }) => {
+    getInviteDetails(inviteCode, localizedText).then(async ({ name, unavailable, alreadyJoined, waitlisted, canWaitlist, ballotPhase }) => {
       const fee = form.querySelector("[data-fee]");
       fee.textContent = await entryFeeNotice(normalizeInviteCode(inviteCode));
       fee.hidden = !fee.textContent;
       const ballot = ballotPhase === "collecting";
       queue = canWaitlist && !alreadyJoined ? (ballot ? "ballot" : "waitlist") : "";
-      description.textContent = alreadyJoined ? `You’re already registered for ${name}.`
-        : waitlisted ? (ballotPhase ? `You entered the ballot for ${name}. See your entry on the dashboard.`
-          : `You’re on the waitlist for ${name}. See your entry on the dashboard.`)
+      description.textContent = alreadyJoined ? localizedText("registrationAlreadyJoined", name)
+        : waitlisted ? localizedText(ballotPhase ? "registrationViewBallot" : "registrationViewWaitlist", name)
         : unavailable ? `${name} · ${unavailable}`
-        : `Register for ${name} with your signed-in account.`;
-      if (queue) button.textContent = ballot ? "Enter ballot" : "Join waitlist";
+        : localizedText("registrationWithAccount", name);
+      if (queue) button.textContent = localizedText(ballot ? "enterEventBallot" : "joinTournamentWaitlist");
       button.disabled = waitlisted || Boolean(unavailable && !alreadyJoined && !queue);
     }).catch((err) => {
       description.textContent = err.message;
