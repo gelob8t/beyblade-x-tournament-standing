@@ -1,4 +1,4 @@
-import { initLanguage, setLocalizedText } from "./language.js";
+import { initLanguage, localizeLabels, setLocalizedText } from "./language.js";
 import {
   isConfigured,
   auth,
@@ -1083,12 +1083,13 @@ function mountDashboardEvents(panel) {
     if (ready.size < subscriptions.size) return;
     const joined = [...events.values()].filter(({ open }) => open);
     panel.innerHTML = joined.length ? `<div class="card-list">${joined.map(({ name, code, signupPaused }) => `
-      <article class="card check-in-event"><div class="card-main"><h3>${esc(name)}</h3><p class="muted">${signupPaused ? "Registration paused" : "Registration open"}</p></div>
+      <article class="card check-in-event"><div class="card-main"><h3>${esc(name)}</h3><p class="muted" data-i18n="${signupPaused ? "eventRegistrationPaused" : "eventRegistrationOpen"}"></p></div>
         <div class="head-actions check-in-actions">
-          <button type="button" class="btn btn-ghost btn-sm" data-event-lineup="${esc(code)}">View lineup</button>
-          <button type="button" class="btn btn-ghost btn-sm" data-event-pass="${esc(code)}">Check-in pass</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-event-lineup="${esc(code)}" data-i18n="viewEventLineup"></button>
+          <button type="button" class="btn btn-ghost btn-sm" data-event-pass="${esc(code)}" data-i18n="checkInPass"></button>
         </div></article>
-    `).join("")}</div>` : '<p class="muted">No upcoming joined events.</p>';
+    `).join("")}</div>` : '<p class="muted" data-i18n="noUpcomingJoinedEvents"></p>';
+    localizeLabels(panel);
     for (const button of panel.querySelectorAll("[data-event-pass]")) {
       button.onclick = () => openPlayerCheckInPass(modal, button.dataset.eventPass);
     }
@@ -1125,7 +1126,10 @@ function mountDashboardEvents(panel) {
       }));
     }
     paint();
-  }, () => { panel.innerHTML = '<p class="muted" role="alert">Could not load joined events.</p>'; });
+  }, () => {
+    panel.innerHTML = '<p class="muted" role="alert" data-i18n="joinedEventsLoadFailed"></p>';
+    localizeLabels(panel);
+  });
   return () => {
     stopEntries();
     for (const stop of subscriptions.values()) stop();
@@ -1195,8 +1199,8 @@ function renderDashboard(main) {
         <div class="form-actions"><button type="button" class="btn btn-ghost btn-sm" id="match-alert-toggle">Turn on match alerts</button></div>
         <p class="muted small" id="match-alert-status" role="status"></p>
       </section>
-      <section class="panel"><h2>Upcoming joined events</h2><div id="dashboard-upcoming-events">
-        <p class="muted" role="status">Loading joined events…</p></div>
+      <section class="panel"><h2 data-i18n="upcomingJoinedEvents"></h2><div id="dashboard-upcoming-events">
+        <p class="muted" role="status" data-i18n="loadingJoinedEvents"></p></div>
         <div class="form-actions">
           <button type="button" class="btn btn-ghost btn-sm" id="dashboard-waitlists">My waitlists and ballots</button>
           <button type="button" class="btn btn-ghost btn-sm" id="dashboard-hosted-records">Hosted tournament records</button>
@@ -1229,6 +1233,7 @@ function renderDashboard(main) {
 
   updateDashboardCalls();
   bindMatchAlertControls($("#match-alert-toggle", main), $("#match-alert-status", main), auth.currentUser.uid);
+  localizeLabels(main);
   stopDashboardEvents = mountDashboardEvents($("#dashboard-upcoming-events", main));
   $("#dashboard-waitlists", main).onclick = () => openMyWaitlists(modal);
   $("#dashboard-hosted-records", main).onclick = () => openHostedPlayerRecords(modal);

@@ -528,13 +528,13 @@ export function normalizeCheckInPass(value) {
   return /^[A-HJ-NP-Z2-9]{16}$/.test(pass) ? pass : "";
 }
 
-export async function getMyCheckInPass(code) {
+export async function getMyCheckInPass(code, text = englishText) {
   const { uid } = signedInUser();
   const ref = doc(rosterRef(code), uid);
   return runTransaction(db, async (transaction) => {
     const [lobby, player] = await Promise.all([transaction.get(inviteRef(code)), transaction.get(ref)]);
-    if (!player.exists()) throw new Error("Tournament registration unavailable.");
-    if (!lobby.data()?.open) throw new Error("Check-in is closed.");
+    if (!player.exists()) throw new Error(text("checkInRegistrationUnavailable"));
+    if (!lobby.data()?.open) throw new Error(text("checkInClosed"));
     if (player.data().checkedInAt) return { checkedIn: true };
 
     const { checkInPass: existing, name } = player.data();

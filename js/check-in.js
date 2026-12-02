@@ -1,3 +1,4 @@
+import { currentLanguage, localizedText } from "./language.js";
 import {
   changeCheckInStaff, checkInWithPass, findBladers, getMyCheckInPass, listMyCheckInAssignments,
   normalizeCheckInPass, staffCheckInWithPass, watchCheckInStaff,
@@ -8,22 +9,23 @@ const QR_PREFIX = "BBX-CHECK-IN:";
 export function openPlayerCheckInPass(modal, code) {
   const body = document.createElement("div");
   body.className = "entry-form";
+  body.lang = currentLanguage();
   body.innerHTML = `
-    <p class="muted" data-status role="status">Loading your check-in pass…</p>
-    <img class="check-in-qr" data-qr alt="Your tournament check-in QR code" hidden>
-    <label class="field" hidden><span>Check-in code</span><input data-pass readonly></label>`;
+    <p class="muted" data-status role="status">${localizedText("loadingCheckInPass")}</p>
+    <img class="check-in-qr" data-qr alt="${localizedText("playerCheckInQr")}" hidden>
+    <label class="field" hidden><span>${localizedText("playerCheckInCode")}</span><input data-pass readonly></label>`;
   const status = body.querySelector("[data-status]");
-  modal.open("Tournament check-in pass", body);
-  getMyCheckInPass(code).then(async ({ pass, checkedIn }) => {
+  modal.open(localizedText("tournamentCheckInPass"), body);
+  getMyCheckInPass(code, localizedText).then(async ({ pass, checkedIn }) => {
     if (checkedIn) {
-      status.textContent = "You’re checked in.";
+      status.textContent = localizedText("playerCheckedIn");
       return;
     }
     const field = body.querySelector("[data-pass]");
     field.value = pass;
     field.closest("label").hidden = false;
     field.onclick = () => field.select();
-    status.textContent = "Show this pass at the check-in desk.";
+    status.textContent = localizedText("showCheckInPass");
     try {
       const { default: qrCode } = await import("./vendor/qrcode-generator.mjs");
       const qr = qrCode(0, "M");
@@ -33,10 +35,10 @@ export function openPlayerCheckInPass(modal, code) {
       image.src = qr.createDataURL(7, 28);
       image.hidden = false;
     } catch {
-      status.textContent = "Show the check-in code at the desk.";
+      status.textContent = localizedText("showCheckInCode");
     }
   }).catch((error) => {
-    status.textContent = error.message || "Could not load your check-in pass.";
+    status.textContent = error.message || localizedText("checkInPassLoadFailed");
   });
 }
 

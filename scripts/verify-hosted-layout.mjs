@@ -746,7 +746,23 @@ try {
         const passCode = await modal.getByRole("textbox", { name: "Check-in code" }).inputValue();
         assert.match(passCode, /^[A-HJ-NP-Z2-9]{16}$/);
         const qr = await image.getAttribute("src");
-        await page.evaluate(() => {
+        await page.evaluate(async () => {
+          const { initLanguage } = await import("/js/language.js");
+          localStorage.setItem("bbx-language", "fil");
+          initLanguage();
+          window.openTestPass();
+        });
+        const filipinoQr = modal.getByRole("img", { name: "Ang iyong QR code para sa check-in sa torneo" });
+        await filipinoQr.waitFor();
+        await modal.getByText("Ipakita ang pass na ito sa check-in desk.").waitFor();
+        const filipinoCode = modal.getByRole("textbox", { name: "Code para sa check-in" });
+        assert.equal(await filipinoCode.inputValue(), passCode);
+        assert.equal(await filipinoQr.getAttribute("src"), qr);
+        assert.equal(await filipinoQr.locator("..").getAttribute("lang"), "fil");
+        await page.evaluate(async () => {
+          const { initLanguage } = await import("/js/language.js");
+          localStorage.setItem("bbx-language", "en");
+          initLanguage();
           document.querySelector("#modal").replaceChildren();
           window.switchTestAccount("host", "registration");
         });
@@ -798,7 +814,21 @@ try {
           window.openTestPass();
         });
         await modal.getByText("You’re checked in.", { exact: true }).waitFor();
-        console.log("QR scan, typed code, duplicate handling, and player status passed.");
+        await page.evaluate(async () => {
+          const { initLanguage } = await import("/js/language.js");
+          localStorage.setItem("bbx-language", "fil");
+          initLanguage();
+          window.openTestPass();
+        });
+        await modal.getByText("Nakapag-check in ka na.", { exact: true }).waitFor();
+        assert.equal(await filipinoQr.count(), 0);
+        assert.equal(await filipinoCode.count(), 0);
+        await page.evaluate(async () => {
+          const { initLanguage } = await import("/js/language.js");
+          localStorage.setItem("bbx-language", "en");
+          initLanguage();
+        });
+        console.log("QR scan, typed code, duplicate handling, and player status in English and Filipino passed.");
 
         await page.evaluate(() => {
           window.closeTestModal();
