@@ -84,7 +84,9 @@ const modal = {
   open(title, bodyNode, cleanup = null) {
     modal.cleanup?.();
     modal.cleanup = cleanup;
-    $("#modal-title").textContent = title;
+    const heading = $("#modal-title");
+    heading.textContent = title;
+    heading.lang = bodyNode.lang || "en";
     const body = $("#modal-body");
     body.innerHTML = "";
     body.append(bodyNode);
@@ -1975,7 +1977,9 @@ function renderTournaments(main) {
     (code, name) => openOwnPayment(modal, code, name)
   );
   stopTournamentLists = () => { stopHosted(); stopJoined(); };
-  $("#find-public-events", main).onclick = () => openPublicEvents(modal, (code) => openJoinTournament(modal, code));
+  const findEvents = $("#find-public-events", main);
+  setLocalizedText(findEvents, "findEvents");
+  findEvents.onclick = () => openPublicEvents(modal, (code) => openJoinTournament(modal, code));
   $("#add-tournament").addEventListener("click", () => tournamentForm());
   $("#import-challonge").addEventListener("click", () => challongeImport());
   $$("[data-edit]", main).forEach((b) =>
