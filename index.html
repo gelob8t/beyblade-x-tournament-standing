@@ -36,7 +36,7 @@
         <span class="brand-x brand-x--sm">X</span>
         <strong>BEYBLADE X<span class="brand-sub">JOURNEY</span></strong>
       </div>
-      <button class="btn btn-ghost btn-sm" data-auth="signin">Sign in</button>
+      <button class="btn btn-ghost btn-sm" data-auth="signin" data-i18n="signIn">Sign in</button>
     </header>
 
     <div class="landing-hero">
@@ -44,10 +44,17 @@
       <h1>Your Beyblade X career, tracked.</h1>
       <p class="landing-sub">Every tournament, every match, every combo — plus teams, friends, deep stats and a community-rated meta. Free, and it runs on your own Firebase.</p>
       <div class="landing-cta">
-        <button class="btn btn-primary" data-auth="signup">Get started — free</button>
-        <button class="btn btn-ghost" data-auth="signin">I have an account</button>
-        <button type="button" class="btn btn-ghost" id="landing-public-events">Find public events</button>
+        <button class="btn btn-primary" data-auth="signup" data-i18n="getStarted">Get started — free</button>
+        <button class="btn btn-ghost" data-auth="signin" data-i18n="haveAccount">I have an account</button>
+        <button type="button" class="btn btn-ghost" id="landing-public-events" data-i18n="findEvents">Find public events</button>
       </div>
+      <label class="language-picker">
+        <span data-i18n="language">Language</span>
+        <select data-language-picker>
+          <option value="en" lang="en">English</option>
+          <option value="fil" lang="fil">Filipino</option>
+        </select>
+      </label>
       <p class="muted small">Installable on your phone · works offline · your data stays in your project</p>
     </div>
 
@@ -68,7 +75,7 @@
     </div>
 
     <div class="landing-foot">
-      <button class="btn btn-primary" data-auth="signup">Start your journey</button>
+      <button class="btn btn-primary" data-auth="signup" data-i18n="startJourney">Start your journey</button>
       <p class="muted small">No app store needed. <a href="https://github.com/gelob8t/beyblade-x-tournament-standing" target="_blank" rel="noopener">Source on GitHub</a>.</p>
     </div>
   </section>
@@ -76,23 +83,23 @@
   <!-- ===================== AUTH VIEW ===================== -->
   <section id="auth-view" class="auth-view" hidden>
     <div class="auth-card">
-      <button class="btn-link" id="auth-back" type="button">&larr; Back</button>
+      <button class="btn-link" id="auth-back" type="button" data-i18n="back">&larr; Back</button>
       <div class="brand">
         <span class="brand-x">X</span>
         <div>
           <h1>Beyblade X Journey</h1>
-          <p class="tagline">Record every tournament, every match, every combo.</p>
+          <p class="tagline" data-i18n="recordTagline">Record every tournament, every match, every combo.</p>
         </div>
       </div>
 
       <div class="auth-tabs">
-        <button class="auth-tab is-active" data-mode="signin">Sign in</button>
-        <button class="auth-tab" data-mode="signup">Create account</button>
+        <button class="auth-tab is-active" data-mode="signin" data-i18n="signIn">Sign in</button>
+        <button class="auth-tab" data-mode="signup" data-i18n="createAccount">Create account</button>
       </div>
 
       <form id="auth-form" class="auth-form" autocomplete="on">
         <label class="field" id="field-name" hidden>
-          <span>Blader name</span>
+          <span data-i18n="bladerName">Blader name</span>
           <input type="text" id="auth-name" placeholder="e.g. Bird" maxlength="40" />
         </label>
         <label class="field">
@@ -100,14 +107,24 @@
           <input type="email" id="auth-email" required autocomplete="email" />
         </label>
         <label class="field">
-          <span>Password</span>
+          <span data-i18n="password">Password</span>
           <input type="password" id="auth-password" required minlength="6" autocomplete="current-password" />
         </label>
         <p id="auth-error" class="form-error" role="alert" hidden></p>
-        <button type="submit" id="auth-submit" class="btn btn-primary btn-block">Sign in</button>
-        <button type="button" id="auth-reset" class="btn-link">Forgot password?</button>
+        <button type="submit" id="auth-submit" class="btn btn-primary btn-block">
+          <span class="btn-spinner" aria-hidden="true" hidden></span>
+          <span id="auth-submit-label" data-i18n="signIn">Sign in</span>
+        </button>
+        <button type="button" id="auth-reset" class="btn-link" data-i18n="forgotPassword">Forgot password?</button>
       </form>
 
+      <label class="language-picker">
+        <span data-i18n="language">Language</span>
+        <select data-language-picker>
+          <option value="en" lang="en">English</option>
+          <option value="fil" lang="fil">Filipino</option>
+        </select>
+      </label>
       <p id="config-warning" class="config-warning" hidden>
         ⚠️ Firebase is not configured yet. Edit <code>firebase-config.js</code> — see the README.
       </p>
@@ -122,16 +139,16 @@
         <strong>BEYBLADE X<span class="brand-sub">JOURNEY</span></strong>
       </div>
       <nav class="tabs" id="tabs">
-        <button class="tab is-active" data-view="dashboard">Dashboard</button>
-        <button class="tab" data-view="tournaments">Tournaments</button>
-        <button class="tab" data-view="hosted">Host Tournaments</button>
-        <button class="tab" data-view="matches">Matches</button>
-        <button class="tab" data-view="collection">Collection</button>
-        <button class="tab" data-view="decks">Decks</button>
+        <button class="tab is-active" data-view="dashboard" data-i18n="dashboard">Dashboard</button>
+        <button class="tab" data-view="tournaments" data-i18n="tournaments">Tournaments</button>
+        <button class="tab" data-view="hosted" data-i18n="hostTournaments">Host Tournaments</button>
+        <button class="tab" data-view="matches" data-i18n="matches">Matches</button>
+        <button class="tab" data-view="collection" data-i18n="collection">Collection</button>
+        <button class="tab" data-view="decks" data-i18n="decks">Decks</button>
         <button class="tab" data-view="meta">Meta</button>
-        <button class="tab" data-view="stats">Stats</button>
-        <button class="tab" data-view="team">Team</button>
-        <button class="tab" data-view="friends">Friends</button>
+        <button class="tab" data-view="stats" data-i18n="stats">Stats</button>
+        <button class="tab" data-view="team" data-i18n="team">Team</button>
+        <button class="tab" data-view="friends" data-i18n="friends">Friends</button>
       </nav>
       <div class="topbar-user">
         <button id="profile-btn" class="profile-btn" aria-haspopup="true" aria-expanded="false">
@@ -148,13 +165,20 @@
             </div>
           </div>
           <div class="profile-menu-list">
-            <button data-act="edit">Edit profile</button>
-            <button data-act="export">Export my data</button>
-            <button data-act="import">Import / restore</button>
-            <button data-act="reset">Send password reset</button>
+            <button data-act="edit" data-i18n="editProfile">Edit profile</button>
+            <button data-act="export" data-i18n="exportData">Export my data</button>
+            <button data-act="import" data-i18n="importData">Import / restore</button>
+            <button data-act="reset" data-i18n="sendReset">Send password reset</button>
           </div>
+          <label class="language-picker">
+            <span data-i18n="language">Language</span>
+            <select data-language-picker>
+              <option value="en" lang="en">English</option>
+              <option value="fil" lang="fil">Filipino</option>
+            </select>
+          </label>
           <div class="profile-menu-foot">
-            <button data-act="signout" class="danger">Sign out</button>
+            <button data-act="signout" class="danger" data-i18n="signOut">Sign out</button>
           </div>
         </div>
       </div>

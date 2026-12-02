@@ -1,3 +1,4 @@
+import { initLanguage, setLocalizedText } from "./language.js";
 import {
   isConfigured,
   auth,
@@ -523,6 +524,15 @@ function fileToAvatarDataUrl(file, size = 256) {
 // ---------------------------------------------------------------------------
 let authMode = "signin";
 
+function updateAuthSubmit() {
+  const btn = $("#auth-submit");
+  const pending = btn.classList.contains("is-loading");
+  btn.querySelector(".btn-spinner").hidden = !pending;
+  const label = $("#auth-submit-label");
+  if (pending) setLocalizedText(label, authMode === "signup" ? "creatingAccount" : "signingIn");
+  else setLocalizedText(label, authMode === "signup" ? "createAccount" : "signIn");
+}
+
 function initAuthUi() {
   if (!isConfigured) {
     $("#config-warning").hidden = false;
@@ -533,7 +543,7 @@ function initAuthUi() {
       authMode = t.dataset.mode;
       $$(".auth-tab").forEach((x) => x.classList.toggle("is-active", x === t));
       $("#field-name").hidden = authMode !== "signup";
-      $("#auth-submit").textContent = authMode === "signup" ? "Create account" : "Sign in";
+      updateAuthSubmit();
       $("#auth-password").autocomplete = authMode === "signup" ? "new-password" : "current-password";
       $("#auth-error").hidden = true;
     })
@@ -549,7 +559,7 @@ function initAuthUi() {
     const btn = $("#auth-submit");
     btn.disabled = true;
     btn.classList.add("is-loading");
-    btn.innerHTML = `<span class="btn-spinner" aria-hidden="true"></span><span>${authMode === "signup" ? "Creating…" : "Signing in…"}</span>`;
+    updateAuthSubmit();
     try {
       if (authMode === "signup") {
         const cred = await createUserWithEmailAndPassword(auth, email, password);
@@ -563,7 +573,7 @@ function initAuthUi() {
     } finally {
       btn.disabled = false;
       btn.classList.remove("is-loading");
-      btn.textContent = authMode === "signup" ? "Create account" : "Sign in";
+      updateAuthSubmit();
     }
   });
 
@@ -4797,6 +4807,7 @@ function today() {
 // ---------------------------------------------------------------------------
 // Boot
 // ---------------------------------------------------------------------------
+initLanguage();
 initAuthUi();
 initShell();
 $("#landing-public-events").hidden = !isConfigured;

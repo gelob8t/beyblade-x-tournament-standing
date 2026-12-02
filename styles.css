@@ -442,6 +442,12 @@ textarea { resize: vertical; }
 .profile-menu button:hover { background: var(--panel-2); color: #fff; }
 .profile-menu button.danger { color: var(--loss); }
 
+.language-picker { display: inline-flex; align-items: center; gap: .6rem; color: var(--muted); font-size: .85rem; }
+.language-picker select { width: auto; }
+.auth-card .language-picker { margin-top: 1rem; }
+.profile-menu .language-picker { display: flex; justify-content: space-between; padding: .4rem 1rem .75rem; }
+
+
 /* ---------- main / identity ---------- */
 .main { max-width: 980px; margin: 0 auto; padding: 1.7rem 1.3rem 4rem; }
 .view-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1.4rem; flex-wrap: wrap; }
