@@ -771,6 +771,22 @@ try {
         await downloadPayment.click();
         await modal.getByText("Could not verify the payment. Check your connection and try again.").waitFor();
         assert.equal(downloads, 1);
+        const setPaymentLanguage = (value) => page.evaluate(async (locale) => {
+          const { initLanguage } = await import("/js/language.js");
+          localStorage.setItem("bbx-language", locale);
+          initLanguage();
+          window.openTestPayment();
+        }, value);
+        await page.evaluate(() => { window.testReceiptServerUnavailable = false; });
+        await setPaymentLanguage("fil");
+        await modal.getByText(/Kinumpirma ng host na natanggap sa venue ang PHP\s+150\.50/).waitFor();
+        const [filipinoReceipt] = await Promise.all([
+          page.waitForEvent("download"),
+          modal.getByRole("button", { name: "I-download ang kumpirmasyon ng bayad" }).click(),
+        ]);
+        const filipinoText = await readFile(await filipinoReceipt.path(), "utf8");
+        assert.match(filipinoText, /Kumpirmasyon ng bayad\nEvent: Check-in test\nHalagang natanggap: PHP\s+150\.50\nNaitala noong \(UTC\): 1970-01-01T00:00:00\.000Z/u);
+        await setPaymentLanguage("en");
         await page.evaluate(() => {
           window.testReceiptServerUnavailable = false;
           window.cacheTestPayment();
@@ -788,7 +804,7 @@ try {
         await downloadPayment.click();
         await modal.getByText(/The host voided this payment record/).waitFor();
         assert.equal(await downloadPayment.count(), 0);
-        assert.equal(downloads, 1);
+        assert.equal(downloads, 2);
         await page.evaluate(() => {
           window.switchTestAccount("avery");
           window.openTestPayment();
