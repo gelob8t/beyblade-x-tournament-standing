@@ -18,7 +18,7 @@ import { openPublicEventSettings } from "./public-events.js";
 import { writeHostedPlayerRecords } from "./hosted-player-records.js";
 import { openEventChat } from "./event-chat.js";
 import { entryFeeNotice, openEntryFeeManager } from "./entry-fees.js";
-import { tournamentAnalytics } from "./tournament-analytics.js";
+import { tournamentAnalytics, tournamentAnalyticsCsv } from "./tournament-analytics.js";
 import { openTournamentAudit, writeTournamentAudit } from "./tournament-audit.js";
 import { streamProjection } from "./stream-projection.js";
 import {
@@ -1721,10 +1721,12 @@ function openChallongeHandoff(modal, owner, event) {
 }
 
 function openTournamentAnalytics(owner, event, modal) {
+  if (!owner || auth.currentUser?.uid !== owner) return;
   const body = document.createElement("div");
   body.className = "entry-form tournament-analytics";
   body.textContent = "Loading tournament analytics…";
-  modal.open("Tournament analytics", body);
+  let active = true;
+  modal.open("Tournament analytics", body, () => { active = false; });
   const metric = (label, value) => `<div><dt>${label}</dt><dd>${value}</dd></div>`;
   const time = (value) => Number.isFinite(value)
     ? esc(new Date(value).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })) : "Unavailable";
@@ -1735,12 +1737,13 @@ function openTournamentAnalytics(owner, event, modal) {
   };
   const logs = collection(db, "users", owner, HOSTED_COLLECTION, event.id, "gameLogs");
   getDocs(logs).then((snapshot) => {
-    if (auth.currentUser?.uid !== owner) return;
-    const { summary, stages, stadiums, started, completed, duration } =
-      tournamentAnalytics(event, snapshot.docs.map((row) => row.data()));
+    if (!active || auth.currentUser?.uid !== owner) return;
+    const report = tournamentAnalytics(event, snapshot.docs.map((row) => row.data()));
+    const { summary, stages, stadiums, started, completed, duration } = report;
     const games = summary.logged ? summary.games : "—";
     const average = summary.logged ? (summary.games / summary.logged).toFixed(1) : "—";
     body.innerHTML = `
+      <div class="form-actions"><button type="button" class="btn btn-ghost" data-analytics-export>Download analytics CSV</button></div>
       <section class="panel">
         <h3>Event summary</h3>
         <dl class="tournament-metrics">
@@ -1776,7 +1779,21 @@ function openTournamentAnalytics(owner, event, modal) {
           metric(`Stadium ${number}`, `${matches} ${matches === 1 ? "match" : "matches"}`)).join("")}</dl>`
           : '<p class="muted">No completed stadium assignments recorded yet.</p>'}
       </section>`;
-  }).catch(() => { body.textContent = "Could not load tournament analytics."; });
+    body.querySelector("[data-analytics-export]").onclick = () => {
+      if (!active || auth.currentUser?.uid !== owner) return;
+      const blob = new Blob([tournamentAnalyticsCsv(report)], { type: "text/csv;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "bbx-tournament-analytics.csv";
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+    };
+  }).catch(() => {
+    if (active && auth.currentUser?.uid === owner) body.textContent = "Could not load tournament analytics.";
+  });
 }
 
 function openTournamentStats(owner, event, modal) {
