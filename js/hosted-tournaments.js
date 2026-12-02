@@ -719,6 +719,17 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
           ${passCheckInFields}
         </details>
         <div class="form-actions"><button type="button" class="btn btn-ghost" data-manage-staff>Manage check-in staff</button></div>
+        <div class="filter-bar" data-roster-filters hidden>
+          <label class="field"><span>Find a player on the roster</span><input type="search" data-roster-search></label>
+          <label class="field"><span>Check-in status</span>
+            <select data-roster-attendance>
+              <option value="">All players</option>
+              <option value="present">Checked in</option>
+              <option value="pending">Awaiting check-in</option>
+            </select>
+          </label>
+        </div>
+        <p class="muted" data-roster-no-results role="status" hidden>No players match these filters.</p>
         <ol data-roster></ol>
         <form class="entry-form" data-add-player>
           <label class="field"><span>Blader name</span>
@@ -766,6 +777,23 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
   main.querySelector("[data-manage-staff]").onclick = () => openCheckInStaff(modal, event, getFriendCards);
   const stopPassCheckIn = mountPassCheckIn(main.querySelector("[data-pass-tools]"), code);
   const roster = main.querySelector("[data-roster]");
+  const rosterFilters = main.querySelector("[data-roster-filters]");
+  const rosterSearch = rosterFilters.querySelector("[data-roster-search]");
+  const attendance = rosterFilters.querySelector("[data-roster-attendance]");
+  const noRosterResults = main.querySelector("[data-roster-no-results]");
+
+  function filterRoster() {
+    const name = rosterSearch.value.trim().toLowerCase();
+    let visible = 0;
+    for (const row of roster.children) {
+      const matchesName = row.dataset.rosterName.toLowerCase().includes(name);
+      const matchesStatus = !attendance.value || row.dataset.attendance === attendance.value;
+      row.hidden = !matchesName || !matchesStatus;
+      if (!row.hidden) visible++;
+    }
+    noRosterResults.hidden = rosterFilters.hidden || visible > 0;
+  }
+  rosterSearch.oninput = attendance.onchange = filterRoster;
   const count = main.querySelector("[data-count]");
   const status = main.querySelector("[data-roster-status]");
   const start = main.querySelector("[data-start]");
@@ -899,8 +927,8 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
   }
   const stop = watchRegistrations(code, (players) => {
     const names = [...event.names, ...players.map((player) => player.name)];
-    roster.innerHTML = event.names.map((name) => `<li>${esc(name)} <span class="muted">Guest</span></li>`).join("")
-      + players.map((player, i) => `<li class="host-check-in-row">
+    roster.innerHTML = event.names.map((name) => `<li data-roster-name="${esc(name)}">${esc(name)} <span class="muted">Guest</span></li>`).join("")
+      + players.map((player, i) => `<li class="host-check-in-row" data-roster-name="${esc(player.name)}" data-attendance="${player.checkedInAt ? "present" : "pending"}">
         <span>${esc(player.name)}</span>
         <label class="field field--check"><input type="checkbox" aria-label="Check in ${esc(player.name)}" data-check-in="${i}" ${player.checkedInAt ? "checked" : ""}>
           <span>Checked in</span></label>
@@ -941,6 +969,8 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
         }
       };
     }
+    rosterFilters.hidden = names.length === 0;
+    filterRoster();
     playerCount = names.length;
     status.textContent = playerCount < needed ? `Add at least ${needed} players to start.` : "";
     status.hidden = playerCount >= needed;
