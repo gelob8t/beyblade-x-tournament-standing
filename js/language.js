@@ -12,6 +12,8 @@ const labels = {
   loadMoreEvents: ["Load more events", "Mag-load ng iba pang event"],
   loadingEvents: ["Loading public events…", "Nilo-load ang mga pampublikong event…"],
   eventsLoadFailed: ["Could not load public events.", "Hindi ma-load ang mga pampublikong event."],
+  publicEventsFromDate: ["From date", "Mula sa petsa"],
+  noPublicEventsFromDate: ["No public events are listed on or after this date.", "Walang nakalistang pampublikong event sa petsang ito o pagkatapos nito."],
   noPublicEvents: ["No public events are listed.", "Walang nakalistang pampublikong event."],
   noEventsLoadedMatch: ["No matches in the events loaded so far.", "Walang tugma sa mga event na na-load na."],
   noEventsMatch: ["No public events match your search.", "Walang pampublikong event na tugma sa iyong paghahanap."],

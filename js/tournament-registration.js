@@ -37,9 +37,9 @@ const rosterChangeRef = (code) => doc(inviteRef(code), "rosterChanges", "latest"
 const ballotRef = (code) => doc(inviteRef(code), "ballot", "draw");
 const MAX_WAITLIST = 64;
 
-export async function listPublicEvents(after) {
+export async function listPublicEvents(after, fromDate) {
   const pageSize = 25;
-  const snapshot = await getDocs(query(publicEventsRef(), orderBy("date"),
+  const snapshot = await getDocs(query(publicEventsRef(), ...(fromDate ? [where("date", ">=", fromDate)] : []), orderBy("date"),
     ...(after ? [startAfter(after)] : []), limit(pageSize)));
   return {
     events: snapshot.docs.map((row) => ({ ...row.data(), code: row.id })),

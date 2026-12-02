@@ -10,15 +10,19 @@ export function openPublicEvents(modal, onJoin) {
   const dateLocale = body.lang === "fil" ? "fil-PH" : undefined;
   body.innerHTML = `
     <label class="field"><span>${localizedText("searchEvents")}</span><input type="search" data-search></label>
+    <label class="field"><span>${localizedText("publicEventsFromDate")}</span><input type="date" data-from-date max="9999-12-31"></label>
     <p class="muted" role="status"></p>
     <div class="card-list" data-events></div>
     <button type="button" class="btn btn-ghost" data-more>${localizedText("loadMoreEvents")}</button>`;
   const search = body.querySelector("[data-search]");
+  const dateInput = body.querySelector("[data-from-date]");
   const status = body.querySelector("[role=status]");
   const list = body.querySelector("[data-events]");
   const more = body.querySelector("[data-more]");
   const events = new Map();
   let next;
+  let fromDate = "";
+  let queryVersion = 0;
   let loading = false;
   let loadError = false;
   let active = true;
@@ -86,7 +90,7 @@ export function openPublicEvents(modal, onJoin) {
     }));
     status.textContent = loading ? localizedText("loadingEvents")
       : loadError ? localizedText("eventsLoadFailed")
-      : !events.size ? localizedText("noPublicEvents")
+      : !events.size ? localizedText(fromDate ? "noPublicEventsFromDate" : "noPublicEvents")
       : !matches.length ? localizedText(next ? "noEventsLoadedMatch" : "noEventsMatch")
       : "";
     more.hidden = !loading && !loadError && !next;
@@ -96,21 +100,35 @@ export function openPublicEvents(modal, onJoin) {
 
   async function load() {
     if (loading) return;
+    const version = queryVersion;
     loading = true;
     loadError = false;
     draw();
     try {
-      const page = await listPublicEvents(next);
+      const page = await listPublicEvents(next, fromDate);
+      if (!active || version !== queryVersion) return;
       for (const event of page.events) events.set(event.code, event);
       next = page.next;
     } catch {
-      loadError = true;
+      if (active && version === queryVersion) loadError = true;
     } finally {
-      loading = false;
-      if (active) draw();
+      if (active && version === queryVersion) {
+        loading = false;
+        draw();
+      }
     }
   }
   search.oninput = draw;
+  dateInput.onchange = () => {
+    const date = dateInput.value;
+    if (date === fromDate || (date && !publicEventDate(date))) return;
+    fromDate = date;
+    queryVersion++;
+    events.clear();
+    next = undefined;
+    loading = false;
+    void load();
+  };
   more.onclick = load;
   modal.open(localizedText("findEvents"), body, () => { active = false; });
   void load();
