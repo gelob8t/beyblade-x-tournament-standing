@@ -799,6 +799,17 @@ try {
           window.closeTestModal();
           window.switchTestAccount("host", "registration");
         });
+        const setChatLanguage = (value) => page.evaluate(async (locale) => {
+          const { initLanguage } = await import("/js/language.js");
+          localStorage.setItem("bbx-language", locale);
+          initLanguage();
+        }, value);
+        await setChatLanguage("fil");
+        await page.getByRole("button", { name: "Chat ng event", exact: true }).click();
+        await modal.getByText("Naka-off ang chat ng event.").waitFor();
+        const filipinoModes = modal.getByRole("combobox", { name: "Mode ng chat" });
+        assert.equal(await filipinoModes.locator("option[value=announcements]").textContent(), "Mga anunsyo lang");
+        await setChatLanguage("en");
         const openChat = page.getByRole("button", { name: "Event chat", exact: true });
         await openChat.click();
         await modal.getByText("Event chat is off.").waitFor();
@@ -826,9 +837,14 @@ try {
           window.switchTestAccount("casey");
           window.openTestChat();
         });
-        await chatMessage.fill("<strong>Ready</strong>");
-        await sendChat.click();
+        await setChatLanguage("fil");
+        await page.evaluate(() => window.openTestChat());
+        await modal.getByRole("log", { name: "Kamakailang mga mensahe" }).waitFor();
+        await modal.getByText("Host · Tagapag-organisa", { exact: true }).waitFor();
+        await modal.getByRole("textbox", { name: "Mensahe" }).fill("<strong>Ready</strong>");
+        await modal.getByRole("button", { name: "Ipadala ang mensahe" }).click();
         await modal.getByText("<strong>Ready</strong>", { exact: true }).waitFor();
+        await setChatLanguage("en");
         await page.evaluate(() => window.switchTestAccount("host", "registration"));
         await openChat.click();
         const reply = modal.getByRole("article").filter({ hasText: "<strong>Ready</strong>" });
