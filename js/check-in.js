@@ -186,14 +186,15 @@ export function mountPassCheckIn(tools, code, submitPass = checkInWithPass) {
 export function openCheckInStaff(modal, event, getFriendCards) {
   const body = document.createElement("div");
   body.className = "entry-form";
+  body.lang = currentLanguage();
   body.innerHTML = `
-    <p class="muted">Staff can scan or enter a player’s pass while registration is open.</p>
+    <p class="muted">${localizedText("checkInStaffScope")}</p>
     <div class="card-list" data-staff></div>
     <form class="entry-form">
-      <label class="field"><span>Staff member’s blader name</span>
+      <label class="field"><span>${localizedText("checkInStaffName")}</span>
         <input name="nameSearch" minlength="2" maxlength="80" required autocomplete="off">
       </label>
-      <div class="form-actions"><button class="btn btn-ghost">Find staff</button></div>
+      <div class="form-actions"><button class="btn btn-ghost">${localizedText("checkInStaffSearch")}</button></div>
     </form>
     <div class="card-list" data-results></div>
     <p class="muted" role="status"></p>`;
@@ -207,9 +208,9 @@ export function openCheckInStaff(modal, event, getFriendCards) {
     button.disabled = true;
     try {
       await changeCheckInStaff(event, player.uid, assign ? player.name : null);
-      status.textContent = assign ? "Staff assigned. They can open My check-in assignments." : "Staff access removed.";
+      status.textContent = assign ? localizedText("checkInStaffAssigned") : localizedText("checkInStaffRemoved");
     } catch (error) {
-      status.textContent = error.message || "Could not update staff access.";
+      status.textContent = error.message || localizedText("checkInStaffUpdateFailed");
     } finally {
       button.disabled = false;
     }
@@ -219,12 +220,12 @@ export function openCheckInStaff(modal, event, getFriendCards) {
     card.className = "card";
     const label = document.createElement("div");
     label.className = "card-main";
-    label.textContent = [player.name, player.region, `Account …${player.uid.slice(-6)}`].filter(Boolean).join(" · ");
+    label.textContent = [player.name, player.region, localizedText("checkInStaffAccount", player.uid.slice(-6))].filter(Boolean).join(" · ");
     const button = document.createElement("button");
     button.type = "button";
     button.className = "btn btn-ghost btn-sm";
-    button.textContent = assign ? "Assign" : "Remove";
-    button.setAttribute("aria-label", `${button.textContent} ${player.name}`);
+    button.textContent = assign ? localizedText("checkInStaffAssign") : localizedText("checkInStaffRemove");
+    button.setAttribute("aria-label", localizedText(assign ? "checkInStaffAssignPerson" : "checkInStaffRemovePerson", player.name));
     button.onclick = () => change(player, assign, button);
     card.append(label, button);
     return card;
@@ -232,23 +233,23 @@ export function openCheckInStaff(modal, event, getFriendCards) {
   form.onsubmit = async (e) => {
     e.preventDefault();
     search.disabled = true;
-    results.textContent = "Searching…";
+    results.textContent = localizedText("checkInStaffSearching");
     try {
       const players = await findBladers(form.elements.nameSearch.value, getFriendCards());
       if (!active) return;
       results.replaceChildren(...players.map((player) => staffCard(player, true)));
-      if (!players.length) results.textContent = "No matching blader names.";
+      if (!players.length) results.textContent = localizedText("checkInStaffNoMatches");
     } catch (error) {
-      results.textContent = error.message || "Could not find staff.";
+      results.textContent = error.message || localizedText("checkInStaffSearchFailed");
     } finally {
       search.disabled = false;
     }
   };
   const stop = watchCheckInStaff(event.registrationCode, (players) => {
     staff.replaceChildren(...players.map((player) => staffCard(player, false)));
-    if (!players.length) staff.textContent = "No check-in staff assigned.";
-  }, () => { staff.textContent = "Could not load check-in staff."; });
-  modal.open("Manage check-in staff", body, () => { active = false; stop(); });
+    if (!players.length) staff.textContent = localizedText("checkInStaffEmpty");
+  }, () => { staff.textContent = localizedText("checkInStaffLoadFailed"); });
+  modal.open(localizedText("manageCheckInStaff"), body, () => { active = false; stop(); });
 }
 
 export function openCheckInAssignments(modal) {

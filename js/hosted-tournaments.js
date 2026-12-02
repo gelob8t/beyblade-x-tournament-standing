@@ -779,7 +779,9 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
     main.querySelector("[data-public-listing]").onclick = () => openPublicEventSettings(modal, event);
   }
 
-  main.querySelector("[data-manage-staff]").onclick = () => openCheckInStaff(modal, event, getFriendCards);
+  const manageStaff = main.querySelector("[data-manage-staff]");
+  setLocalizedText(manageStaff, "manageCheckInStaff");
+  manageStaff.onclick = () => openCheckInStaff(modal, event, getFriendCards);
   const stopPassCheckIn = mountPassCheckIn(main.querySelector("[data-pass-tools]"), code);
   const roster = main.querySelector("[data-roster]");
   const rosterFilters = main.querySelector("[data-roster-filters]");

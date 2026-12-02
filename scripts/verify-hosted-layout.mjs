@@ -968,22 +968,23 @@ try {
           window.closeTestModal();
           window.switchTestAccount("host", "registration");
         });
-        await row.uncheck();
-        await page.getByRole("button", { name: "Manage check-in staff" }).click();
-        await modal.getByRole("textbox", { name: "Staff member’s blader name" }).fill("Judge");
-        await modal.getByRole("button", { name: "Find staff" }).click();
-        await modal.getByRole("button", { name: "Assign Judge Test" }).click();
-        await modal.getByRole("button", { name: "Remove Judge Test" }).waitFor();
-        await page.evaluate(() => {
-          window.closeTestModal();
-          window.switchTestAccount("judge-account");
-        });
         const setDeskLanguage = (value) => page.evaluate(async (locale) => {
           const { initLanguage } = await import("/js/language.js");
           localStorage.setItem("bbx-language", locale);
           initLanguage();
         }, value);
         await setDeskLanguage("fil");
+        await row.uncheck();
+        await page.getByRole("button", { name: "Pamahalaan ang check-in staff" }).click();
+        await modal.getByRole("textbox", { name: "Pangalan ng blader na itatalagang staff" }).fill("Judge");
+        await modal.getByRole("button", { name: "Maghanap ng staff" }).click();
+        await modal.getByRole("button", { name: "Italaga si Judge Test" }).click();
+        await modal.getByRole("button", { name: "Alisin si Judge Test" }).waitFor();
+        await modal.getByText(/Naitalaga na ang staff/).waitFor();
+        await page.evaluate(() => {
+          window.closeTestModal();
+          window.switchTestAccount("judge-account");
+        });
         await page.getByRole("button", { name: "Mga nakaatas sa akin na check-in" }).click();
         await modal.getByRole("button", { name: "Check-in test" }).click();
         await modal.getByRole("button", { name: "I-scan ang QR pass" }).click();
@@ -996,21 +997,21 @@ try {
         await staffField.fill(passCode);
         await staffSubmit.click();
         await modal.getByText("Nakapag-check in na si Casey.", { exact: true }).waitFor();
-        await setDeskLanguage("en");
         await page.evaluate(() => {
           window.closeTestModal();
           window.switchTestAccount("host", "registration");
         });
         assert.equal(await row.isChecked(), true);
-        await page.getByRole("button", { name: "Manage check-in staff" }).click();
-        await modal.getByRole("button", { name: "Remove Judge Test" }).click();
-        await modal.getByText("Staff access removed.").waitFor();
+        await page.getByRole("button", { name: "Pamahalaan ang check-in staff" }).click();
+        await modal.getByRole("button", { name: "Alisin si Judge Test" }).click();
+        await modal.getByText("Naalis na ang access ng staff.").waitFor();
         await page.evaluate(() => {
           window.closeTestModal();
           window.switchTestAccount("judge-account");
         });
-        await page.getByRole("button", { name: "My check-in assignments" }).click();
-        await modal.getByText("No check-in assignments.").waitFor();
+        await page.getByRole("button", { name: "Mga nakaatas sa akin na check-in" }).click();
+        await modal.getByText("Walang nakaatas na check-in.").waitFor();
+        await setDeskLanguage("en");
         console.log("Staff assignment, QR scan, duplicate handling, and removal passed.");
       }
       if (width !== 1440) {
