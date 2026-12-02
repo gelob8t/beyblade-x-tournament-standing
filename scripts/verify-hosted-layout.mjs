@@ -24,6 +24,7 @@ const html = `<!doctype html><meta name="viewport" content="width=device-width, 
     import { mountVenueDisplay } from "/js/venue-display.js";
     import { openHostedPlayerRecords } from "/js/hosted-player-records.js";
     import { openEventChat } from "/js/event-chat.js";
+    import { openOwnPayment } from "/js/entry-fees.js";
     const main = document.querySelector("main");
     let modalCleanup;
     const options = { modal: {
@@ -53,6 +54,7 @@ const html = `<!doctype html><meta name="viewport" content="width=device-width, 
     window.openTestWaitlists = () => openMyWaitlists(options.modal);
     window.openTestRecords = () => openHostedPlayerRecords(options.modal);
     window.openTestChat = () => openEventChat(options.modal, "BCDEFGHJKLMN", "Check-in test");
+    window.openTestPayment = () => openOwnPayment(options.modal, "BCDEFGHJKLMN", "Check-in test");
     window.closeTestModal = () => options.modal.close();
     window.openTestPublicEvents = (signedIn) => openPublicEvents(options.modal,
       signedIn ? (code) => openJoinTournament(options.modal, code) : undefined);
@@ -84,6 +86,9 @@ const firebase = `
   const auditLog = [];
   const chat = new Map();
   let chatMode;
+  let entryFee;
+  const paymentReceipts = new Map();
+  const paymentTime = { toDate: () => new Date(0), isEqual: (other) => other === paymentTime };
   let chatSettingsListener;
   let chatMessageListener;
   let chatId = 0;
@@ -134,6 +139,8 @@ const firebase = `
     checkInLobby: path[1] === "tournamentInvites" && path.at(-1) === checkInCode,
     checkInPlayer: (path[0] === "check-in-roster" || (path[0]?.checkInLobby && path[1] === "players")) && path.at(-1),
     chatSettings: path[1] === "chatSettings",
+    feeSettings: path[1] === "entryFees",
+    paymentUid: path[1] === "paymentReceipts" && path[2],
     chatMessage: path[0] === "chatMessages" ? String(chatId) : null,
     pass: path[1] === "checkInPasses" ? path.at(-1) : null,
     staff: path[0] === "checkInStaff" ? path.at(-1) : null,
@@ -167,6 +174,8 @@ const firebase = `
     },
     data: () => {
       if (ref.chatSettings) return chatMode ? { mode: chatMode } : undefined;
+      if (ref.feeSettings) return entryFee;
+      if (ref.paymentUid) return paymentReceipts.get(ref.paymentUid);
       if (ref.pass) {
         if (!["host", "casey"].includes(auth.currentUser.uid) && !staff.has(auth.currentUser.uid)) {
           throw Object.assign(new Error("Access denied"), { code: "permission-denied" });
@@ -187,6 +196,10 @@ const firebase = `
   const waitlistDocs = () => [...waitlist].map(([id, data]) => ({ id, ref: doc("waitlist", id), data: () => data }));
   export const getDocs = async (source) => source === "publicTournamentEvents"
     ? { docs: publicEvent ? [{ id: checkInCode, data: () => publicEvent }] : [] }
+    : source === "check-in-roster"
+    ? { docs: rosterDocs() }
+    : source === "paymentReceipts"
+    ? { docs: [...paymentReceipts].map(([id, value]) => ({ id, data: () => value })) }
     : source?.staffInboxFor
     ? { docs: staffInbox.has(source.staffInboxFor)
         ? [{ id: checkInCode, data: () => staffInbox.get(source.staffInboxFor) }] : [] }
@@ -220,6 +233,7 @@ const firebase = `
         if (ref.gameLog !== undefined) gameLogs.set(ref.gameLog, value);
         if (ref.auditEntry) auditLog.push(value);
         if (ref.chatMessage) chat.set(ref.chatMessage, value);
+        if (ref.paymentUid) paymentReceipts.set(ref.paymentUid, { ...value, paidAt: paymentTime });
         if (ref.waitUid) waitlist.set(ref.waitUid, value);
         if (ref.waitlistInboxFor) waitlistInbox.set(ref.waitlistInboxFor, value);
         if (ref.checkInPlayer) roster.set(ref.checkInPlayer, value);
@@ -232,10 +246,12 @@ const firebase = `
         if (ref.pass) passes.delete(ref.pass);
         if (ref.overlayToken) overlays.delete(ref.overlayToken);
       },
-      get: async (ref) => ref.chatSettings || ref.ballotDraw || ref.playerCard || ref.waitUid || ref.publicCode || ref.pass || ref.checkInPlayer || ref.checkInLobby || ref.judgePath || ref.id === "ABCDEFGHJKLM"
+      get: async (ref) => ref.feeSettings || ref.paymentUid || ref.chatSettings || ref.ballotDraw || ref.playerCard || ref.waitUid || ref.publicCode || ref.pass || ref.checkInPlayer || ref.checkInLobby || ref.judgePath || ref.id === "ABCDEFGHJKLM"
         ? getDoc(ref) : ({ exists: () => true, data: () => draft }),
       update(ref, updated) {
-        if (ref.checkInPlayer) {
+        if (ref.paymentUid) {
+          Object.assign(paymentReceipts.get(ref.paymentUid), updated);
+        } else if (ref.checkInPlayer) {
           Object.assign(checkInPlayer, updated);
           rosterListener?.({ docs: rosterDocs() });
         } else if (ref.pass) {
@@ -260,6 +276,7 @@ const firebase = `
   }
   export const serverTimestamp = () => "test-timestamp";
   export const setDoc = async (ref, data) => {
+    if (ref.feeSettings) entryFee = data;
     if (ref.chatSettings) {
       chatMode = data.mode;
       chatSettingsListener?.();
@@ -586,6 +603,33 @@ try {
       console.log(`Hosted tournament layout and match calls passed at ${width}px.`);
       if (width === 390) {
         await page.evaluate(() => window.switchTestAccount("host", "registration"));
+        const fees = page.getByRole("button", { name: "Entry fees", exact: true });
+        await fees.click();
+        await modal.getByRole("spinbutton", { name: "Fee amount (0 for free)" }).fill("150.50");
+        await modal.getByRole("button", { name: "Save entry fee" }).click();
+        await modal.getByText("Entry fee saved.").waitFor();
+        page.once("dialog", (dialog) => dialog.accept());
+        await modal.getByRole("button", { name: "Record payment for Casey" }).click();
+        await modal.getByText(/Payment recorded · PHP\s+150\.50/).waitFor();
+        await page.evaluate(() => {
+          window.switchTestAccount("casey");
+          window.openTestPayment();
+        });
+        await modal.getByText(/Host confirmed PHP\s+150\.50 received at the venue/).waitFor();
+        await page.evaluate(() => window.switchTestAccount("host", "registration"));
+        await fees.click();
+        page.once("dialog", (dialog) => dialog.accept());
+        await modal.getByRole("button", { name: "Void payment record for Casey" }).click();
+        await modal.getByText("Payment record voided.", { exact: true }).waitFor();
+        await page.evaluate(() => {
+          window.switchTestAccount("casey");
+          window.openTestPayment();
+        });
+        await modal.getByText(/The host voided this payment record/).waitFor();
+        await page.evaluate(() => {
+          window.closeTestModal();
+          window.switchTestAccount("host", "registration");
+        });
         const openChat = page.getByRole("button", { name: "Event chat", exact: true });
         await openChat.click();
         await modal.getByText("Event chat is off.").waitFor();
@@ -753,6 +797,7 @@ try {
         await page.evaluate(() => window.openTestPublicEvents(true));
         await modal.getByRole("button", { name: "Join Check-in test" }).click();
         await modal.getByText("Register for Check-in test with your signed-in account.", { exact: true }).waitFor();
+        if (width === 390) await modal.getByText(/Entry fee: PHP\s+150\.50 · Pay at the venue/).waitFor();
         const settings = page.getByRole("button", { name: "Registration settings", exact: true });
         await settings.click();
         await modal.getByRole("spinbutton", { name: "Player limit" }).fill("2");

@@ -197,6 +197,39 @@ async function verifyRules() {
     await assertSucceeds(leaveQueue(fourth, "fourth", 0));
     console.log("Tournament waitlist permissions passed.");
 
+    const feeCode = "NPQRSTUVWXYZ";
+    const feeInvite = invite(host, feeCode);
+    const fee = (db) => doc(invite(db, feeCode), "entryFees", "main");
+    const receipt = (db, uid = "guest") => doc(invite(db, feeCode), "paymentReceipts", uid);
+    const rate = { amount: 15000, currency: "PHP" };
+    const payment = { ...rate, paidAt: serverTimestamp(), voidedAt: null };
+    await assertSucceeds(setDoc(feeInvite, ownerInvite));
+    await assertSucceededFeeRules();
+    async function assertSucceededFeeRules() {
+      await assertFails(setDoc(fee(guest), rate));
+      await assertFails(setDoc(fee(host), { ...rate, amount: -1 }));
+      await assertFails(setDoc(fee(host), { ...rate, currency: "ZZZ" }));
+      await assertSucceeds(setDoc(fee(host), rate));
+      await assertSucceeds(getDoc(fee(guest)));
+      await assertFails(getDoc(fee(anon)));
+      await assertFails(setDoc(receipt(host), payment));
+      await assertSucceeds(register(guest, "guest", 1, feeCode));
+      await assertFails(setDoc(receipt(guest), payment));
+      await assertFails(setDoc(receipt(host), { ...payment, amount: 1 }));
+      await assertSucceeds(setDoc(receipt(host), payment));
+      await assertSucceeds(getDoc(receipt(guest)));
+      await assertFails(getDoc(receipt(other)));
+      await assertFails(getDocs(collection(invite(guest, feeCode), "paymentReceipts")));
+      await assertFails(updateDoc(receipt(guest), { voidedAt: serverTimestamp() }));
+      await assertFails(updateDoc(receipt(host), { amount: 1, voidedAt: serverTimestamp() }));
+      await assertSucceeds(updateDoc(feeInvite, { open: false }));
+      await assertFails(setDoc(fee(host), { ...rate, amount: 1 }));
+      await assertSucceeds(updateDoc(receipt(host), { voidedAt: serverTimestamp() }));
+      await assertSucceeds(setDoc(receipt(host), payment));
+      await assertFails(deleteDoc(receipt(host)));
+      console.log("Private entry fees and payment confirmations passed.");
+    }
+
     const chatCode = "JKLMNPQRSTUV";
     const chatInvite = invite(host, chatCode);
     const chatSettings = (db) => doc(invite(db, chatCode), "chatSettings", "main");

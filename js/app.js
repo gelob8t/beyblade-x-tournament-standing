@@ -23,6 +23,7 @@ import { openPlayerCheckInPass } from "./check-in.js";
 import { openPublicEvents } from "./public-events.js";
 import { openHostedPlayerRecords } from "./hosted-player-records.js";
 import { openEventChat } from "./event-chat.js";
+import { openOwnPayment } from "./entry-fees.js";
 import { bindMatchAlertControls, watchBackgroundMatchAlerts } from "./match-alerts.js";
 import { mountVenueDisplay, venueEventId } from "./venue-display.js";
 import { watchMyTournamentEntries, watchTournamentRegistration } from "./tournament-registration.js";
@@ -1960,7 +1961,8 @@ function renderTournaments(main) {
   );
   const stopJoined = mountJoinedTournamentList(
     $("#joined-tournament-list", main), q, (code) => openPlayerLineup(modal, tournamentDecks(), code),
-    (code, name) => openEventChat(modal, code, name)
+    (code, name) => openEventChat(modal, code, name),
+    (code, name) => openOwnPayment(modal, code, name)
   );
   stopTournamentLists = () => { stopHosted(); stopJoined(); };
   $("#find-public-events", main).onclick = () => openPublicEvents(modal, (code) => openJoinTournament(modal, code));
