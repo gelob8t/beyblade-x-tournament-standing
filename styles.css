@@ -1233,6 +1233,8 @@ fieldset.host-fields { border: 1px solid var(--line); border-radius: 8px; }
 .venue-waiting { margin: 0; padding-inline-start: 2.6em; overflow-wrap: anywhere; }
 .venue-waiting li + li { margin-top: .8rem; padding-top: .8rem; border-top: 1px solid var(--line); }
 .venue-waiting p { margin: .2em 0 0; }
+.host-table.venue-standings { min-width: 17rem; }
+.venue-standings th[scope="row"] { overflow-wrap: anywhere; }
 .venue-champion p { font-size: clamp(1.75rem, 4vw, 3.5rem); overflow-wrap: anywhere; }
 .event-chat-history { max-height: min(45vh, 28rem); overflow: auto; }
 .event-chat-message { min-width: 0; overflow-wrap: anywhere; }

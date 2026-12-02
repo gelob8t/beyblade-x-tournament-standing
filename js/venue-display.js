@@ -1,5 +1,5 @@
 import { db, doc, onSnapshot } from "./firebase.js";
-import { matchSides, matchTarget, queue } from "./tournament.js";
+import { matchSides, matchTarget, queue, standings } from "./tournament.js";
 import { HOSTED_COLLECTION } from "./tournament-registration.js";
 
 const MAX_WAITING_MATCHES = 8;
@@ -49,6 +49,23 @@ function renderMatches(event) {
     </div>`;
 }
 
+function renderStandings(event) {
+  const title = event.champion != null ? "Final standings" : "Live standings";
+  return `<section class="panel">
+    <h2 id="venue-standings-title">${title}</h2>
+    ${event.phase === "cut" ? '<p class="muted">Top Cut</p>' : ""}
+    <div class="table-wrap host-table-scroll" tabindex="0" role="region" aria-labelledby="venue-standings-title">
+      <table class="host-table venue-standings">
+        <thead><tr><th scope="col">Rank</th><th scope="col">Player</th><th scope="col">W</th>
+          <th scope="col">L</th><th scope="col">Point diff.</th></tr></thead>
+        <tbody>${standings(event, event.phase).map((row, i) => `<tr><td>${i + 1}</td>
+          <th scope="row">${escapeHtml(event.players[row.id])}</th><td>${row.wins}</td><td>${row.losses}</td>
+          <td>${row.scored - row.conceded}</td></tr>`).join("")}</tbody>
+      </table>
+    </div>
+  </section>`;
+}
+
 export function mountVenueDisplay(root, owner, eventId) {
   const previousTitle = document.title;
   document.title = "Venue display · Beyblade X Journey";
@@ -57,6 +74,7 @@ export function mountVenueDisplay(root, owner, eventId) {
       <div><p class="muted">Venue display</p><h1 data-event-title>Beyblade X Journey</h1>
         <p class="muted" role="status">Connecting to the tournament…</p></div>
       <div class="head-actions">
+        <button type="button" class="btn btn-ghost" data-standings aria-pressed="false" hidden>Show standings</button>
         <button type="button" class="btn btn-ghost" data-fullscreen hidden>Full screen</button>
         <a class="btn btn-ghost" data-exit>Exit display</a>
       </div>
@@ -85,9 +103,21 @@ export function mountVenueDisplay(root, owner, eventId) {
     }
   };
 
-  let confirmed = false;
+  const toggle = root.querySelector("[data-standings]");
+  let confirmed;
+  let showStandings = false;
+  const renderBoard = () => {
+    board.innerHTML = showStandings ? renderStandings(confirmed) : renderMatches(confirmed);
+  };
+  toggle.onclick = () => {
+    if (!confirmed) return;
+    showStandings = !showStandings;
+    toggle.setAttribute("aria-pressed", String(showStandings));
+    renderBoard();
+  };
   const unavailable = () => {
-    confirmed = false;
+    confirmed = undefined;
+    toggle.hidden = true;
     title.textContent = "Beyblade X Journey";
     board.replaceChildren();
     status.textContent = "Tournament unavailable. Open the display from your hosted tournament.";
@@ -105,8 +135,9 @@ export function mountVenueDisplay(root, owner, eventId) {
     }
     title.textContent = data.name || "Beyblade X Journey";
     status.textContent = data.champion == null ? "Live updates" : "Tournament complete";
-    board.innerHTML = renderMatches(data);
-    confirmed = true;
+    confirmed = data;
+    toggle.hidden = false;
+    renderBoard();
   }, unavailable);
   return () => {
     unsubscribe();
