@@ -417,6 +417,12 @@ try {
         await page.reload();
         await landing.getByRole("button", { name: "Mag-sign in", exact: true }).waitFor();
         assert.equal(await landing.getByRole("combobox").inputValue(), "fil");
+        await landing.getByRole("button", { name: "Maghanap ng mga pampublikong event" }).click();
+        const heading = page.getByRole("heading", { name: "Maghanap ng mga pampublikong event" });
+        await heading.waitFor();
+        assert.equal(await heading.getAttribute("lang"), "fil");
+        await page.getByText("Walang nakalistang pampublikong event.").waitFor();
+        await page.getByRole("button", { name: "Close", exact: true }).click();
         await landing.getByRole("combobox").selectOption("en");
         console.log(`Filipino preference, sign-in modes, and reload passed at ${width}px.`);
       }
@@ -845,7 +851,26 @@ try {
         await modal.getByLabel("Event date").fill("2027-01-16");
         await modal.getByRole("button", { name: "Publish event" }).click();
         await modal.getByText("The event is listed publicly.", { exact: true }).waitFor();
-        await page.evaluate(() => window.openTestPublicEvents(false));
+        await page.evaluate(async () => {
+          const { initLanguage } = await import("/js/language.js");
+          localStorage.setItem("bbx-language", "fil");
+          initLanguage();
+          window.openTestPublicEvents(false);
+        });
+        const filipinoLink = modal.getByRole("link", { name: "Mag-sign in para sumali sa Check-in test" });
+        await filipinoLink.waitFor();
+        assert.equal(new URL(await filipinoLink.getAttribute("href")).searchParams.get("tournament"), "BCDEFGHJKLMN");
+        const filipinoSearch = modal.getByRole("searchbox", { name: "Maghanap ayon sa pangalan, lugar, o format" });
+        await filipinoSearch.fill("quezon");
+        await modal.getByText("Walang pampublikong event na tugma sa iyong paghahanap.").waitFor();
+        await filipinoSearch.fill("manila");
+        await filipinoLink.waitFor();
+        await page.evaluate(async () => {
+          const { initLanguage } = await import("/js/language.js");
+          localStorage.setItem("bbx-language", "en");
+          initLanguage();
+          window.openTestPublicEvents(false);
+        });
         const eventLink = modal.getByRole("link", { name: "Sign in to join Check-in test" });
         await eventLink.waitFor();
         assert.equal(new URL(await eventLink.getAttribute("href")).searchParams.get("tournament"), "BCDEFGHJKLMN");

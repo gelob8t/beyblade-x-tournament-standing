@@ -6,6 +6,21 @@ const labels = {
   haveAccount: ["I have an account", "May account na ako"],
   getStarted: ["Get started — free", "Magsimula nang libre"],
   findEvents: ["Find public events", "Maghanap ng mga pampublikong event"],
+  searchEvents: ["Search by name, venue or format", "Maghanap ayon sa pangalan, lugar, o format"],
+  loadMoreEvents: ["Load more events", "Mag-load ng iba pang event"],
+  loadingEvents: ["Loading public events…", "Nilo-load ang mga pampublikong event…"],
+  eventsLoadFailed: ["Could not load public events.", "Hindi ma-load ang mga pampublikong event."],
+  noPublicEvents: ["No public events are listed.", "Walang nakalistang pampublikong event."],
+  noEventsLoadedMatch: ["No matches in the events loaded so far.", "Walang tugma sa mga event na na-load na."],
+  noEventsMatch: ["No public events match your search.", "Walang pampublikong event na tugma sa iyong paghahanap."],
+  retryEvents: ["Try again", "Subukan muli"],
+  eventBallotClosed: ["Ballot closed. Draw pending.", "Sarado na ang pagsali sa bunutan. Hinihintay ang bunutan."],
+  eventRegistrationPaused: ["Registration paused", "Pansamantalang sarado ang pagpaparehistro"],
+  enterEventBallot: ["Enter ballot", "Sumali sa bunutan"],
+  signInForBallot: ["Sign in to enter ballot", "Mag-sign in para sumali sa bunutan"],
+  eventActionContext: [" ", " sa "],
+  joinEvent: ["Join", "Sumali"],
+  signInToJoinEvent: ["Sign in to join", "Mag-sign in para sumali"],
   startJourney: ["Start your journey", "Simulan ang iyong journey"],
   back: ["← Back", "← Bumalik"],
   createAccount: ["Create account", "Gumawa ng account"],
@@ -31,9 +46,17 @@ const labels = {
 };
 let language = "en";
 
+export function currentLanguage() {
+  return language;
+}
+
+export function localizedText(key) {
+  return labels[key][language === "fil" ? 1 : 0];
+}
+
 export function setLocalizedText(element, key) {
   element.dataset.i18n = key;
-  element.textContent = labels[key][language === "fil" ? 1 : 0];
+  element.textContent = localizedText(key);
   // Set language on translated controls because other screens still use English.
   element.lang = language;
 }

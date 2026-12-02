@@ -1,14 +1,17 @@
+import { currentLanguage, localizedText } from "./language.js";
 import { FORMATS } from "./tournament.js";
 import { getPublicEvent, listPublicEvents, removePublicEvent, savePublicEvent } from "./tournament-registration.js";
 
 export function openPublicEvents(modal, onJoin) {
   const body = document.createElement("div");
   body.className = "entry-form";
+  body.lang = currentLanguage();
+  const dateLocale = body.lang === "fil" ? "fil-PH" : undefined;
   body.innerHTML = `
-    <label class="field"><span>Search by name, venue or format</span><input type="search" data-search></label>
+    <label class="field"><span>${localizedText("searchEvents")}</span><input type="search" data-search></label>
     <p class="muted" role="status"></p>
     <div class="card-list" data-events></div>
-    <button type="button" class="btn btn-ghost" data-more>Load more events</button>`;
+    <button type="button" class="btn btn-ghost" data-more>${localizedText("loadMoreEvents")}</button>`;
   const search = body.querySelector("[data-search]");
   const status = body.querySelector("[role=status]");
   const list = body.querySelector("[data-events]");
@@ -32,22 +35,23 @@ export function openPublicEvents(modal, onJoin) {
       heading.textContent = name;
       const details = document.createElement("p");
       details.className = "muted";
-      const day = new Date(`${date}T00:00:00`).toLocaleDateString(undefined, { dateStyle: "medium" });
+      const day = new Date(`${date}T00:00:00`).toLocaleDateString(dateLocale, { dateStyle: "medium" });
       details.textContent = [day, venue, FORMATS[format]].join(" · ");
       text.append(heading, details);
       card.append(text);
       if (signupPaused || ballotPhase === "closed") {
         const paused = document.createElement("span");
         paused.className = "chip";
-        paused.textContent = ballotPhase === "closed" ? "Ballot closed. Draw pending." : "Registration paused";
+        paused.textContent = localizedText(ballotPhase === "closed" ? "eventBallotClosed" : "eventRegistrationPaused");
         card.append(paused);
         return card;
       }
       const join = document.createElement(onJoin ? "button" : "a");
       join.className = "btn btn-ghost btn-sm";
-      join.textContent = ballotPhase === "collecting" ? (onJoin ? "Enter ballot" : "Sign in to enter ballot")
-        : (onJoin ? "Join" : "Sign in to join");
-      join.setAttribute("aria-label", `${join.textContent} ${name}`);
+      join.textContent = localizedText(ballotPhase === "collecting"
+        ? (onJoin ? "enterEventBallot" : "signInForBallot")
+        : (onJoin ? "joinEvent" : "signInToJoinEvent"));
+      join.setAttribute("aria-label", join.textContent + localizedText("eventActionContext") + name);
       if (onJoin) {
         join.type = "button";
         join.onclick = () => onJoin(code);
@@ -59,14 +63,14 @@ export function openPublicEvents(modal, onJoin) {
       card.append(join);
       return card;
     }));
-    status.textContent = loading ? "Loading public events…"
-      : loadError ? "Could not load public events."
-      : !events.size ? "No public events are listed."
-      : !matches.length ? (next ? "No matches in the events loaded so far." : "No public events match your search.")
+    status.textContent = loading ? localizedText("loadingEvents")
+      : loadError ? localizedText("eventsLoadFailed")
+      : !events.size ? localizedText("noPublicEvents")
+      : !matches.length ? localizedText(next ? "noEventsLoadedMatch" : "noEventsMatch")
       : "";
     more.hidden = !loading && !loadError && !next;
     more.disabled = loading;
-    more.textContent = loadError ? "Try again" : "Load more events";
+    more.textContent = localizedText(loadError ? "retryEvents" : "loadMoreEvents");
   }
 
   async function load() {
@@ -87,7 +91,7 @@ export function openPublicEvents(modal, onJoin) {
   }
   search.oninput = draw;
   more.onclick = load;
-  modal.open("Find public events", body, () => { active = false; });
+  modal.open(localizedText("findEvents"), body, () => { active = false; });
   void load();
 }
 
