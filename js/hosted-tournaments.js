@@ -604,22 +604,26 @@ export function openJoinTournament(modal, inviteCode = "") {
 export function openMyWaitlists(modal) {
   const body = document.createElement("div");
   body.className = "entry-form";
+  body.lang = currentLanguage();
   async function load() {
-    body.textContent = "Loading entries…";
+    body.textContent = localizedText("loadingWaitlists");
     try {
       const entries = await listMyWaitlists();
       if (!entries.length) {
-        body.textContent = "You have no waitlist or ballot entries.";
+        body.textContent = localizedText("emptyWaitlists");
         return;
       }
-      body.innerHTML = `<div class="card-list">${entries.map(({ name, open, ballotPhase, hasOpenSpot }, index) => `
-        <article class="card public-event-card"><div class="card-main"><h3>${esc(name)}</h3>
-          <p class="muted">${!open ? "Registration closed" : ballotPhase === "collecting" ? "Ballot entered"
-            : ballotPhase === "closed" ? "Ballot closed. Draw pending."
-            : ballotPhase === "drawn" ? (hasOpenSpot ? "Draw complete. Awaiting confirmation." : "Ballot reserve") : "Waitlisted"}</p></div>
+      body.innerHTML = `<div class="card-list">${entries.map(({ name, open, ballotPhase, hasOpenSpot }, index) => {
+        const status = !open ? "waitlistRegistrationClosed" : ballotPhase === "collecting" ? "ballotEntered"
+          : ballotPhase === "closed" ? "eventBallotClosed"
+          : ballotPhase === "drawn" ? (hasOpenSpot ? "ballotDrawAwaitingConfirmation" : "ballotReserve") : "waitlisted";
+        const ballot = ballotPhase === "collecting";
+        return `<article class="card public-event-card"><div class="card-main"><h3>${esc(name)}</h3>
+          <p class="muted">${esc(localizedText(status))}</p></div>
           ${ballotPhase === "closed" ? "" : `<button type="button" class="btn btn-ghost btn-sm" data-leave-waitlist="${index}"
-            aria-label="${ballotPhase === "collecting" ? "Withdraw ballot entry" : "Leave waitlist"} for ${esc(name)}">${ballotPhase === "collecting" ? "Withdraw ballot entry" : "Leave waitlist"}</button>`}
-        </article>`).join("")}</div><p class="muted" role="status"></p>`;
+            aria-label="${esc(localizedText(ballot ? "withdrawBallotFor" : "leaveWaitlistFor", name))}">${localizedText(ballot ? "withdrawBallot" : "leaveWaitlist")}</button>`}
+        </article>`;
+      }).join("")}</div><p class="muted" role="status"></p>`;
       const buttons = body.querySelectorAll("[data-leave-waitlist]");
       for (const button of buttons) {
         button.onclick = async () => {
@@ -628,16 +632,16 @@ export function openMyWaitlists(modal) {
             await leaveWaitlist(entries[Number(button.dataset.leaveWaitlist)].code);
             await load();
           } catch (error) {
-            body.querySelector("[role=status]").textContent = error.message || "Could not leave the waitlist.";
+            body.querySelector("[role=status]").textContent = error.message || localizedText("leaveWaitlistFailed");
             buttons.forEach((action) => { action.disabled = false; });
           }
         };
       }
     } catch {
-      body.textContent = "Could not load your waitlist and ballot entries.";
+      body.textContent = localizedText("waitlistsLoadFailed");
     }
   }
-  modal.open("My waitlists and ballots", body);
+  modal.open(localizedText("myWaitlists"), body);
   void load();
 }
 

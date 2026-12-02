@@ -1202,7 +1202,7 @@ function renderDashboard(main) {
       <section class="panel"><h2 data-i18n="upcomingJoinedEvents"></h2><div id="dashboard-upcoming-events">
         <p class="muted" role="status" data-i18n="loadingJoinedEvents"></p></div>
         <div class="form-actions">
-          <button type="button" class="btn btn-ghost btn-sm" id="dashboard-waitlists">My waitlists and ballots</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="dashboard-waitlists" data-i18n="myWaitlists"></button>
           <button type="button" class="btn btn-ghost btn-sm" id="dashboard-hosted-records">Hosted tournament records</button>
         </div>
       </section>
