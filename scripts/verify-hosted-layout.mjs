@@ -89,6 +89,12 @@ const firebase = `
   let entryFee;
   const paymentReceipts = new Map();
   const paymentTime = { toDate: () => new Date(0), isEqual: (other) => other === paymentTime };
+  let cachedCaseyReceipt;
+  window.cacheTestPayment = () => { cachedCaseyReceipt = { ...paymentReceipts.get("casey") }; };
+  export async function getDocFromServer(ref) {
+    if (ref.paymentUid !== auth.currentUser?.uid || window.testReceiptServerUnavailable) throw new Error("Unavailable");
+    return { data: () => paymentReceipts.get(ref.paymentUid), metadata: { hasPendingWrites: false } };
+  }
   let chatSettingsListener;
   let chatMessageListener;
   let chatId = 0;
@@ -175,7 +181,10 @@ const firebase = `
     data: () => {
       if (ref.chatSettings) return chatMode ? { mode: chatMode } : undefined;
       if (ref.feeSettings) return entryFee;
-      if (ref.paymentUid) return paymentReceipts.get(ref.paymentUid);
+      if (ref.paymentUid) {
+        if (ref.paymentUid === "casey" && auth.currentUser?.uid === "casey" && cachedCaseyReceipt) return cachedCaseyReceipt;
+        return paymentReceipts.get(ref.paymentUid);
+      }
       if (ref.pass) {
         if (!["host", "casey"].includes(auth.currentUser.uid) && !staff.has(auth.currentUser.uid)) {
           throw Object.assign(new Error("Access denied"), { code: "permission-denied" });
@@ -681,7 +690,22 @@ try {
           window.openTestPayment();
         });
         await modal.getByText(/Host confirmed PHP\s+150\.50 received at the venue/).waitFor();
-        await page.evaluate(() => window.switchTestAccount("host", "registration"));
+        const downloadPayment = modal.getByRole("button", { name: "Download payment confirmation" });
+        let downloads = 0;
+        page.on("download", () => { downloads++; });
+        const [receipt] = await Promise.all([page.waitForEvent("download"), downloadPayment.click()]);
+        assert.equal(receipt.suggestedFilename(), "bbx-payment-confirmation.txt");
+        const receiptText = await readFile(await receipt.path(), "utf8");
+        assert.match(receiptText, /^Beyblade X Journey · Payment confirmation\nEvent: Check-in test\nAmount received: PHP\s+150\.50\nRecorded at \(UTC\): 1970-01-01T00:00:00\.000Z\nThe tournament host confirmed payment received at the venue\.\n$/u);
+        await page.evaluate(() => { window.testReceiptServerUnavailable = true; });
+        await downloadPayment.click();
+        await modal.getByText("Could not verify the payment. Check your connection and try again.").waitFor();
+        assert.equal(downloads, 1);
+        await page.evaluate(() => {
+          window.testReceiptServerUnavailable = false;
+          window.cacheTestPayment();
+          window.switchTestAccount("host", "registration");
+        });
         await fees.click();
         page.once("dialog", (dialog) => dialog.accept());
         await modal.getByRole("button", { name: "Void payment record for Casey" }).click();
@@ -690,7 +714,18 @@ try {
           window.switchTestAccount("casey");
           window.openTestPayment();
         });
+        await modal.getByText(/Host confirmed PHP\s+150\.50 received at the venue/).waitFor();
+        await downloadPayment.click();
         await modal.getByText(/The host voided this payment record/).waitFor();
+        assert.equal(await downloadPayment.count(), 0);
+        assert.equal(downloads, 1);
+        await page.evaluate(() => {
+          window.switchTestAccount("avery");
+          window.openTestPayment();
+        });
+        await modal.getByText(/Payment has not been recorded/).waitFor();
+        assert.equal(await downloadPayment.count(), 0);
+        console.log("Private payment confirmation, unavailable server, and cached voided receipt passed.");
         await page.evaluate(() => {
           window.closeTestModal();
           window.switchTestAccount("host", "registration");

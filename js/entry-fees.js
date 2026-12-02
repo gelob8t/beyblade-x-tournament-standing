@@ -1,5 +1,5 @@
 import { localizedText } from "./language.js";
-import { auth, collection, db, doc, getDoc, getDocs, runTransaction, serverTimestamp, setDoc } from "./firebase.js";
+import { auth, collection, db, doc, getDoc, getDocFromServer, getDocs, runTransaction, serverTimestamp, setDoc } from "./firebase.js";
 
 const currencies = ["PHP", "USD", "SGD", "MYR", "EUR"];
 const eventRef = (code) => doc(db, "tournamentInvites", code);
@@ -120,20 +120,83 @@ export function openEntryFeeManager(modal, code) {
 export function openOwnPayment(modal, code, eventName) {
   const uid = auth.currentUser?.uid;
   if (!uid) return;
-  const body = document.createElement("p");
-  body.textContent = "Loading entry fee and payment…";
-  modal.open(`Entry fee · ${eventName}`, body);
-  Promise.all([getDoc(feeRef(code)), getDoc(receiptRef(code, uid))]).then(([fee, record]) => {
-    if (auth.currentUser?.uid !== uid) return;
-    const receipt = record.data();
-    const settings = fee.data();
-    if (receipt?.paidAt && !receipt.voidedAt) {
+  const ref = receiptRef(code, uid);
+  const body = document.createElement("div");
+  body.className = "entry-form";
+  body.innerHTML = `
+    <p role="status" data-payment>Loading entry fee and payment…</p>
+    <div class="form-actions">
+      <button type="button" class="btn btn-ghost" hidden>Download payment confirmation</button>
+    </div>
+    <p class="muted" role="status" data-download-status></p>`;
+  const payment = body.querySelector("[data-payment]");
+  const download = body.querySelector("button");
+  const status = body.querySelector("[data-download-status]");
+  let active = true;
+  let settings;
+  let shownReceipt;
+  const isCurrent = () => active && auth.currentUser?.uid === uid;
+
+  function showPayment(receipt) {
+    shownReceipt = receipt;
+    const paid = Boolean(receipt?.paidAt && !receipt.voidedAt);
+    download.hidden = !paid;
+    if (paid) {
       const date = receipt.paidAt.toDate().toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
-      body.textContent = `Host confirmed ${money(receipt)} received at the venue · ${date}.`;
+      payment.textContent = `Host confirmed ${money(receipt)} received at the venue · ${date}.`;
     } else if (receipt?.voidedAt) {
-      body.textContent = "The host voided this payment record. Contact the host if you have already paid.";
+      payment.textContent = "The host voided this payment record. Contact the host if you have already paid.";
     } else {
-      body.textContent = settings?.amount ? `${money(settings)} · Pay at the venue. Payment has not been recorded.` : "No entry fee is set.";
+      payment.textContent = settings?.amount ? `${money(settings)} · Pay at the venue. Payment has not been recorded.` : "No entry fee is set.";
     }
-  }).catch(() => { body.textContent = "Could not load your entry fee and payment."; });
+  }
+
+  download.onclick = async () => {
+    if (!isCurrent()) return;
+    download.disabled = true;
+    status.textContent = "Verifying payment…";
+    try {
+      const latest = await getDocFromServer(ref);
+      if (!isCurrent()) return;
+      if (latest.metadata.hasPendingWrites) throw new Error("Payment update is pending.");
+      const receipt = latest.data();
+      const previous = shownReceipt;
+      showPayment(receipt);
+      status.textContent = "";
+      if (download.hidden) return;
+      if (!receipt.paidAt.isEqual(previous.paidAt) || receipt.amount !== previous.amount || receipt.currency !== previous.currency) {
+        status.textContent = "The payment record changed. Review it and download again.";
+        return;
+      }
+      const receivedAt = receipt.paidAt.toDate().toISOString();
+      const text = [
+        "Beyblade X Journey · Payment confirmation",
+        `Event: ${eventName.replace(/\s+/g, " ").trim()}`,
+        `Amount received: ${money(receipt)}`,
+        `Recorded at (UTC): ${receivedAt}`,
+        "The tournament host confirmed payment received at the venue.",
+      ].join("\n") + "\n";
+      const url = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "bbx-payment-confirmation.txt";
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+    } catch {
+      if (isCurrent()) status.textContent = "Could not verify the payment. Check your connection and try again.";
+    } finally {
+      download.disabled = false;
+    }
+  };
+
+  modal.open(`Entry fee · ${eventName}`, body, () => { active = false; });
+  Promise.all([getDoc(feeRef(code)), getDoc(ref)]).then(([fee, record]) => {
+    if (!isCurrent()) return;
+    settings = fee.data();
+    showPayment(record.data());
+  }).catch(() => {
+    if (isCurrent()) payment.textContent = "Could not load your entry fee and payment.";
+  });
 }
