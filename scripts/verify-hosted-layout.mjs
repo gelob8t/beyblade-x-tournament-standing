@@ -434,6 +434,30 @@ try {
       await hosted.getByRole("heading", { name: "Championship" }).waitFor();
       await hosted.getByRole("button", { name: "Open", exact: true }).click();
       await page.getByRole("heading", { name: "Championship", level: 1 }).waitFor();
+      if (width === 390) {
+        await page.getByRole("button", { name: "Challonge handoff" }).click();
+        const roster = modal.getByRole("textbox", { name: "Roster for bulk entry" });
+        await modal.getByRole("button", { name: "Copy display names" }).waitFor();
+        assert.deepEqual((await roster.inputValue()).split("\n"), names);
+        const link = modal.getByRole("textbox", { name: "Challonge bracket URL" });
+        const save = modal.getByRole("button", { name: "Save bracket link" });
+        await link.fill("https://challonge.com.example/fake");
+        await save.click();
+        await modal.getByText(/Enter a Challonge bracket URL/).waitFor();
+        await link.fill("https://arcade.challonge.com/spring_open?example=discard");
+        await save.click();
+        await modal.getByText("Bracket link saved.").waitFor();
+        const bracketLink = modal.getByRole("link", { name: "Open Challonge bracket" });
+        assert.equal(await bracketLink.getAttribute("href"), "https://arcade.challonge.com/spring_open");
+        await page.evaluate(() => window.closeTestModal());
+        await page.getByRole("button", { name: "Challonge handoff" }).click();
+        assert.equal(await link.inputValue(), "https://arcade.challonge.com/spring_open");
+        await link.fill("");
+        await save.click();
+        await modal.getByText("Bracket link removed.").waitFor();
+        assert.equal(await bracketLink.isVisible(), false);
+        await page.evaluate(() => window.closeTestModal());
+      }
       const venue = page.getByRole("link", { name: "Open venue display" });
       assert.equal(await venue.getAttribute("href"), "?venue=open");
       assert.equal(await venue.getAttribute("target"), "_blank");

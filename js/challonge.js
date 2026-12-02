@@ -26,6 +26,22 @@ export function parseChallongeInput(input) {
   return slugPart;
 }
 
+export function challongeBracketLink(input) {
+  let url;
+  try { url = new URL(String(input ?? "").trim()); } catch { /* handled below */ }
+  if (!url || !["http:", "https:"].includes(url.protocol) || url.port || url.username || url.password
+    || !/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)?challonge\.com$/.test(url.hostname)
+    || !/^\/[A-Za-z0-9_-]{1,150}\/?$/.test(url.pathname)) {
+    throw new Error("Enter a Challonge bracket URL, such as https://challonge.com/my-event.");
+  }
+  const host = url.hostname === "www.challonge.com" ? "challonge.com" : url.hostname;
+  return `https://${host}${url.pathname.replace(/\/$/, "")}`;
+}
+
+export function challongeRosterText(names) {
+  return names.map((name) => name.replace(/[\r\n\t\u2028\u2029]+/g, " ").trim()).filter(Boolean).join("\n");
+}
+
 /** The Challonge API URL to fetch (or to open directly, as a CORS fallback). */
 export function apiUrl(idOrSlug, apiKey = "") {
   const params = new URLSearchParams({ include_participants: "1", include_matches: "1" });

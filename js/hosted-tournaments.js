@@ -9,7 +9,9 @@ import {
   promoteNextWaitlistedPlayer, removeRegisteredPlayer,
   advanceBallot, ballotAllowsStart, confirmDrawnPlayers, getBallotOrder,
   listMyTournamentEntries, watchMyTournamentEntries, setPlayerCheckIn, getMyLineup, saveMyLineup,
+  readRegistrationRoster,
 } from "./tournament-registration.js";
+import { challongeBracketLink, challongeRosterText } from "./challonge.js";
 import { mountPassCheckIn, openCheckInAssignments, openCheckInStaff, passCheckInFields } from "./check-in.js";
 import { openPublicEventSettings } from "./public-events.js";
 import { writeHostedPlayerRecords } from "./hosted-player-records.js";
@@ -21,7 +23,7 @@ import { streamProjection } from "./stream-projection.js";
 import {
   FORMATS, DEFAULT_POINTS, FINISH_LABELS, standings, queue,
   MAX_STADIUMS, MAX_PLAYERS, OFFICIAL_ROLES, stadiums, configureStadiums, matchSides,
-  changeTable, dispatchNextMatch, swapSides, tally, matchTarget, recordResult, validateTournamentLineup, tournamentGameStats,
+  changeTable, dispatchNextMatch, swapSides, tally, matchTarget, recordResult, validateTournamentLineup, tournamentGameStats, registeredPlayerNames,
 } from "./tournament.js";
 
 let unsubscribeRoster;
@@ -151,6 +153,7 @@ export function renderHostedTournaments(main, { modal, toast, decks = [], eventI
         showStats() { openTournamentStats(owner, event, modal); },
         showAnalytics() { openTournamentAnalytics(owner, event, modal); },
         showAudit() { openTournamentAudit(modal, owner, event.id); },
+        openChallonge() { openChallongeHandoff(modal, owner, event); },
         chat() { openEventChat(modal, event.registrationCode, event.name, true); },
         entryFees() { openEntryFeeManager(modal, event.registrationCode); },
         async publishRecords() {
@@ -678,6 +681,7 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
         <button type="button" class="btn btn-ghost" data-event-chat>Event chat</button>
         <button type="button" class="btn btn-ghost" data-entry-fees>Entry fees</button>
         <button type="button" class="btn btn-ghost" data-audit-log>Tournament audit log</button>
+        <button type="button" class="btn btn-ghost" data-challonge>Challonge handoff</button>
         <button type="button" class="btn btn-ghost" data-back>All hosted tournaments</button>
       </div>
     </div>
@@ -727,6 +731,7 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
   main.querySelector("[data-event-chat]").onclick = () => openEventChat(modal, code, event.name, true);
   main.querySelector("[data-entry-fees]").onclick = () => openEntryFeeManager(modal, code);
   main.querySelector("[data-audit-log]").onclick = () => openTournamentAudit(modal, auth.currentUser?.uid, event.id);
+  main.querySelector("[data-challonge]").onclick = () => openChallongeHandoff(modal, auth.currentUser?.uid, event);
   if (event.inviteOnly) {
     const link = new URL(location.pathname, location.origin);
     link.searchParams.set("tournament", code);
@@ -1285,7 +1290,7 @@ function openStreamSettings(owner, event, modal) {
   modal.open("Stream overlay", form);
 }
 
-function renderEvent(main, event, { back, editStadiums, editGuests, showStats, showAnalytics, showAudit, chat, entryFees, publishRecords, streamOverlay, score, assignJudge, setAutoDispatch, mutate, toast }) {
+function renderEvent(main, event, { back, editStadiums, editGuests, showStats, showAnalytics, showAudit, openChallonge, chat, entryFees, publishRecords, streamOverlay, score, assignJudge, setAutoDispatch, mutate, toast }) {
   const existing = main.querySelector("[data-host-event]");
   const round = existing?.dataset.hostEvent === event.id
     ? existing.querySelector('[data-round-select][data-follow-current="false"]')?.value
@@ -1396,6 +1401,7 @@ function renderEvent(main, event, { back, editStadiums, editGuests, showStats, s
             <button type="button" class="btn btn-ghost" data-tournament-stats>Player and Bey stats</button>
             <button type="button" class="btn btn-ghost" data-tournament-analytics>Tournament analytics</button>
             <button type="button" class="btn btn-ghost" data-audit-log>Tournament audit log</button>
+            <button type="button" class="btn btn-ghost" data-challonge>Challonge handoff</button>
           </div>
         </div>
         <p class="muted">${esc(deckRulesText(event.deckRules))}</p>
@@ -1414,6 +1420,7 @@ function renderEvent(main, event, { back, editStadiums, editGuests, showStats, s
   main.querySelector("[data-tournament-stats]").onclick = showStats;
   main.querySelector("[data-tournament-analytics]").onclick = showAnalytics;
   main.querySelector("[data-audit-log]").onclick = showAudit;
+  main.querySelector("[data-challonge]").onclick = openChallonge;
   const recordsButton = main.querySelector("[data-publish-records]");
   if (recordsButton) recordsButton.onclick = async () => {
     recordsButton.disabled = true;
@@ -1619,6 +1626,87 @@ function openGuestLineups(event, modal, mutate) {
   };
   show();
   modal.open("Guest lineups", form);
+}
+
+function openChallongeHandoff(modal, owner, event) {
+  if (!owner) return;
+  const body = document.createElement("div");
+  body.className = "entry-form";
+  body.innerHTML = `
+    <form class="entry-form">
+      <label class="field"><span>Challonge bracket URL</span><input name="link" type="url" maxlength="250" autocomplete="off" placeholder="https://challonge.com/my-event"></label>
+      <div class="form-actions">
+        <button class="btn btn-primary">Save bracket link</button>
+        <a class="btn btn-ghost" data-bracket target="_blank" rel="noopener noreferrer" hidden>Open Challonge bracket</a>
+      </div>
+      <p class="muted" role="status"></p>
+    </form>
+    <label class="field"><span>Roster for bulk entry</span><textarea rows="6" readonly></textarea></label>
+    <p class="muted" data-roster-status role="status">Loading roster…</p>
+    <div class="form-actions"><button type="button" class="btn btn-ghost" data-copy-roster disabled>Copy display names</button></div>`;
+  const form = body.querySelector("form");
+  const field = form.elements.link;
+  const link = body.querySelector("[data-bracket]");
+  const status = form.querySelector("[role=status]");
+  const roster = body.querySelector("textarea");
+  const rosterStatus = body.querySelector("[data-roster-status]");
+  const copy = body.querySelector("[data-copy-roster]");
+  let saved = event.challongeUrl ?? null;
+  function showLink() {
+    try {
+      link.href = challongeBracketLink(saved);
+      link.hidden = false;
+    } catch {
+      link.removeAttribute("href");
+      link.hidden = true;
+    }
+  }
+  field.value = saved ?? "";
+  showLink();
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const button = form.querySelector("button");
+    button.disabled = true;
+    status.textContent = "";
+    try {
+      if (auth.currentUser?.uid !== owner) throw new Error("Sign in again to edit the bracket link.");
+      const value = field.value.trim() ? challongeBracketLink(field.value) : null;
+      const ref = doc(db, "users", owner, HOSTED_COLLECTION, event.id);
+      await runTransaction(db, async (transaction) => {
+        const current = (await transaction.get(ref)).data();
+        if (!current) throw new Error("Tournament unavailable.");
+        if ((current.challongeUrl ?? null) !== saved) throw new Error("The bracket link changed. Reopen this window.");
+        transaction.update(ref, { challongeUrl: value });
+      });
+      saved = value;
+      field.value = saved ?? "";
+      showLink();
+      status.textContent = saved ? "Bracket link saved." : "Bracket link removed.";
+    } catch (error) {
+      status.textContent = error.message || "Could not save the bracket link.";
+    } finally { button.disabled = false; }
+  };
+  copy.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(roster.value);
+      rosterStatus.textContent = "Display names copied.";
+    } catch {
+      roster.focus();
+      roster.select();
+      rosterStatus.textContent = "Display names selected. Copy them to your clipboard.";
+    }
+  };
+  modal.open("Challonge handoff", body);
+  const names = event.draft ? readRegistrationRoster(event.registrationCode)
+    .then((rows) => registeredPlayerNames(event.names, rows)) : Promise.resolve(event.players);
+  names.then((players) => {
+    if (auth.currentUser?.uid !== owner) return;
+    roster.value = challongeRosterText(players);
+    copy.disabled = !roster.value;
+    rosterStatus.textContent = roster.value
+      ? "Review the names, then paste them into Challonge’s Participants → Bulk Add using Display Name."
+      : "No confirmed players to copy yet.";
+  }).catch(() => { rosterStatus.textContent = "Could not load the roster."; });
 }
 
 function openTournamentAnalytics(owner, event, modal) {
