@@ -1,3 +1,4 @@
+import { currentLanguage, localizedText } from "./language.js";
 import {
   auth, db, collection, deleteDoc, doc, limit, onSnapshot, orderBy, query, runTransaction, serverTimestamp, setDoc,
 } from "./firebase.js";
@@ -10,21 +11,23 @@ export function openEventChat(modal, code, name, host = false) {
   const messages = collection(parent, "chatMessages");
   const body = document.createElement("div");
   body.className = "entry-form";
+  body.lang = currentLanguage();
+  const dateLocale = body.lang === "fil" ? "fil-PH" : undefined;
   body.innerHTML = `
     ${host ? `<form class="entry-form" data-settings>
-      <label class="field"><span>Chat mode</span><select name="mode" disabled>
-        <option value="off">Off</option>
-        <option value="announcements">Announcements only</option>
-        <option value="conversation">Open conversation</option>
+      <label class="field"><span>${localizedText("chatMode")}</span><select name="mode" disabled>
+        <option value="off">${localizedText("chatModeOff")}</option>
+        <option value="announcements">${localizedText("chatAnnouncements")}</option>
+        <option value="conversation">${localizedText("chatConversation")}</option>
       </select></label>
-      <div class="form-actions"><button class="btn btn-ghost" disabled>Save chat mode</button></div>
+      <div class="form-actions"><button class="btn btn-ghost" disabled>${localizedText("chatSaveMode")}</button></div>
     </form>` : ""}
-    <p class="muted" data-chat-status role="status">Connecting to event chat…</p>
+    <p class="muted" data-chat-status role="status">${localizedText("chatConnecting")}</p>
     <p class="muted" data-action-status role="status"></p>
-    <div class="event-chat-history card-list" role="log" aria-label="Recent messages"></div>
+    <div class="event-chat-history card-list" role="log" aria-label="${localizedText("chatRecentMessages")}"></div>
     <form class="entry-form" data-composer hidden>
-      <label class="field"><span>Message</span><textarea name="message" rows="2" maxlength="500" required></textarea></label>
-      <div class="form-actions"><button class="btn btn-primary">Send message</button></div>
+      <label class="field"><span>${localizedText("chatMessage")}</span><textarea name="message" rows="2" maxlength="500" required></textarea></label>
+      <div class="form-actions"><button class="btn btn-primary">${localizedText("chatSend")}</button></div>
     </form>`;
   const controls = body.querySelector("[data-settings]");
   const status = body.querySelector("[data-chat-status]");
@@ -39,21 +42,21 @@ export function openEventChat(modal, code, name, host = false) {
     if (!active || auth.currentUser?.uid !== uid) return;
     if (snapshot.metadata.fromCache) {
       history.replaceChildren();
-      status.textContent = "Waiting for a live chat connection…";
+      status.textContent = localizedText("chatWaiting");
       return;
     }
     const latest = snapshot.docs.filter((row) => !row.metadata.hasPendingWrites);
-    status.textContent = latest.length ? "Showing the latest 40 messages." : "No messages yet.";
+    status.textContent = latest.length ? localizedText("chatShowingRecent") : localizedText("chatNoMessages");
     history.replaceChildren(...latest.reverse().map((row) => {
       const message = row.data();
       const card = document.createElement("article");
       card.className = "panel event-chat-message";
       const author = document.createElement("strong");
-      author.textContent = message.host ? "Host · Organizer" : message.author;
+      author.textContent = message.host ? localizedText("chatOrganizer") : message.author;
       const time = message.createdAt?.toDate();
       const meta = document.createElement("small");
       meta.className = "muted";
-      meta.textContent = time?.toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" }) ?? "";
+      meta.textContent = time?.toLocaleString(dateLocale, { dateStyle: "short", timeStyle: "short" }) ?? "";
       const text = document.createElement("p");
       text.textContent = message.text;
       card.append(author, meta, text);
@@ -61,13 +64,13 @@ export function openEventChat(modal, code, name, host = false) {
         const remove = document.createElement("button");
         remove.type = "button";
         remove.className = "btn btn-ghost btn-sm";
-        remove.textContent = "Remove message";
+        remove.textContent = localizedText("chatRemove");
         remove.onclick = async () => {
-          if (!window.confirm("Remove this message for everyone in the chat?")) return;
+          if (!window.confirm(localizedText("chatRemoveConfirm"))) return;
           remove.disabled = true;
           try { await deleteDoc(row.ref); }
           catch {
-            action.textContent = "Could not remove the message.";
+            action.textContent = localizedText("chatRemoveFailed");
             remove.disabled = false;
           }
         };
@@ -91,12 +94,12 @@ export function openEventChat(modal, code, name, host = false) {
   if (controls) controls.onsubmit = async (e) => {
     e.preventDefault();
     const button = controls.querySelector("button");
-    if (!navigator.onLine) { action.textContent = "Connect to the internet to change chat settings."; return; }
+    if (!navigator.onLine) { action.textContent = localizedText("chatConnectForSettings"); return; }
     button.disabled = true;
     try {
       await setDoc(settings, { mode: controls.elements.mode.value });
-      action.textContent = "Chat mode saved.";
-    } catch { action.textContent = "Could not change the chat mode."; }
+      action.textContent = localizedText("chatModeSaved");
+    } catch { action.textContent = localizedText("chatModeFailed"); }
     finally { button.disabled = mode === undefined; }
   };
 
@@ -106,30 +109,30 @@ export function openEventChat(modal, code, name, host = false) {
     const field = composer.elements.message;
     const text = field.value.trim();
     if (!text) return;
-    if (!navigator.onLine) { action.textContent = "Connect to the internet to send a message."; return; }
+    if (!navigator.onLine) { action.textContent = localizedText("chatConnectToSend"); return; }
     button.disabled = field.disabled = true;
     action.textContent = "";
     try {
       await runTransaction(db, async (transaction) => {
         const current = (await transaction.get(settings)).data()?.mode;
         if (current !== "conversation" && !(current === "announcements" && host)) {
-          throw new Error("Posting is unavailable.");
+          throw new Error(localizedText("chatPostingUnavailable"));
         }
         const author = host ? "Host" : (await transaction.get(doc(parent, "players", uid))).data()?.name;
-        if (!author || auth.currentUser?.uid !== uid) throw new Error("Your chat access changed.");
+        if (!author || auth.currentUser?.uid !== uid) throw new Error(localizedText("chatAccessChanged"));
         const message = doc(messages);
         transaction.set(message, { author, host, text, createdAt: serverTimestamp() });
         transaction.set(doc(parent, "chatPostLimits", uid), { messageId: message.id, at: serverTimestamp() });
       });
       field.value = "";
     } catch (error) {
-      action.textContent = error.code === "permission-denied" ? "Could not send. Wait at least 3 seconds between messages and check your chat access."
-        : error.message || "Could not send the message.";
+      action.textContent = error.code === "permission-denied" ? localizedText("chatSendDenied")
+        : error.message || localizedText("chatSendFailed");
     } finally { button.disabled = field.disabled = false; }
   };
 
   let stopSettings;
-  modal.open(`Event chat · ${name}`, body, () => {
+  modal.open(localizedText("eventChatTitle", name), body, () => {
     active = false;
     stopSettings?.();
     stopMessages?.();
@@ -137,7 +140,7 @@ export function openEventChat(modal, code, name, host = false) {
   stopSettings = onSnapshot(settings, { includeMetadataChanges: true }, (snapshot) => {
     if (!active || auth.currentUser?.uid !== uid) return;
     if (snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites) {
-      unavailable("Waiting for a live chat connection…");
+      unavailable(localizedText("chatWaiting"));
       return;
     }
     const next = snapshot.data()?.mode ?? "off";
@@ -151,10 +154,10 @@ export function openEventChat(modal, code, name, host = false) {
       for (const field of controls.elements) field.disabled = false;
     }
     composer.hidden = mode !== "conversation" && !(mode === "announcements" && host);
-    status.textContent = mode === "off" ? "Event chat is off." : "Loading recent messages…";
+    status.textContent = mode === "off" ? localizedText("chatIsOff") : localizedText("chatLoading");
     if (mode !== "off") {
       stopMessages = onSnapshot(query(messages, orderBy("createdAt", "desc"), limit(40)),
-        { includeMetadataChanges: true }, drawMessages, () => unavailable("Event chat is unavailable."));
+        { includeMetadataChanges: true }, drawMessages, () => unavailable(localizedText("chatUnavailable")));
     }
-  }, () => unavailable("Event chat is unavailable."));
+  }, () => unavailable(localizedText("chatUnavailable")));
 }

@@ -1,4 +1,4 @@
-import { currentLanguage, localizedText } from "./language.js";
+import { currentLanguage, localizedText, setLocalizedText } from "./language.js";
 import {
   auth, db, collection, doc, getDoc, getDocs, onSnapshot, orderBy, query, runTransaction, serverTimestamp,
 } from "./firebase.js";
@@ -102,6 +102,7 @@ export function mountJoinedTournamentList(container, filter, onOpen, onChat, onP
       button.onclick = () => onOpen(button.dataset.entry);
     }
     for (const button of container.querySelectorAll("[data-joined-chat]")) {
+      setLocalizedText(button, "eventChat");
       const event = rows.find(({ code }) => code === button.dataset.joinedChat);
       button.onclick = () => onChat(event.code, event.name);
     }
@@ -750,7 +751,9 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
 
   main.querySelector("[data-back]").onclick = back;
   const code = event.registrationCode;
-  main.querySelector("[data-event-chat]").onclick = () => openEventChat(modal, code, event.name, true);
+  const chatButton = main.querySelector("[data-event-chat]");
+  setLocalizedText(chatButton, "eventChat");
+  chatButton.onclick = () => openEventChat(modal, code, event.name, true);
   main.querySelector("[data-entry-fees]").onclick = () => openEntryFeeManager(modal, code);
   main.querySelector("[data-audit-log]").onclick = () => openTournamentAudit(modal, auth.currentUser?.uid, event.id);
   main.querySelector("[data-challonge]").onclick = () => openChallongeHandoff(modal, auth.currentUser?.uid, event);
@@ -1471,7 +1474,10 @@ function renderEvent(main, event, { back, editStadiums, editGuests, showStats, s
   };
   main.querySelector("[data-stream-overlay]").onclick = streamOverlay;
   const chatButton = main.querySelector("[data-event-chat]");
-  if (chatButton) chatButton.onclick = chat;
+  if (chatButton) {
+    setLocalizedText(chatButton, "eventChat");
+    chatButton.onclick = chat;
+  }
   const paymentButton = main.querySelector("[data-entry-fees]");
   if (paymentButton) paymentButton.onclick = entryFees;
   main.querySelector("[data-back]").onclick = back;
