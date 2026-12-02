@@ -12,6 +12,7 @@ const SHELL = [
   "./index.html",
   "./styles.css",
   "./js/app.js",
+  "./js/language.js",
   "./js/firebase.js",
   "./js/firebase-config.js",
   "./js/store.js",

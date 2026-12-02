@@ -365,7 +365,18 @@ const firebase = `
     ] });
     window.refreshTournament();
     return () => {};
-  }`;
+  }
+  export const onAuthStateChanged = (_, callback) => queueMicrotask(() => callback(null));
+  export const addDoc = () => {};
+  export const arrayUnion = () => {};
+  export const arrayRemove = () => {};
+  export const createUserWithEmailAndPassword = () => {};
+  export const signInWithEmailAndPassword = () => {};
+  export const signOut = () => {};
+  export const updateProfile = () => {};
+  export const sendPasswordResetEmail = () => {};
+  export const waitForPendingWrites = () => {};
+  `;
 
 const browser = await chromium.launch();
 try {
@@ -380,11 +391,35 @@ try {
       });
       await page.route("https://layout.test/**", async (route) => {
         const path = new URL(route.request().url()).pathname;
-        if (path === "/favicon.ico") return route.fulfill({ status: 204 });
-        const contentType = path === "/" || path.endsWith(".html") ? "text/html" : path.endsWith(".css") ? "text/css" : "text/javascript";
+        if (/^\/(favicon\.ico|manifest\.webmanifest|icons\/|sw\.js)/.test(path)) return route.fulfill({ status: 204 });
+        const contentType = path === "/" || path.endsWith(".html") ? "text/html" : path.endsWith(".css") ? "text/css" : path.endsWith(".json") ? "application/json" : "text/javascript";
         const body = path === "/" ? html : path === "/js/firebase.js" ? firebase : await readFile(new URL(path.slice(1), root));
         await route.fulfill({ body, contentType });
       });
+      if (width !== 1440) {
+        await page.goto("https://layout.test/index.html");
+        const landing = page.locator("#landing");
+        const signIn = page.locator("#auth-view");
+        const language = signIn.getByRole("combobox");
+        await landing.getByRole("combobox").selectOption("fil");
+        await landing.getByRole("button", { name: "Magsimula nang libre" }).click();
+        assert.equal(await language.inputValue(), "fil");
+        assert.equal(await signIn.locator("#auth-submit-label").textContent(), "Gumawa ng account");
+        assert.equal(await page.locator('[data-view="hosted"]').getAttribute("lang"), "fil");
+        await signIn.getByRole("textbox", { name: "Email" }).fill("blader@example.test");
+        await language.selectOption("en");
+        assert.equal(await signIn.locator("#auth-submit-label").textContent(), "Create account");
+        assert.equal(await signIn.getByRole("textbox", { name: "Email" }).inputValue(), "blader@example.test");
+        await signIn.locator('[data-mode="signin"]').click();
+        await language.selectOption("fil");
+        assert.equal(await signIn.locator("#auth-submit-label").textContent(), "Mag-sign in");
+        assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+        await page.reload();
+        await landing.getByRole("button", { name: "Mag-sign in", exact: true }).waitFor();
+        assert.equal(await landing.getByRole("combobox").inputValue(), "fil");
+        await landing.getByRole("combobox").selectOption("en");
+        console.log(`Filipino preference, sign-in modes, and reload passed at ${width}px.`);
+      }
       await page.goto("https://layout.test/");
       const friendMatches = await page.evaluate(async () => {
         const { findBladers } = await import("/js/tournament-registration.js");
