@@ -902,8 +902,10 @@ try {
         await chatMode.selectOption("announcements");
         await saveMode.click();
         await chatMessage.fill("Check in at the desk.");
+        await modal.getByText("Characters remaining: 479", { exact: true }).waitFor();
         await sendChat.click();
         await modal.getByText("Check in at the desk.", { exact: true }).waitFor();
+        await modal.getByText("Characters remaining: 500", { exact: true }).waitFor();
         await page.evaluate(() => {
           window.switchTestAccount("casey");
           window.openTestChat();

@@ -256,6 +256,7 @@ const labels = {
   chatSaveMode: ["Save chat mode", "I-save ang mode ng chat"],
   chatConnecting: ["Connecting to event chat…", "Kumokonekta sa chat ng event…"],
   chatRecentMessages: ["Recent messages", "Kamakailang mga mensahe"],
+  chatCharactersRemaining: ["Characters remaining: {value}", "Natitirang character: {value}"],
   chatMessage: ["Message", "Mensahe"],
   chatSend: ["Send message", "Ipadala ang mensahe"],
   chatWaiting: ["Waiting for a live chat connection…", "Naghihintay na makakonekta sa chat…"],

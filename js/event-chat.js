@@ -26,7 +26,8 @@ export function openEventChat(modal, code, name, host = false) {
     <p class="muted" data-action-status role="status"></p>
     <div class="event-chat-history card-list" role="log" aria-label="${localizedText("chatRecentMessages")}"></div>
     <form class="entry-form" data-composer hidden>
-      <label class="field"><span>${localizedText("chatMessage")}</span><textarea name="message" rows="2" maxlength="500" required></textarea></label>
+      <label class="field"><span>${localizedText("chatMessage")}</span><textarea name="message" rows="2" maxlength="500" aria-describedby="event-chat-character-count" required></textarea></label>
+      <p class="muted small" id="event-chat-character-count"></p>
       <div class="form-actions"><button class="btn btn-primary">${localizedText("chatSend")}</button></div>
     </form>`;
   const controls = body.querySelector("[data-settings]");
@@ -34,6 +35,13 @@ export function openEventChat(modal, code, name, host = false) {
   const action = body.querySelector("[data-action-status]");
   const history = body.querySelector("[role=log]");
   const composer = body.querySelector("[data-composer]");
+  const field = composer.elements.message;
+  const characterCount = composer.querySelector("#event-chat-character-count");
+  function updateCharacterCount() {
+    characterCount.textContent = localizedText("chatCharactersRemaining", field.maxLength - field.value.length);
+  }
+  field.addEventListener("input", updateCharacterCount);
+  updateCharacterCount();
   let mode;
   let stopMessages;
   let active = true;
@@ -106,7 +114,6 @@ export function openEventChat(modal, code, name, host = false) {
   composer.onsubmit = async (e) => {
     e.preventDefault();
     const button = composer.querySelector("button");
-    const field = composer.elements.message;
     const text = field.value.trim();
     if (!text) return;
     if (!navigator.onLine) { action.textContent = localizedText("chatConnectToSend"); return; }
@@ -125,6 +132,7 @@ export function openEventChat(modal, code, name, host = false) {
         transaction.set(doc(parent, "chatPostLimits", uid), { messageId: message.id, at: serverTimestamp() });
       });
       field.value = "";
+      updateCharacterCount();
     } catch (error) {
       action.textContent = error.code === "permission-denied" ? localizedText("chatSendDenied")
         : error.message || localizedText("chatSendFailed");
