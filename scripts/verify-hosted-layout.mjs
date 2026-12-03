@@ -1119,6 +1119,18 @@ try {
         });
         const filipinoLink = modal.getByRole("link", { name: "Mag-sign in para sumali sa Check-in test" });
         await filipinoLink.waitFor();
+        if (width === 390) {
+          await page.evaluate(() => {
+            Object.defineProperty(navigator, "clipboard", {
+              configurable: true,
+              value: { writeText: async (link) => { window.testPublicRegistrationLink = link; } },
+            });
+          });
+          await modal.getByRole("button", { name: "Kopyahin ang link ng pagpaparehistro para sa Check-in test" }).click();
+          await modal.getByText("Nakopya ang link ng pagpaparehistro.", { exact: true }).waitFor();
+          assert.equal(await page.evaluate(() => window.testPublicRegistrationLink), await filipinoLink.evaluate((link) => link.href));
+          await page.evaluate(() => { delete navigator.clipboard; });
+        }
         const formatFilter = modal.getByLabel("Format ng torneo");
         await formatFilter.selectOption("double");
         await filipinoLink.waitFor({ state: "hidden" });

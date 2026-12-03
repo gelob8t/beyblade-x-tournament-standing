@@ -73,6 +73,33 @@ export function openPublicEvents(modal, onJoin) {
         };
         card.append(calendar);
       }
+      const registrationLink = new URL(location.pathname, location.origin);
+      registrationLink.searchParams.set("tournament", code);
+      const copy = document.createElement("button");
+      copy.type = "button";
+      copy.className = "btn btn-ghost btn-sm";
+      copy.textContent = localizedText("publicEventCopyLink");
+      copy.setAttribute("aria-label", localizedText("publicEventCopyLinkFor", name));
+      const copyStatus = document.createElement("p");
+      copyStatus.className = "muted";
+      copyStatus.setAttribute("role", "status");
+      copy.onclick = async () => {
+        try {
+          await navigator.clipboard.writeText(registrationLink.href);
+          copyStatus.textContent = localizedText("publicEventLinkCopied");
+        } catch {
+          copyStatus.textContent = localizedText("publicEventLinkCopyFailed");
+          const field = document.createElement("input");
+          field.type = "url";
+          field.readOnly = true;
+          field.value = registrationLink.href;
+          field.setAttribute("aria-label", localizedText("publicEventRegistrationLink"));
+          copyStatus.append(field);
+          field.focus();
+          field.select();
+        }
+      };
+      card.append(copy, copyStatus);
       if (signupPaused || ballotPhase === "closed") {
         const paused = document.createElement("span");
         paused.className = "chip";
@@ -90,9 +117,7 @@ export function openPublicEvents(modal, onJoin) {
         join.type = "button";
         join.onclick = () => onJoin(code);
       } else {
-        const link = new URL(location.pathname, location.origin);
-        link.searchParams.set("tournament", code);
-        join.href = link.href;
+        join.href = registrationLink.href;
       }
       card.append(join);
       return card;
