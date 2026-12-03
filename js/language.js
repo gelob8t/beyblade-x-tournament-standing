@@ -1,5 +1,9 @@
 const preferenceKey = "bbx-language";
 const labels = {
+  hostRecordsShare: ["Share player records", "Ibahagi ang mga rekord ng manlalaro"],
+  hostRecordsShared: ["Player records shared with participants.", "Naibahagi sa mga kalahok ang mga rekord ng manlalaro."],
+  hostRecordsShareUnavailable: ["Tournament unavailable.", "Hindi available ang torneo."],
+  hostRecordsShareFailed: ["Could not share player records.", "Hindi maibahagi ang mga rekord ng manlalaro."],
   hostRecordsTitle: ["Hosted tournament records", "Mga rekord sa mga na-host na torneo"],
   hostRecordsDescription: ["Completed hosted tournaments linked to your account.", "Mga natapos na na-host na torneo na naka-link sa account mo."],
   hostRecordsSummary: ["Hosted record summary", "Buod ng mga rekord sa torneo"],
