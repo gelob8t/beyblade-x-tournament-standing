@@ -176,10 +176,14 @@ const firebase = `
     auditEntry: path[0] === "entries",
   });
   export const orderBy = () => {};
-  export const query = (source, filter, cursor) => {
+  export const query = (source, filter, cursor, ...rest) => {
     if (source === "check-in-roster") return filter?.[0] === "checkInPass" ? { pass: filter[2] } : source;
     if (source?.recordsFor) return { ...source, offset: cursor === undefined ? 0 : cursor + 1 };
-    if (source === "publicTournamentEvents") return { publicEvents: true, fromDate: filter?.[0] === "date" ? filter[2] : "" };
+    if (source === "publicTournamentEvents") {
+      const dateBounds = [filter, cursor, ...rest].filter((bound) => bound?.[0] === "date");
+      return { publicEvents: true, fromDate: dateBounds.find((bound) => bound[1] === ">=")?.[2],
+        throughDate: dateBounds.find((bound) => bound[1] === "<=")?.[2] };
+    }
     return ["bladerDirectory", "waitlist", "chatMessages", "entries"].includes(source) ? source : undefined;
   };
   const lobby = { open: false, lineupPhase: "qualifying" };
@@ -224,7 +228,8 @@ const firebase = `
       .map((record, index) => ({ recordIndex: offset + index, data: () => record }));
   }
   export const getDocs = async (source) => source?.publicEvents
-    ? { docs: publicEvent && publicEvent.date >= source.fromDate ? [{ id: checkInCode, data: () => publicEvent }] : [] }
+    ? { docs: publicEvent && (!source.fromDate || publicEvent.date >= source.fromDate)
+        && (!source.throughDate || publicEvent.date <= source.throughDate) ? [{ id: checkInCode, data: () => publicEvent }] : [] }
     : source === "check-in-roster"
     ? { docs: rosterDocs() }
     : source === "paymentReceipts"
@@ -1172,6 +1177,16 @@ try {
         await fromDate.fill("2027-01-16");
         await filipinoLink.waitFor();
         await fromDate.fill("");
+        await filipinoLink.waitFor();
+        const throughDate = modal.getByLabel("Hanggang sa petsa");
+        await throughDate.fill("2027-01-15");
+        await modal.getByText("Walang nakalistang pampublikong event sa saklaw ng mga petsang ito.").waitFor();
+        await fromDate.fill("2027-01-16");
+        await modal.getByText(/Pumili ng petsa ng pagtatapos/).waitFor();
+        await throughDate.fill("2027-01-16");
+        await filipinoLink.waitFor();
+        await fromDate.fill("");
+        await throughDate.fill("");
         await filipinoLink.waitFor();
         if (width === 390) {
           const [download] = await Promise.all([
