@@ -778,8 +778,14 @@ try {
         assert.equal(await summary.locator("[data-total]").textContent(), "20");
         assert.equal(await summary.locator("[data-titles]").textContent(), "1");
         assert.equal(await summary.locator("[data-match-record]").textContent(), `${initial.wins + 19} wins · ${initial.losses + 19} losses`);
+        const titlesOnly = modal.getByRole("checkbox", { name: "Show titles only" });
+        await titlesOnly.check();
+        assert.equal(await modal.getByRole("article").count(), 1);
         await loadMore.click();
         await modal.getByRole("heading", { name: "Previous event 20", exact: true }).waitFor();
+        assert.equal(await modal.getByRole("article").count(), 2);
+        await titlesOnly.uncheck();
+        assert.equal(await modal.getByRole("article").count(), 21);
         const wins = initial.wins + 20;
         const losses = initial.losses + 20;
         assert.equal(await summary.locator("[data-total]").textContent(), "21");
