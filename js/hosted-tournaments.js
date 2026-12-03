@@ -707,7 +707,7 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
         <div class="head-actions">
           <button type="button" class="btn btn-ghost" data-copy-code>Copy code</button>
           <button type="button" class="btn btn-ghost" data-copy-link>Copy link</button>
-          <button type="button" class="btn btn-ghost" data-public-listing>Public event listing</button>
+          <button type="button" class="btn btn-ghost" data-public-listing data-i18n="listingTitle" lang="${currentLanguage()}">${localizedText("listingTitle")}</button>
           <button type="button" class="btn btn-ghost" data-ballot-action disabled>Open ballot entries</button>
         </div>
         <p class="muted" data-ballot-status role="status" hidden></p>

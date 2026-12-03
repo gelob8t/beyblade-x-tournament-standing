@@ -135,18 +135,21 @@ export function openPublicEvents(modal, onJoin) {
 }
 
 export function openPublicEventSettings(modal, event) {
+  const language = currentLanguage();
+  const t = (key) => localizedText(key, undefined, language);
   const form = document.createElement("form");
+  form.lang = language;
   form.className = "entry-form";
   form.innerHTML = `
-    <p class="muted">Publishing makes this event’s name, date, venue, format and registration link visible to anyone. Anyone with the link can register while registration is open.</p>
-    <label class="field"><span>Event date</span><input name="date" type="date" max="9999-12-31" required></label>
-    <label class="field"><span>Venue</span><input name="venue" maxlength="120" required></label>
-    <p class="muted" role="status">Loading listing…</p>
+    <p class="muted">${t("listingDescription")}</p>
+    <label class="field"><span>${t("listingDate")}</span><input name="date" type="date" max="9999-12-31" required></label>
+    <label class="field"><span>${t("listingVenue")}</span><input name="venue" maxlength="120" required></label>
+    <p class="muted" role="status">${t("listingLoading")}</p>
     <div class="form-actions">
-      <button class="btn btn-primary" disabled>Publish event</button>
-      <button type="button" class="btn btn-ghost" data-remove hidden>Remove listing</button>
+      <button class="btn btn-primary" disabled>${t("listingPublish")}</button>
+      <button type="button" class="btn btn-ghost" data-remove hidden>${t("listingRemove")}</button>
     </div>
-    <p class="muted" data-link-note hidden>Removing a listing leaves existing registration links usable.</p>`;
+    <p class="muted" data-link-note hidden>${t("listingLinkNote")}</p>`;
   const status = form.querySelector("[role=status]");
   const publish = form.querySelector("button");
   const remove = form.querySelector("[data-remove]");
@@ -154,7 +157,7 @@ export function openPublicEventSettings(modal, event) {
   const fields = [form.elements.date, form.elements.venue];
   fields.forEach((field) => { field.disabled = true; });
   function showListing(listing) {
-    publish.textContent = listing ? "Save public listing" : "Publish event";
+    publish.textContent = listing ? t("listingSave") : t("listingPublish");
     remove.hidden = note.hidden = !listing;
   }
 
@@ -164,14 +167,16 @@ export function openPublicEventSettings(modal, event) {
       if (removeListing) {
         await removePublicEvent(event.registrationCode);
         showListing(false);
-        status.textContent = "Public listing removed.";
+        status.textContent = t("listingRemoved");
       } else {
         await savePublicEvent(event, form.elements.date.value, form.elements.venue.value);
         showListing(true);
-        status.textContent = "The event is listed publicly.";
+        status.textContent = t("listingListed");
       }
     } catch (error) {
-      status.textContent = error.message || "Could not update the listing.";
+      status.textContent = error.message === "Registration is closed." ? t("listingClosed")
+        : error.message === "Enter a venue up to 120 characters." ? t("listingInvalidVenue")
+        : t("listingUpdateFailed");
     } finally {
       publish.disabled = remove.disabled = false;
     }
@@ -181,15 +186,15 @@ export function openPublicEventSettings(modal, event) {
     void save(false);
   };
   remove.onclick = () => save(true);
-  modal.open("Public event listing", form);
+  modal.open(t("listingTitle"), form);
   getPublicEvent(event.registrationCode).then((listing) => {
     if (listing) {
       form.elements.date.value = listing.date;
       form.elements.venue.value = listing.venue;
     }
     showListing(listing);
-    status.textContent = listing ? "The event is listed publicly." : "The event is unlisted.";
+    status.textContent = listing ? t("listingListed") : t("listingUnlisted");
     fields.forEach((field) => { field.disabled = false; });
     publish.disabled = false;
-  }).catch(() => { status.textContent = "Could not load the listing. Reopen this dialog to try again."; });
+  }).catch(() => { status.textContent = t("listingLoadFailed"); });
 }
