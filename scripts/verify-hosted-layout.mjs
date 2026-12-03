@@ -788,8 +788,15 @@ try {
         await modal.getByText("Entry fee saved.").waitFor();
         const paymentSummary = modal.getByRole("region", { name: "Payment summary" });
         await paymentSummary.getByText("1 roster payment pending", { exact: true }).waitFor();
+        const paymentFilter = modal.getByRole("combobox", { name: "Filter roster by payment" });
+        await paymentFilter.selectOption("confirmed");
+        await modal.getByText("No roster players match this filter.").waitFor();
+        await modal.getByRole("button", { name: "Record payment for Casey" }).waitFor({ state: "hidden" });
+        await paymentFilter.selectOption("pending");
         page.once("dialog", (dialog) => dialog.accept());
         await modal.getByRole("button", { name: "Record payment for Casey" }).click();
+        await modal.getByText("No roster players match this filter.").waitFor();
+        await paymentFilter.selectOption("confirmed");
         await modal.getByText(/Payment recorded · PHP\s+150\.50/).waitFor();
         await paymentSummary.getByText(/PHP\s+150\.50/).waitFor();
         await paymentSummary.getByText("0 roster payments pending", { exact: true }).waitFor();
