@@ -11,6 +11,7 @@ export function openPublicEvents(modal, onJoin) {
   body.innerHTML = `
     <label class="field"><span>${localizedText("searchEvents")}</span><input type="search" data-search></label>
     <label class="field"><span>${localizedText("publicEventsFromDate")}</span><input type="date" data-from-date max="9999-12-31"></label>
+    <label class="field"><span>${localizedText("publicEventsThroughDate")}</span><input type="date" data-through-date max="9999-12-31"></label>
     <label class="field"><span>${localizedText("publicEventsFormat")}</span>
       <select data-format>
         <option value="">${localizedText("publicEventsAllFormats")}</option>
@@ -21,7 +22,8 @@ export function openPublicEvents(modal, onJoin) {
     <div class="card-list" data-events></div>
     <button type="button" class="btn btn-ghost" data-more>${localizedText("loadMoreEvents")}</button>`;
   const search = body.querySelector("[data-search]");
-  const dateInput = body.querySelector("[data-from-date]");
+  const fromDateInput = body.querySelector("[data-from-date]");
+  const throughDateInput = body.querySelector("[data-through-date]");
   const formatInput = body.querySelector("[data-format]");
   const status = body.querySelector("[role=status]");
   const list = body.querySelector("[data-events]");
@@ -29,6 +31,7 @@ export function openPublicEvents(modal, onJoin) {
   const events = new Map();
   let next;
   let fromDate = "";
+  let throughDate = "";
   let queryVersion = 0;
   let loading = false;
   let loadError = false;
@@ -122,9 +125,11 @@ export function openPublicEvents(modal, onJoin) {
       card.append(join);
       return card;
     }));
-    status.textContent = loading ? localizedText("loadingEvents")
+    const reversedDates = fromDate && throughDate && fromDate > throughDate;
+    status.textContent = reversedDates ? localizedText("publicEventsReversedDates")
+      : loading ? localizedText("loadingEvents")
       : loadError ? localizedText("eventsLoadFailed")
-      : !events.size ? localizedText(fromDate ? "noPublicEventsFromDate" : "noPublicEvents")
+      : !events.size ? localizedText(throughDate ? "noPublicEventsInRange" : fromDate ? "noPublicEventsFromDate" : "noPublicEvents")
       : !matches.length ? localizedText(next ? "noEventsLoadedMatch" : "noEventsMatch")
       : "";
     more.hidden = !loading && !loadError && !next;
@@ -139,7 +144,7 @@ export function openPublicEvents(modal, onJoin) {
     loadError = false;
     draw();
     try {
-      const page = await listPublicEvents(next, fromDate);
+      const page = await listPublicEvents(next, fromDate, throughDate);
       if (!active || version !== queryVersion) return;
       for (const event of page.events) events.set(event.code, event);
       next = page.next;
@@ -154,16 +159,21 @@ export function openPublicEvents(modal, onJoin) {
   }
   search.oninput = draw;
   formatInput.onchange = draw;
-  dateInput.onchange = () => {
-    const date = dateInput.value;
-    if (date === fromDate || (date && !publicEventDate(date))) return;
-    fromDate = date;
+  function setDateRange() {
+    const start = fromDateInput.value;
+    const end = throughDateInput.value;
+    if ((start && !publicEventDate(start)) || (end && !publicEventDate(end))) return;
+    if (start === fromDate && end === throughDate) return;
+    fromDate = start;
+    throughDate = end;
     queryVersion++;
     events.clear();
     next = undefined;
-    loading = false;
-    void load();
-  };
+    loading = loadError = false;
+    if (fromDate > throughDate && throughDate) draw();
+    else void load();
+  }
+  fromDateInput.onchange = throughDateInput.onchange = setDateRange;
   more.onclick = load;
   modal.open(localizedText("findEvents"), body, () => { active = false; });
   void load();
