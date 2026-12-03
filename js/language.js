@@ -1,5 +1,15 @@
 const preferenceKey = "bbx-language";
 const labels = {
+  manualRosterSearch: ["Find a player on the roster", "Maghanap ng manlalaro sa roster"],
+  manualRosterStatus: ["Check-in status", "Status ng pag-check in"],
+  manualRosterAll: ["All players", "Lahat ng manlalaro"],
+  manualRosterPresent: ["Checked in", "Naka-check in"],
+  manualRosterPending: ["Awaiting check-in", "Naghihintay mag-check in"],
+  manualRosterEmpty: ["No players match these filters.", "Walang manlalarong tugma sa mga filter na ito."],
+  manualRosterGuest: ["Guest", "Bisita"],
+  manualRosterAction: ["Check in {value}", "I-check in si {value}"],
+  manualRosterCount: ["{value} of {total} account players checked in", "{value} sa {total} manlalarong may account ang naka-check in"],
+  manualRosterFailed: ["Could not update check-in.", "Hindi ma-update ang pag-check in."],
   hostPaymentFilter: ["Filter roster by payment", "I-filter ang roster ayon sa bayad"],
   hostPaymentFilterAll: ["All players", "Lahat ng manlalaro"],
   hostPaymentFilterConfirmed: ["Confirmed payments", "Mga kumpirmadong bayad"],
