@@ -515,6 +515,12 @@ try {
         const roster = modal.getByRole("textbox", { name: "Roster para sa sabayang pagdagdag" });
         await modal.getByRole("button", { name: "Kopyahin ang mga display name" }).waitFor();
         assert.deepEqual((await roster.inputValue()).split("\n"), names);
+        const [rosterDownload] = await Promise.all([
+          page.waitForEvent("download"),
+          modal.getByRole("button", { name: "I-download ang roster bilang text" }).click(),
+        ]);
+        assert.equal(rosterDownload.suggestedFilename(), "bbx-challonge-roster.txt");
+        assert.equal(await readFile(await rosterDownload.path(), "utf8"), names.join("\n"));
         await modal.getByText(/Suriin ang mga pangalan/).waitFor();
         const link = modal.getByRole("textbox", { name: "URL ng bracket sa Challonge" });
         const save = modal.getByRole("button", { name: "I-save ang link ng bracket" });
