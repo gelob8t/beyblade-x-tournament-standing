@@ -19,14 +19,14 @@ function matchDetails(event, match) {
   return `${escapeHtml(match.lane)} · ${localizedText("venueRound", escapeHtml(match.round))} · ${localizedText("venueTarget", escapeHtml(matchTarget(event, match)))}`;
 }
 
-function renderMatches(event) {
+function renderMatches(event, waiting, showFullQueue) {
   if (event.champion != null) {
     return `<section class="panel venue-champion"><h2>${localizedText("venueChampion")}</h2>
       <p>${escapeHtml(event.players[event.champion])}</p></section>`;
   }
   const called = event.matches.filter((match) => match.table != null && match.winner === null)
     .sort((a, b) => a.table - b.table);
-  const waiting = queue(event).filter((match) => match.table == null);
+  const visibleWaiting = showFullQueue ? waiting : waiting.slice(0, MAX_WAITING_MATCHES);
   return `
     <div class="venue-columns">
       <section aria-labelledby="venue-called-title">
@@ -41,11 +41,11 @@ function renderMatches(event) {
       </section>
       <section aria-labelledby="venue-waiting-title">
         <h2 id="venue-waiting-title">${localizedText("venueUpNext")}</h2>
-        ${waiting.length ? `<ol class="panel venue-waiting">${waiting.slice(0, MAX_WAITING_MATCHES).map((match) => `
+        ${waiting.length ? `<ol class="panel venue-waiting">${visibleWaiting.map((match) => `
           <li><strong>${escapeHtml(event.players[match.a])} ${localizedText("venueVersus")} ${escapeHtml(event.players[match.b])}</strong>
             <p class="muted">${matchDetails(event, match)}</p></li>`).join("")}</ol>`
           : `<p class="panel">${localizedText("venueNoneWaiting")}</p>`}
-        ${waiting.length > MAX_WAITING_MATCHES ? `<p class="muted">${localizedText("venueMoreWaiting", waiting.length - MAX_WAITING_MATCHES)}</p>` : ""}
+        ${waiting.length > visibleWaiting.length ? `<p class="muted">${localizedText("venueMoreWaiting", waiting.length - visibleWaiting.length)}</p>` : ""}
       </section>
     </div>`;
 }
@@ -78,6 +78,7 @@ export function mountVenueDisplay(root, owner, eventId) {
         <p class="muted" role="status">${localizedText("venueConnecting")}</p></div>
       <div class="head-actions">
         <button type="button" class="btn btn-ghost" data-standings aria-pressed="false" hidden>${localizedText("venueShowStandings")}</button>
+        <button type="button" class="btn btn-ghost" data-full-queue aria-pressed="false" hidden>${localizedText("venueShowFullQueue")}</button>
         <button type="button" class="btn btn-ghost" data-fullscreen hidden>${localizedText("venueFullScreen")}</button>
         <a class="btn btn-ghost" data-exit>${localizedText("venueExit")}</a>
       </div>
@@ -107,6 +108,8 @@ export function mountVenueDisplay(root, owner, eventId) {
   };
 
   const toggle = root.querySelector("[data-standings]");
+  const fullQueue = root.querySelector("[data-full-queue]");
+  let showFullQueue = false;
   let confirmed;
   const viewKey = `bbx-venue-view:${owner}:${eventId}`;
   let showStandings = false;
@@ -117,7 +120,16 @@ export function mountVenueDisplay(root, owner, eventId) {
   }
   toggle.setAttribute("aria-pressed", String(showStandings));
   const renderBoard = () => {
-    board.innerHTML = showStandings ? renderStandings(confirmed) : renderMatches(confirmed);
+    const waiting = confirmed.champion == null && !showStandings
+      ? queue(confirmed).filter((match) => match.table == null) : [];
+    fullQueue.hidden = waiting.length <= MAX_WAITING_MATCHES;
+    board.innerHTML = showStandings ? renderStandings(confirmed) : renderMatches(confirmed, waiting, showFullQueue);
+  };
+  fullQueue.onclick = () => {
+    if (!confirmed) return;
+    showFullQueue = !showFullQueue;
+    fullQueue.setAttribute("aria-pressed", String(showFullQueue));
+    renderBoard();
   };
   toggle.onclick = () => {
     if (!confirmed) return;
@@ -134,6 +146,7 @@ export function mountVenueDisplay(root, owner, eventId) {
   const unavailable = () => {
     confirmed = undefined;
     toggle.hidden = true;
+    fullQueue.hidden = true;
     title.textContent = "Beyblade X Journey";
     board.replaceChildren();
     status.textContent = localizedText("venueUnavailable");
