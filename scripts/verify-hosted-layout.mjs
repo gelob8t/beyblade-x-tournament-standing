@@ -699,6 +699,22 @@ try {
       await auditFilter.selectOption("");
       assert.ok(await audit.getByRole("heading", { name: "Match called", exact: true }).count() > 1);
       await page.evaluate(() => window.closeTestModal());
+      if (width === 390) {
+        const setLanguage = (locale) => page.evaluate(async (value) => {
+          const { initLanguage } = await import("/js/language.js");
+          localStorage.setItem("bbx-language", value);
+          initLanguage();
+        }, locale);
+        await setLanguage("fil");
+        await page.getByRole("button", { name: "Talaan ng aktibidad ng torneo" }).click();
+        const filipinoFilter = modal.getByRole("combobox", { name: "I-filter ang mga na-load na aktibidad" });
+        await filipinoFilter.selectOption("judge-assigned");
+        await audit.getByRole("heading", { name: "Nagtalaga ng hukom", exact: true }).waitFor();
+        await filipinoFilter.selectOption(absentAction);
+        await modal.getByText("Walang na-load na aktibidad na tugma sa filter na ito.").waitFor();
+        await page.evaluate(() => window.closeTestModal());
+        await setLanguage("en");
+      }
       await page.getByRole("button", { name: "Tournament analytics", exact: true }).click();
       await modal.getByRole("heading", { name: "Event summary" }).waitFor();
       await modal.getByRole("heading", { name: "Finish breakdown" }).waitFor();

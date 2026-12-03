@@ -695,7 +695,7 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
       <div class="head-actions">
         <button type="button" class="btn btn-ghost" data-event-chat>Event chat</button>
         <button type="button" class="btn btn-ghost" data-entry-fees>Entry fees</button>
-        <button type="button" class="btn btn-ghost" data-audit-log>Tournament audit log</button>
+        <button type="button" class="btn btn-ghost" data-audit-log data-i18n="auditTitle" lang="${currentLanguage()}">${localizedText("auditTitle")}</button>
         <button type="button" class="btn btn-ghost" data-challonge>Challonge handoff</button>
         <button type="button" class="btn btn-ghost" data-back>All hosted tournaments</button>
       </div>
@@ -1465,7 +1465,7 @@ function renderEvent(main, event, { back, editStadiums, editGuests, showStats, s
               ? '<button type="button" class="btn btn-ghost" data-guest-lineups>Guest lineups</button>' : ""}
             <button type="button" class="btn btn-ghost" data-tournament-stats>Player and Bey stats</button>
             <button type="button" class="btn btn-ghost" data-tournament-analytics>Tournament analytics</button>
-            <button type="button" class="btn btn-ghost" data-audit-log>Tournament audit log</button>
+            <button type="button" class="btn btn-ghost" data-audit-log data-i18n="auditTitle" lang="${currentLanguage()}">${localizedText("auditTitle")}</button>
             <button type="button" class="btn btn-ghost" data-challonge>Challonge handoff</button>
           </div>
         </div>
