@@ -108,13 +108,26 @@ export function mountVenueDisplay(root, owner, eventId) {
 
   const toggle = root.querySelector("[data-standings]");
   let confirmed;
+  const viewKey = `bbx-venue-view:${owner}:${eventId}`;
   let showStandings = false;
+  try {
+    showStandings = sessionStorage.getItem(viewKey) === "standings";
+  } catch {
+    // The display still works when browser storage is unavailable.
+  }
+  toggle.setAttribute("aria-pressed", String(showStandings));
   const renderBoard = () => {
     board.innerHTML = showStandings ? renderStandings(confirmed) : renderMatches(confirmed);
   };
   toggle.onclick = () => {
     if (!confirmed) return;
     showStandings = !showStandings;
+    try {
+      if (showStandings) sessionStorage.setItem(viewKey, "standings");
+      else sessionStorage.removeItem(viewKey);
+    } catch {
+      // Apply the view for this mount even if the preference cannot be saved.
+    }
     toggle.setAttribute("aria-pressed", String(showStandings));
     renderBoard();
   };

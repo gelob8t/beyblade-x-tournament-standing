@@ -1475,6 +1475,20 @@ try {
       await board.getByText((venueFilipino ? "Wala pang laban na tinawag sa stadium." : "No matches are called to a stadium.")).waitFor();
       assert.equal(await standingsTable.count(), 0);
       await showStandings.click();
+      await page.evaluate((data) => {
+        window.openTestVenue("host");
+        window.publishTestVenue(data);
+      }, venueEvent);
+      await standingsTable.waitFor();
+      assert.equal(await showStandings.getAttribute("aria-pressed"), "true");
+      await showStandings.click();
+      await board.getByText((venueFilipino ? "Wala pang laban na tinawag sa stadium." : "No matches are called to a stadium.")).waitFor();
+      await page.evaluate((data) => {
+        window.openTestVenue("host");
+        window.publishTestVenue(data);
+      }, venueEvent);
+      await board.getByText((venueFilipino ? "Wala pang laban na tinawag sa stadium." : "No matches are called to a stadium.")).waitFor();
+      assert.equal(await showStandings.getAttribute("aria-pressed"), "false");
       await page.evaluate(() => window.publishTestVenue(undefined));
       await board.getByText((venueFilipino ? "Hindi ma-access ang torneo." : "Tournament unavailable."), { exact: false }).waitFor();
       assert.equal(await standingsTable.count(), 0);
