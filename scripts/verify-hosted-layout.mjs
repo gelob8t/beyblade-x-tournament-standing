@@ -1066,6 +1066,7 @@ try {
           initLanguage();
         }, value);
         await setDeskLanguage("fil");
+        await page.evaluate(() => window.switchTestAccount("host", "registration"));
         const filipinoRow = page.getByRole("checkbox", { name: "I-check in si Casey" });
         await filipinoRow.uncheck();
         await page.getByRole("button", { name: "Pamahalaan ang check-in staff" }).click();
