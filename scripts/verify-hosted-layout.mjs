@@ -1066,7 +1066,8 @@ try {
           initLanguage();
         }, value);
         await setDeskLanguage("fil");
-        await row.uncheck();
+        const filipinoRow = page.getByRole("checkbox", { name: "I-check in si Casey" });
+        await filipinoRow.uncheck();
         await page.getByRole("button", { name: "Pamahalaan ang check-in staff" }).click();
         await modal.getByRole("textbox", { name: "Pangalan ng blader na itatalagang staff" }).fill("Judge");
         await modal.getByRole("button", { name: "Maghanap ng staff" }).click();
@@ -1093,7 +1094,7 @@ try {
           window.closeTestModal();
           window.switchTestAccount("host", "registration");
         });
-        assert.equal(await row.isChecked(), true);
+        assert.equal(await filipinoRow.isChecked(), true);
         await page.getByRole("button", { name: "Pamahalaan ang check-in staff" }).click();
         await modal.getByRole("button", { name: "Alisin si Judge Test" }).click();
         await modal.getByText("Naalis na ang access ng staff.").waitFor();
