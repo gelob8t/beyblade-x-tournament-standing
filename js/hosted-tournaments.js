@@ -725,16 +725,16 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
         </details>
         <div class="form-actions"><button type="button" class="btn btn-ghost" data-manage-staff>Manage check-in staff</button></div>
         <div class="filter-bar" data-roster-filters hidden>
-          <label class="field"><span>Find a player on the roster</span><input type="search" data-roster-search></label>
-          <label class="field"><span>Check-in status</span>
+          <label class="field"><span>${localizedText("manualRosterSearch")}</span><input type="search" data-roster-search></label>
+          <label class="field"><span>${localizedText("manualRosterStatus")}</span>
             <select data-roster-attendance>
-              <option value="">All players</option>
-              <option value="present">Checked in</option>
-              <option value="pending">Awaiting check-in</option>
+              <option value="">${localizedText("manualRosterAll")}</option>
+              <option value="present">${localizedText("manualRosterPresent")}</option>
+              <option value="pending">${localizedText("manualRosterPending")}</option>
             </select>
           </label>
         </div>
-        <p class="muted" data-roster-no-results role="status" hidden>No players match these filters.</p>
+        <p class="muted" data-roster-no-results role="status" hidden>${localizedText("manualRosterEmpty")}</p>
         <ol data-roster></ol>
         <form class="entry-form" data-add-player>
           <label class="field"><span>Blader name</span>
@@ -940,15 +940,16 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
   }
   const stop = watchRegistrations(code, (players) => {
     const names = [...event.names, ...players.map((player) => player.name)];
-    roster.innerHTML = event.names.map((name) => `<li data-roster-name="${esc(name)}">${esc(name)} <span class="muted">Guest</span></li>`).join("")
+    roster.innerHTML = event.names.map((name) => `<li data-roster-name="${esc(name)}">${esc(name)} <span class="muted">${localizedText("manualRosterGuest")}</span></li>`).join("")
       + players.map((player, i) => `<li class="host-check-in-row" data-roster-name="${esc(player.name)}" data-attendance="${player.checkedInAt ? "present" : "pending"}">
         <span>${esc(player.name)}</span>
-        <label class="field field--check"><input type="checkbox" aria-label="Check in ${esc(player.name)}" data-check-in="${i}" ${player.checkedInAt ? "checked" : ""}>
-          <span>Checked in</span></label>
+        <label class="field field--check"><input type="checkbox" aria-label="${esc(localizedText("manualRosterAction", player.name))}" data-check-in="${i}" ${player.checkedInAt ? "checked" : ""}>
+          <span>${localizedText("manualRosterPresent")}</span></label>
         <button type="button" class="btn btn-ghost btn-sm" data-remove-player="${i}" aria-label="Remove ${esc(player.name)}">Remove</button>
       </li>`).join("");
     main.querySelector("[data-check-in-count]").textContent =
-      `${players.filter(({ checkedInAt }) => checkedInAt).length} of ${players.length} account players checked in`;
+      localizedText("manualRosterCount", players.filter(({ checkedInAt }) => checkedInAt).length)
+        .replace("{total}", players.length);
     for (const input of roster.querySelectorAll("[data-check-in]")) {
       input.onchange = async () => {
         const player = players[Number(input.dataset.checkIn)];
@@ -958,7 +959,7 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
           await setPlayerCheckIn(code, player.uid, input.checked);
         } catch (err) {
           input.checked = Boolean(player.checkedInAt);
-          error.textContent = err.message || "Could not update check-in.";
+          error.textContent = err.message || localizedText("manualRosterFailed");
           error.hidden = false;
         } finally {
           input.disabled = false;
