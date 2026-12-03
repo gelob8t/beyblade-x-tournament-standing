@@ -1723,7 +1723,8 @@ function openChallongeHandoff(modal, owner, event) {
     </form>
     <label class="field"><span>${localizedText("challongeBulkRoster")}</span><textarea rows="6" readonly></textarea></label>
     <p class="muted" data-roster-status role="status">${localizedText("challongeLoadingRoster")}</p>
-    <div class="form-actions"><button type="button" class="btn btn-ghost" data-copy-roster disabled>${localizedText("challongeCopyNames")}</button></div>`;
+    <div class="form-actions"><button type="button" class="btn btn-ghost" data-copy-roster disabled>${localizedText("challongeCopyNames")}</button>
+      <button type="button" class="btn btn-ghost" data-download-roster disabled>${localizedText("challongeDownloadNames")}</button></div>`;
   const form = body.querySelector("form");
   const field = form.elements.link;
   const link = body.querySelector("[data-bracket]");
@@ -1731,6 +1732,7 @@ function openChallongeHandoff(modal, owner, event) {
   const roster = body.querySelector("textarea");
   const rosterStatus = body.querySelector("[data-roster-status]");
   const copy = body.querySelector("[data-copy-roster]");
+  const download = body.querySelector("[data-download-roster]");
   let saved = event.challongeUrl ?? null;
   function showLink() {
     try {
@@ -1776,13 +1778,24 @@ function openChallongeHandoff(modal, owner, event) {
       rosterStatus.textContent = localizedText("challongeNamesSelected");
     }
   };
+  download.onclick = () => {
+    if (auth.currentUser?.uid !== owner || !roster.value) return;
+    const url = URL.createObjectURL(new Blob([roster.value], { type: "text/plain;charset=utf-8" }));
+    const file = document.createElement("a");
+    file.href = url;
+    file.download = "bbx-challonge-roster.txt";
+    body.append(file);
+    file.click();
+    file.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+  };
   modal.open(localizedText("challongeHandoff"), body);
   const names = event.draft ? readRegistrationRoster(event.registrationCode)
     .then((rows) => registeredPlayerNames(event.names, rows)) : Promise.resolve(event.players);
   names.then((players) => {
     if (auth.currentUser?.uid !== owner) return;
     roster.value = challongeRosterText(players);
-    copy.disabled = !roster.value;
+    copy.disabled = download.disabled = !roster.value;
     rosterStatus.textContent = roster.value
       ? localizedText("challongeBulkInstructions")
       : localizedText("challongeNoNames");
