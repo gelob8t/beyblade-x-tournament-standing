@@ -36,16 +36,32 @@ export function openHostedPlayerRecords(modal) {
         </div>
       </div>
     </section>
+    <label class="field field--check" data-title-filter hidden>
+      <input type="checkbox"><span>${t("hostRecordsTitlesOnly")}</span>
+    </label>
     <div class="card-list" data-records></div>
-    <p role="status" class="muted"></p>
+    <p class="muted" data-no-titles role="status" hidden>${t("hostRecordsNoLoadedTitles")}</p>
+    <p role="status" class="muted" data-record-status></p>
     <div class="form-actions"><button type="button" class="btn btn-ghost">${t("hostRecordsMore")}</button></div>`;
   const summary = body.querySelector("section");
   const totals = { tournaments: 0, titles: 0, wins: 0, losses: 0 };
   const rows = body.querySelector("[data-records]");
-  const status = body.querySelector("[role=status]");
+  const status = body.querySelector("[data-record-status]");
   const more = body.querySelector("button");
   const ref = collection(db, "hostedPlayerRecords", uid, "events");
   const pageSize = 20;
+  const filterLabel = body.querySelector("[data-title-filter]");
+  const titlesOnly = filterLabel.querySelector("input");
+  const noTitles = body.querySelector("[data-no-titles]");
+  function filterRecords() {
+    let hasVisibleRecord = false;
+    for (const card of rows.children) {
+      card.hidden = titlesOnly.checked && card.dataset.champion !== "true";
+      if (!card.hidden) hasVisibleRecord = true;
+    }
+    noTitles.hidden = !titlesOnly.checked || hasVisibleRecord;
+  }
+  titlesOnly.onchange = filterRecords;
   let cursor;
   let active = true;
 
@@ -64,6 +80,7 @@ export function openHostedPlayerRecords(modal) {
         if (champion) totals.titles++;
         const card = document.createElement("article");
         card.className = "card public-event-card";
+        if (champion) card.dataset.champion = "true";
         const content = document.createElement("div");
         content.className = "card-main";
         const title = document.createElement("h3");
@@ -81,6 +98,8 @@ export function openHostedPlayerRecords(modal) {
         }
         rows.append(card);
       }
+      filterLabel.hidden = !rows.childElementCount;
+      filterRecords();
       const played = totals.wins + totals.losses;
       summary.hidden = !totals.tournaments;
       summary.querySelector("[data-total]").textContent = totals.tournaments;
