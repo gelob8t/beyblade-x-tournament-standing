@@ -1,5 +1,10 @@
 const preferenceKey = "bbx-language";
 const labels = {
+  publicEventCopyLink: ["Copy registration link", "Kopyahin ang link ng pagpaparehistro"],
+  publicEventCopyLinkFor: ["Copy registration link for {value}", "Kopyahin ang link ng pagpaparehistro para sa {value}"],
+  publicEventLinkCopied: ["Registration link copied.", "Nakopya ang link ng pagpaparehistro."],
+  publicEventLinkCopyFailed: ["Copy the selected link manually.", "Kopyahin nang manu-mano ang napiling link."],
+  publicEventRegistrationLink: ["Registration link", "Link ng pagpaparehistro"],
   publicEventsFormat: ["Tournament format", "Format ng torneo"],
   publicEventsAllFormats: ["All formats", "Lahat ng format"],
   hostRecordsShare: ["Share player records", "Ibahagi ang mga rekord ng manlalaro"],
