@@ -1464,7 +1464,7 @@ function renderEvent(main, event, { back, editStadiums, editGuests, showStats, s
             ${event.deckRules && event.players.some((_, index) => !event.playerUids?.[index])
               ? '<button type="button" class="btn btn-ghost" data-guest-lineups>Guest lineups</button>' : ""}
             <button type="button" class="btn btn-ghost" data-tournament-stats>Player and Bey stats</button>
-            <button type="button" class="btn btn-ghost" data-tournament-analytics>Tournament analytics</button>
+            <button type="button" class="btn btn-ghost" data-tournament-analytics data-i18n="analyticsTitle" lang="${currentLanguage()}">${localizedText("analyticsTitle")}</button>
             <button type="button" class="btn btn-ghost" data-audit-log data-i18n="auditTitle" lang="${currentLanguage()}">${localizedText("auditTitle")}</button>
             <button type="button" class="btn btn-ghost" data-challonge>Challonge handoff</button>
           </div>
@@ -1785,16 +1785,19 @@ function openChallongeHandoff(modal, owner, event) {
 
 function openTournamentAnalytics(owner, event, modal) {
   if (!owner || auth.currentUser?.uid !== owner) return;
+  const language = currentLanguage();
+  const t = (key, value) => localizedText(key, value, language);
   const body = document.createElement("div");
+  body.lang = language;
   body.className = "entry-form tournament-analytics";
-  body.textContent = "Loading tournament analytics…";
+  body.textContent = t("analyticsLoading");
   let active = true;
-  modal.open("Tournament analytics", body, () => { active = false; });
+  modal.open(t("analyticsTitle"), body, () => { active = false; });
   const metric = (label, value) => `<div><dt>${label}</dt><dd>${value}</dd></div>`;
   const time = (value) => Number.isFinite(value)
-    ? esc(new Date(value).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })) : "Unavailable";
+    ? esc(new Date(value).toLocaleString(language === "fil" ? "fil-PH" : undefined, { dateStyle: "medium", timeStyle: "short" })) : t("analyticsUnavailable");
   const durationText = (value) => {
-    if (value == null) return "Unavailable";
+    if (value == null) return t("analyticsUnavailable");
     const minutes = Math.floor(value / 60_000);
     return minutes >= 60 ? `${Math.floor(minutes / 60)}h ${minutes % 60}m` : `${minutes}m ${Math.floor(value / 1000) % 60}s`;
   };
@@ -1806,41 +1809,41 @@ function openTournamentAnalytics(owner, event, modal) {
     const games = summary.logged ? summary.games : "—";
     const average = summary.logged ? (summary.games / summary.logged).toFixed(1) : "—";
     body.innerHTML = `
-      <div class="form-actions"><button type="button" class="btn btn-ghost" data-analytics-export>Download analytics CSV</button></div>
+      <div class="form-actions"><button type="button" class="btn btn-ghost" data-analytics-export>${t("analyticsExport")}</button></div>
       <section class="panel">
-        <h3>Event summary</h3>
+        <h3>${t("analyticsSummary")}</h3>
         <dl class="tournament-metrics">
-          ${metric("Started", time(started))}
-          ${metric("Finished", event.champion == null ? "In progress" : time(completed))}
-          ${metric("Duration", durationText(duration))}
-          ${metric("Matches played", `${summary.played} / ${summary.scheduled}`)}
-          ${metric("Byes", summary.byes)}
-          ${metric("Points scored", summary.points)}
-          ${metric("Games logged", games)}
-          ${metric("Games per logged match", average)}
+          ${metric(t("analyticsStarted"), time(started))}
+          ${metric(t("analyticsFinished"), event.champion == null ? t("analyticsInProgress") : time(completed))}
+          ${metric(t("analyticsDuration"), durationText(duration))}
+          ${metric(t("analyticsPlayed"), `${summary.played} / ${summary.scheduled}`)}
+          ${metric(t("analyticsByes"), summary.byes)}
+          ${metric(t("analyticsScored"), summary.points)}
+          ${metric(t("analyticsLogged"), games)}
+          ${metric(t("analyticsAverage"), average)}
         </dl>
-        <p class="muted">Game logs cover ${summary.logged} of ${summary.played} played matches.</p>
+        <p class="muted">${t("analyticsCoverage", t("analyticsRatio").replace("{logged}", summary.logged).replace("{played}", summary.played))}</p>
       </section>
       <section class="panel">
-        <h3>Finish breakdown</h3>
+        <h3>${t("analyticsFinishes")}</h3>
         <dl class="tournament-metrics">${Object.entries(FINISH_LABELS).map(([key, label]) =>
           metric(label, summary.logged ? summary.finishes[key] : "—")).join("")}</dl>
       </section>
       <section class="panel">
-        <h3>Rounds</h3>
-        <div class="table-wrap host-table-scroll" tabindex="0" role="region" aria-label="Round totals">
-          <table class="host-table"><thead><tr><th scope="col">Round</th><th scope="col">Played / scheduled</th>
-            <th scope="col">Byes</th><th scope="col">Games logged</th><th scope="col">Points</th></tr></thead>
+        <h3>${t("analyticsRounds")}</h3>
+        <div class="table-wrap host-table-scroll" tabindex="0" role="region" aria-label="${t("analyticsRoundTotals")}">
+          <table class="host-table"><thead><tr><th scope="col">${t("analyticsRound")}</th><th scope="col">${t("analyticsSchedule")}</th>
+            <th scope="col">${t("analyticsByes")}</th><th scope="col">${t("analyticsLogged")}</th><th scope="col">${t("analyticsPoints")}</th></tr></thead>
             <tbody>${stages.map((stage) => `<tr><th scope="row">${esc(stage.lane)} · Round ${stage.round}</th>
               <td>${stage.played} / ${stage.scheduled}</td><td>${stage.byes}</td><td>${stage.logged ? stage.games : "—"}</td><td>${stage.points}</td></tr>`).join("")}</tbody>
           </table>
         </div>
       </section>
       <section class="panel">
-        <h3>Stadium usage</h3>
+        <h3>${t("analyticsUsage")}</h3>
         ${stadiums.length ? `<dl class="tournament-metrics">${stadiums.map(([number, matches]) =>
-          metric(`Stadium ${number}`, `${matches} ${matches === 1 ? "match" : "matches"}`)).join("")}</dl>`
-          : '<p class="muted">No completed stadium assignments recorded yet.</p>'}
+          metric(`Stadium ${number}`, t(matches === 1 ? "analyticsMatch" : "analyticsMatches", matches))).join("")}</dl>`
+          : '<p class="muted">${t("analyticsNoStadium")}</p>'}
       </section>`;
     body.querySelector("[data-analytics-export]").onclick = () => {
       if (!active || auth.currentUser?.uid !== owner) return;
@@ -1855,7 +1858,7 @@ function openTournamentAnalytics(owner, event, modal) {
       setTimeout(() => URL.revokeObjectURL(url), 2000);
     };
   }).catch(() => {
-    if (active && auth.currentUser?.uid === owner) body.textContent = "Could not load tournament analytics.";
+    if (active && auth.currentUser?.uid === owner) body.textContent = t("analyticsFailed");
   });
 }
 
