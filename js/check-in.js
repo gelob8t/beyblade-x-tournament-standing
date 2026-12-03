@@ -13,7 +13,11 @@ export function openPlayerCheckInPass(modal, code) {
   body.innerHTML = `
     <p class="muted" data-status role="status">${localizedText("loadingCheckInPass")}</p>
     <img class="check-in-qr" data-qr alt="${localizedText("playerCheckInQr")}" hidden>
-    <label class="field" hidden><span>${localizedText("playerCheckInCode")}</span><input data-pass readonly></label>`;
+    <label class="field" hidden><span>${localizedText("playerCheckInCode")}</span><input data-pass readonly></label>
+    <div class="form-actions" data-copy-actions hidden>
+      <button type="button" class="btn btn-ghost">${localizedText("copyCheckInCode")}</button>
+    </div>
+    <p class="muted" data-copy-status role="status" hidden></p>`;
   const status = body.querySelector("[data-status]");
   modal.open(localizedText("tournamentCheckInPass"), body);
   getMyCheckInPass(code, localizedText).then(async ({ pass, checkedIn }) => {
@@ -25,6 +29,20 @@ export function openPlayerCheckInPass(modal, code) {
     field.value = pass;
     field.closest("label").hidden = false;
     field.onclick = () => field.select();
+    const actions = body.querySelector("[data-copy-actions]");
+    const copyStatus = body.querySelector("[data-copy-status]");
+    actions.hidden = false;
+    actions.querySelector("button").onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(field.value);
+        copyStatus.textContent = localizedText("checkInCodeCopied");
+      } catch {
+        field.focus();
+        field.select();
+        copyStatus.textContent = localizedText("checkInCodeSelected");
+      }
+      copyStatus.hidden = false;
+    };
     status.textContent = localizedText("showCheckInPass");
     try {
       const { default: qrCode } = await import("./vendor/qrcode-generator.mjs");
