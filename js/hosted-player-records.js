@@ -1,4 +1,5 @@
 import { auth, db, collection, doc, getDocs, limit, orderBy, query, serverTimestamp, startAfter } from "./firebase.js";
+import { currentLanguage, localizedText } from "./language.js";
 import { FORMATS, hostedPlayerRecords } from "./tournament.js";
 
 export function writeHostedPlayerRecords(transaction, owner, eventId, event) {
@@ -17,24 +18,27 @@ export function writeHostedPlayerRecords(transaction, owner, eventId, event) {
 export function openHostedPlayerRecords(modal) {
   const uid = auth.currentUser?.uid;
   if (!uid) return;
+  const language = currentLanguage();
+  const t = (key, value) => localizedText(key, value, language);
   const body = document.createElement("div");
+  body.lang = language;
   body.className = "entry-form";
   body.innerHTML = `
-    <p class="muted">Completed hosted tournaments linked to your account.</p>
-    <section aria-label="Hosted record summary" hidden>
-      <p class="muted small">Totals for the records shown</p>
+    <p class="muted">${t("hostRecordsDescription")}</p>
+    <section aria-label="${t("hostRecordsSummary")}" hidden>
+      <p class="muted small">${t("hostRecordsTotals")}</p>
       <div class="stat-grid">
-        <div class="stat-card"><span class="stat-label">Tournaments</span><strong class="stat-value" data-total></strong></div>
-        <div class="stat-card"><span class="stat-label">Titles won</span><strong class="stat-value" data-titles></strong></div>
+        <div class="stat-card"><span class="stat-label">${t("hostRecordsTournaments")}</span><strong class="stat-value" data-total></strong></div>
+        <div class="stat-card"><span class="stat-label">${t("hostRecordsTitles")}</span><strong class="stat-value" data-titles></strong></div>
         <div class="stat-card">
-          <span class="stat-label">Match win rate</span><strong class="stat-value" data-rate></strong>
+          <span class="stat-label">${t("hostRecordsRate")}</span><strong class="stat-value" data-rate></strong>
           <span class="stat-sub" data-match-record></span>
         </div>
       </div>
     </section>
     <div class="card-list" data-records></div>
     <p role="status" class="muted"></p>
-    <div class="form-actions"><button type="button" class="btn btn-ghost">Load more records</button></div>`;
+    <div class="form-actions"><button type="button" class="btn btn-ghost">${t("hostRecordsMore")}</button></div>`;
   const summary = body.querySelector("section");
   const totals = { tournaments: 0, titles: 0, wins: 0, losses: 0 };
   const rows = body.querySelector("[data-records]");
@@ -47,7 +51,7 @@ export function openHostedPlayerRecords(modal) {
 
   async function load() {
     more.disabled = true;
-    status.textContent = "Loading hosted tournament records…";
+    status.textContent = t("hostRecordsLoading");
     try {
       const records = await getDocs(query(ref, orderBy("publishedAt", "desc"),
         ...(cursor ? [startAfter(cursor)] : []), limit(pageSize)));
@@ -66,13 +70,13 @@ export function openHostedPlayerRecords(modal) {
         title.textContent = name;
         const details = document.createElement("p");
         details.className = "muted";
-        details.textContent = `${FORMATS[format] ?? format} · ${wins} wins · ${losses} losses`;
+        details.textContent = `${FORMATS[format] ?? format} · ${t("hostRecordsWins", wins)} · ${t("hostRecordsLosses", losses)}`;
         content.append(title, details);
         card.append(content);
         if (champion) {
           const badge = document.createElement("span");
           badge.className = "chip chip--accent";
-          badge.textContent = "Champion";
+          badge.textContent = t("hostRecordsChampion");
           card.append(badge);
         }
         rows.append(card);
@@ -82,21 +86,21 @@ export function openHostedPlayerRecords(modal) {
       summary.querySelector("[data-total]").textContent = totals.tournaments;
       summary.querySelector("[data-titles]").textContent = totals.titles;
       summary.querySelector("[data-rate]").textContent = played ? `${Math.round(100 * totals.wins / played)}%` : "—";
-      summary.querySelector("[data-match-record]").textContent = `${totals.wins} wins · ${totals.losses} losses`;
+      summary.querySelector("[data-match-record]").textContent = `${t("hostRecordsWins", totals.wins)} · ${t("hostRecordsLosses", totals.losses)}`;
       cursor = records.docs.at(-1) ?? cursor;
-      status.textContent = rows.childElementCount ? "" : "You have no completed hosted tournament records yet.";
+      status.textContent = rows.childElementCount ? "" : t("hostRecordsEmpty");
       more.hidden = records.docs.length < pageSize;
-      more.textContent = "Load more records";
+      more.textContent = t("hostRecordsMore");
     } catch {
       if (!active || auth.currentUser?.uid !== uid) return;
-      status.textContent = "Could not load your hosted tournament records.";
+      status.textContent = t("hostRecordsFailed");
       more.hidden = false;
-      more.textContent = "Try again";
+      more.textContent = t("hostRecordsRetry");
     } finally {
       more.disabled = false;
     }
   }
   more.onclick = load;
-  modal.open("Hosted tournament records", body, () => { active = false; });
+  modal.open(t("hostRecordsTitle"), body, () => { active = false; });
   void load();
 }
