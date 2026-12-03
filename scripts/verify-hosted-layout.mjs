@@ -587,6 +587,7 @@ try {
       const stadium = page.getByRole("article", { name: "Stadium 1" });
       await stadium.getByText("Available", { exact: true }).waitFor();
       let overlayUrl;
+      let filipinoOverlayUrl;
       let overlayToken;
       let finalOverlay;
       const overlaySettings = page.getByRole("button", { name: "Stream overlay", exact: true });
@@ -597,6 +598,12 @@ try {
         overlayUrl = await modal.getByRole("textbox", { name: "Browser source URL" }).inputValue();
         overlayToken = new URL(overlayUrl).hash.slice(1);
         assert.match(overlayToken, /^[a-f0-9]{32}$/);
+        await modal.getByRole("combobox", { name: "Overlay language" }).selectOption("fil");
+        filipinoOverlayUrl = await modal.getByRole("textbox", { name: "Browser source URL" }).inputValue();
+        const filipinoSource = new URL(filipinoOverlayUrl);
+        assert.equal(filipinoSource.searchParams.get("lang"), "fil");
+        assert.equal(filipinoSource.hash.slice(1), overlayToken);
+        assert.equal(new URL(overlayUrl).search, "");
         assert.equal((await page.evaluate((token) => window.readTestOverlay(token), overlayToken)).state, "idle");
         await page.evaluate(() => window.closeTestModal());
       }
@@ -1435,7 +1442,15 @@ try {
         assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), "rgba(0, 0, 0, 0)");
         await page.evaluate(() => window.publishTestOverlay(undefined));
         await overlay.waitFor({ state: "hidden" });
-        console.log("Opt-in stream overlay publishing, score updates, transparency, and revocation passed.");
+        await page.goto(filipinoOverlayUrl);
+        await page.waitForFunction(() => typeof window.publishTestOverlay === "function");
+        await page.evaluate((data) => window.publishTestOverlay(data), finalOverlay);
+        const filipinoOverlay = page.getByRole("main", { name: "Scoreboard ng stadium" });
+        await filipinoOverlay.getByText("Stadium 1 · Huling iskor", { exact: true }).waitFor();
+        assert.equal(await page.locator("html").getAttribute("lang"), "fil");
+        await page.evaluate(() => window.publishTestOverlay(undefined));
+        await filipinoOverlay.waitFor({ state: "hidden" });
+        console.log("Opt-in stream overlay, English and Filipino scores, transparency, and revocation passed.");
       }
     } finally {
       await page.close();

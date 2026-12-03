@@ -219,6 +219,9 @@ const labels = {
   challongeNoNames: ["No confirmed players to copy yet.", "Wala pang kumpirmadong player na makokopya."],
   challongeRosterFailed: ["Could not load the roster.", "Hindi ma-load ang roster."],
   challongeInvalidLink: ["Enter a Challonge bracket URL, such as https://challonge.com/my-event.", "Maglagay ng URL ng bracket sa Challonge, gaya ng https://challonge.com/my-event."],
+  streamOverlayTitle: ["Stadium overlay · Beyblade X Journey", "Overlay ng stadium · Beyblade X Journey"],
+  streamScoreboard: ["Stadium scoreboard", "Scoreboard ng stadium"],
+  streamFinalScore: ["Final score", "Huling iskor"],
   venueDisplay: ["Venue display", "Display sa venue"],
   venueDisplayTitle: ["Venue display · Beyblade X Journey", "Display sa venue · Beyblade X Journey"],
   venueChampion: ["Champion", "Kampiyon"],
@@ -282,8 +285,8 @@ export function englishText(key) {
   return labels[key][0];
 }
 
-export function localizedText(key, value) {
-  const text = labels[key][language === "fil" ? 1 : 0];
+export function localizedText(key, value, locale = language) {
+  const text = labels[key][locale === "fil" ? 1 : 0];
   return value === undefined ? text : text.replace("{value}", () => value);
 }
 
