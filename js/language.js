@@ -1,5 +1,7 @@
 const preferenceKey = "bbx-language";
 const labels = {
+  publicEventsFormat: ["Tournament format", "Format ng torneo"],
+  publicEventsAllFormats: ["All formats", "Lahat ng format"],
   hostRecordsShare: ["Share player records", "Ibahagi ang mga rekord ng manlalaro"],
   hostRecordsShared: ["Player records shared with participants.", "Naibahagi sa mga kalahok ang mga rekord ng manlalaro."],
   hostRecordsShareUnavailable: ["Tournament unavailable.", "Hindi available ang torneo."],

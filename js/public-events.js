@@ -11,11 +11,18 @@ export function openPublicEvents(modal, onJoin) {
   body.innerHTML = `
     <label class="field"><span>${localizedText("searchEvents")}</span><input type="search" data-search></label>
     <label class="field"><span>${localizedText("publicEventsFromDate")}</span><input type="date" data-from-date max="9999-12-31"></label>
+    <label class="field"><span>${localizedText("publicEventsFormat")}</span>
+      <select data-format>
+        <option value="">${localizedText("publicEventsAllFormats")}</option>
+        ${Object.entries(FORMATS).map(([key, label]) => `<option value="${key}">${label}</option>`).join("")}
+      </select>
+    </label>
     <p class="muted" role="status"></p>
     <div class="card-list" data-events></div>
     <button type="button" class="btn btn-ghost" data-more>${localizedText("loadMoreEvents")}</button>`;
   const search = body.querySelector("[data-search]");
   const dateInput = body.querySelector("[data-from-date]");
+  const formatInput = body.querySelector("[data-format]");
   const status = body.querySelector("[role=status]");
   const list = body.querySelector("[data-events]");
   const more = body.querySelector("[data-more]");
@@ -29,7 +36,9 @@ export function openPublicEvents(modal, onJoin) {
 
   function draw() {
     const filter = search.value.trim().toLowerCase();
+    const selectedFormat = formatInput.value;
     const matches = [...events.values()].filter(({ name, venue, format }) =>
+      (!selectedFormat || selectedFormat === format) &&
       `${name} ${venue} ${FORMATS[format]}`.toLowerCase().includes(filter));
     list.replaceChildren(...matches.map(({ code, name, venue, format, date, signupPaused, ballotPhase }) => {
       const card = document.createElement("article");
@@ -119,6 +128,7 @@ export function openPublicEvents(modal, onJoin) {
     }
   }
   search.oninput = draw;
+  formatInput.onchange = draw;
   dateInput.onchange = () => {
     const date = dateInput.value;
     if (date === fromDate || (date && !publicEventDate(date))) return;
