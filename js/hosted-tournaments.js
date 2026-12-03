@@ -168,7 +168,7 @@ export function renderHostedTournaments(main, { modal, toast, decks = [], eventI
               transaction.update(ref, { recordsPublishedAt: latest.recordsPublishedAt });
             }
           });
-          toast("Player records shared with participants.");
+          toast(localizedText("hostRecordsShared"));
         },
         streamOverlay() { openStreamSettings(owner, event, modal); },
         editStadiums() { openStadiumSettings(event, modal, mutate, toast); },
@@ -1397,8 +1397,8 @@ function renderEvent(main, event, { back, editStadiums, editGuests, showStats, s
     </nav>
     <div class="host-layout" data-host-event="${esc(event.id)}">
       ${event.champion == null ? "" : `<section class="panel"><h2>Champion</h2><p>${esc(event.players[event.champion])}</p>
-        ${event.recordsPublishedAt ? '<p class="muted">Player records shared with participants.</p>'
-          : event.playerUids?.some(Boolean) ? '<button type="button" class="btn btn-ghost" data-publish-records>Share player records</button>' : ""}
+        ${event.recordsPublishedAt ? `<p class="muted" data-i18n="hostRecordsShared" lang="${currentLanguage()}">${localizedText("hostRecordsShared")}</p>`
+          : event.playerUids?.some(Boolean) ? `<button type="button" class="btn btn-ghost" data-publish-records data-i18n="hostRecordsShare" lang="${currentLanguage()}">${localizedText("hostRecordsShare")}</button>` : ""}
       </section>`}
       <div class="host-console-live">
       <section class="panel host-console-target" id="host-stadiums" tabindex="-1" aria-labelledby="host-stadiums-title">
@@ -1493,7 +1493,8 @@ function renderEvent(main, event, { back, editStadiums, editGuests, showStats, s
   if (recordsButton) recordsButton.onclick = async () => {
     recordsButton.disabled = true;
     try { await publishRecords(); }
-    catch (error) { toast(error.message || "Could not share player records.", "warn"); }
+    catch (error) { toast(error.message === "Tournament unavailable." ? localizedText("hostRecordsShareUnavailable")
+      : localizedText("hostRecordsShareFailed"), "warn"); }
     finally { recordsButton.disabled = false; }
   };
   main.querySelector("[data-stream-overlay]").onclick = streamOverlay;
