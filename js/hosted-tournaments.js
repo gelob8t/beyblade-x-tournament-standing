@@ -1268,6 +1268,10 @@ function openStreamSettings(owner, event, modal) {
     <label class="field"><span>Stadium</span><select name="stadium">
       ${stadiums(event).map(({ number }) => `<option value="${number}">Stadium ${number}</option>`).join("")}
     </select></label>
+    <label class="field"><span>Overlay language</span><select name="overlayLanguage">
+      <option value="en" lang="en">English</option>
+      <option value="fil" lang="fil">Filipino</option>
+    </select></label>
     <label class="field" data-url-field hidden><span>Browser source URL</span><input readonly data-stream-url></label>
     <p class="muted" role="status"></p>
     <div class="form-actions">
@@ -1280,14 +1284,21 @@ function openStreamSettings(owner, event, modal) {
   const publish = form.querySelector("[data-publish]");
   const copy = form.querySelector("[data-copy]");
   const disable = form.querySelector("[data-disable]");
+  const overlayLanguage = form.elements.overlayLanguage;
+  overlayLanguage.value = currentLanguage();
   let current = event.streamOverlay;
+
+  function updateLink() {
+    const url = new URL("./overlay.html", location.href);
+    if (overlayLanguage.value === "fil") url.searchParams.set("lang", "fil");
+    url.hash = current?.token ?? "";
+    link.value = current ? url.href : "";
+  }
 
   function showSettings() {
     publish.textContent = current ? "Save stadium" : "Enable overlay";
     copy.hidden = disable.hidden = form.querySelector("[data-url-field]").hidden = !current;
-    const url = new URL("./overlay.html", location.href);
-    url.hash = current?.token ?? "";
-    link.value = current ? url.href : "";
+    updateLink();
     if (current && current.stadium <= event.tables) form.elements.stadium.value = current.stadium;
   }
 
@@ -1328,6 +1339,7 @@ function openStreamSettings(owner, event, modal) {
     }
   }
 
+  overlayLanguage.onchange = updateLink;
   form.onsubmit = (e) => { e.preventDefault(); void save(false); };
   disable.onclick = () => save(true);
   copy.onclick = async () => {
