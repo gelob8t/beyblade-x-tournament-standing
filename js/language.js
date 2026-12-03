@@ -1,5 +1,16 @@
 const preferenceKey = "bbx-language";
 const labels = {
+  regSettingsTitle: ["Registration settings", "Mga setting ng pagpaparehistro"],
+  regSettingsLimit: ["Player limit", "Limitasyon sa bilang ng manlalaro"],
+  regSettingsPause: ["Pause new registrations", "I-pause ang mga bagong pagpaparehistro"],
+  regSettingsWaitlist: ["Allow new waitlist entries", "Payagang sumali sa waitlist"],
+  regSettingsLimitNote: ["The limit includes guests. Registered players can still check in and update their lineups while registration is paused.", "Kasama ang mga guest sa limitasyon. Maaari pa ring mag-check in at mag-update ng lineup ang mga nakarehistrong manlalaro habang naka-pause ang pagpaparehistro."],
+  regSettingsWaitlistNote: ["Open roster spots go to the waitlist first. Hosts promote the next player when a spot opens.", "Unang ibinibigay sa mga nasa waitlist ang mga bakanteng puwesto. Kapag may bakante, inililipat ng host sa roster ang susunod na manlalaro."],
+  regSettingsSave: ["Save registration settings", "I-save ang mga setting ng pagpaparehistro"],
+  regSettingsSaved: ["Registration settings saved.", "Na-save ang mga setting ng pagpaparehistro."],
+  regSettingsFailed: ["Could not save registration settings.", "Hindi ma-save ang mga setting ng pagpaparehistro."],
+  regSettingsLoading: ["Loading registration settings…", "Nilo-load ang mga setting ng pagpaparehistro…"],
+  regSettingsLoadFailed: ["Could not load registration settings.", "Hindi ma-load ang mga setting ng pagpaparehistro."],
   listingTitle: ["Public event listing", "Pampublikong listing ng event"],
   listingDescription: ["Publishing makes this event’s name, date, venue, format and registration link visible to anyone. Anyone with the link can register while registration is open.", "Kapag inilathala ang event, makikita ng lahat ang pangalan, petsa, lugar, format, at link ng pagpaparehistro. Makakapagparehistro ang sinumang may link habang bukas ang pagpaparehistro."],
   listingDate: ["Event date", "Petsa ng event"],

@@ -651,18 +651,19 @@ export function openMyWaitlists(modal) {
 
 function openRegistrationControls(modal, code, registration, minimum, toast) {
   const form = document.createElement("form");
+  form.lang = currentLanguage();
   form.className = "entry-form";
   const canSetWaitlist = registration.inviteOnly && !registration.ballotPhase;
   form.innerHTML = `
-    <label class="field"><span>Player limit</span>
+    <label class="field"><span>${localizedText("regSettingsLimit")}</span>
       <input type="number" name="capacity" min="${minimum}" max="${MAX_PLAYERS}" step="1" required>
     </label>
-    <label class="field field--check"><input type="checkbox" name="signupPaused"><span>Pause new registrations</span></label>
-    ${canSetWaitlist ? '<label class="field field--check"><input type="checkbox" name="waitlistEnabled"><span>Allow new waitlist entries</span></label>' : ""}
-    <p class="muted">The limit includes guests. Registered players can still check in and update their lineups while registration is paused.</p>
-    ${canSetWaitlist ? '<p class="muted">Open roster spots go to the waitlist first. Hosts promote the next player when a spot opens.</p>' : ""}
+    <label class="field field--check"><input type="checkbox" name="signupPaused"><span>${localizedText("regSettingsPause")}</span></label>
+    ${canSetWaitlist ? `<label class="field field--check"><input type="checkbox" name="waitlistEnabled"><span>${localizedText("regSettingsWaitlist")}</span></label>` : ""}
+    <p class="muted">${localizedText("regSettingsLimitNote")}</p>
+    ${canSetWaitlist ? `<p class="muted">${localizedText("regSettingsWaitlistNote")}</p>` : ""}
     <p class="muted" role="alert" hidden></p>
-    <div class="form-actions"><button class="btn btn-primary">Save registration settings</button></div>`;
+    <div class="form-actions"><button class="btn btn-primary">${localizedText("regSettingsSave")}</button></div>`;
   const { capacity, signupPaused, waitlistEnabled } = form.elements;
   const error = form.querySelector("[role=alert]");
   const submit = form.querySelector("button");
@@ -677,15 +678,15 @@ function openRegistrationControls(modal, code, registration, minimum, toast) {
       await saveRegistrationControls(code, capacity.valueAsNumber, signupPaused.checked,
         Boolean(waitlistEnabled?.checked ?? registration.waitlistEnabled));
       if (form.isConnected && !form.closest("[hidden]")) modal.close();
-      toast("Registration settings saved.");
+      toast(localizedText("regSettingsSaved"));
     } catch (err) {
       error.hidden = false;
-      error.textContent = err.message || "Could not save registration settings.";
+      error.textContent = err.message || localizedText("regSettingsFailed");
     } finally {
       submit.disabled = false;
     }
   };
-  modal.open("Registration settings", form);
+  modal.open(localizedText("regSettingsTitle"), form);
 }
 
 function renderRegistration(main, event, { back, modal, toast, getFriendCards }) {
@@ -714,8 +715,8 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
       </section>` : ""}
       <section class="panel entry-form">
         <h2>Players <span data-count></span></h2>
-        <p class="muted" data-registration-status role="status">Loading registration settings…</p>
-        <div class="form-actions"><button type="button" class="btn btn-ghost" data-registration-settings disabled>Registration settings</button></div>
+        <p class="muted" data-registration-status role="status">${localizedText("regSettingsLoading")}</p>
+        <div class="form-actions"><button type="button" class="btn btn-ghost" data-registration-settings data-i18n="regSettingsTitle" lang="${currentLanguage()}" disabled>${localizedText("regSettingsTitle")}</button></div>
         <p data-roster-status class="muted">Loading roster…</p>
         <p class="muted" data-check-in-count></p>
         <details class="check-in-tools" data-pass-tools>
@@ -872,7 +873,7 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
     renderWaitlist();
     renderStartButton();
   }, () => {
-    registrationStatus.textContent = "Could not load registration settings.";
+    registrationStatus.textContent = localizedText("regSettingsLoadFailed");
     settings.disabled = true;
     form.hidden = true;
     if (promote) promote.disabled = true;
