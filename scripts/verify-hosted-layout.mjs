@@ -1354,6 +1354,13 @@ try {
         assert.equal(await page.evaluate(() => window.testAlertMessages.length), 1);
         console.log("Match alert opt-in, background delivery, and suppression passed.");
       }
+      const venueFilipino = width === 390;
+      const setVenueLanguage = (value) => page.evaluate(async (locale) => {
+        const { initLanguage } = await import("/js/language.js");
+        localStorage.setItem("bbx-language", locale);
+        initLanguage();
+      }, value);
+      if (venueFilipino) await setVenueLanguage("fil");
       const venueEvent = createTournament({
         name: "Arena & Circuit", format: "swiss", names, points: DEFAULT_POINTS, target: 4,
         rounds: 2, tables: 2,
@@ -1367,24 +1374,28 @@ try {
         window.openTestVenue("host");
         window.publishTestVenue(data, true);
       }, venueEvent);
-      await page.getByText("Waiting for a live connection…").waitFor();
+      await page.getByText((venueFilipino ? "Naghihintay ng live na koneksyon…" : "Waiting for a live connection…")).waitFor();
       assert.equal(await page.getByRole("heading", { name: "Arena & Circuit" }).count(), 0);
       await page.evaluate((data) => window.publishTestVenue(data), venueEvent);
       const board = page.locator("main");
       await board.getByRole("heading", { name: "Arena & Circuit" }).waitFor();
       const calledStadium = board.locator(".venue-stadium");
       await calledStadium.getByRole("heading", { name: "Stadium 2" }).waitFor();
-      await calledStadium.getByText("First to 4", { exact: false }).waitFor();
+      await calledStadium.getByText((venueFilipino ? "Unang maka-4" : "First to 4"), { exact: false }).waitFor();
       assert.equal(await board.locator(".venue-waiting li").count(), queue(venueEvent).length - 1);
       assert.doesNotMatch(await board.innerText(), /PRIVATE/);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth === document.documentElement.clientWidth), true);
       await page.evaluate((data) => window.publishTestVenue(data, true), venueEvent);
-      await board.getByText("Waiting for sync · Showing the last confirmed update.").waitFor();
+      await board.getByText((venueFilipino ? "Naghihintay na mag-sync · Ipinapakita ang huling kumpirmadong update." : "Waiting for sync · Showing the last confirmed update.")).waitFor();
       await calledStadium.getByRole("heading", { name: "Stadium 2" }).waitFor();
-      const showStandings = board.getByRole("button", { name: "Show standings" });
+      const showStandings = board.getByRole("button", { name: (venueFilipino ? "Ipakita ang ranggo" : "Show standings") });
       await showStandings.click();
       const standingsTable = board.getByRole("table");
       await standingsTable.waitFor();
+      if (venueFilipino) {
+        assert.equal(await board.getAttribute("lang"), "fil");
+        await standingsTable.getByRole("columnheader", { name: "Agwat sa puntos" }).waitFor();
+      }
       assert.equal(await showStandings.getAttribute("aria-pressed"), "true");
       recordResult(venueEvent, called.id, called.assignment, [{ side: 0, finish: "burst" }, { side: 0, finish: "over" }]);
       await page.evaluate((data) => window.publishTestVenue(data), venueEvent);
@@ -1395,21 +1406,22 @@ try {
       assert.doesNotMatch(await board.innerText(), /PRIVATE/);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth === document.documentElement.clientWidth), true);
       await showStandings.click();
-      await board.getByText("No matches are called to a stadium.").waitFor();
+      await board.getByText((venueFilipino ? "Wala pang laban na tinawag sa stadium." : "No matches are called to a stadium.")).waitFor();
       assert.equal(await standingsTable.count(), 0);
       await showStandings.click();
       await page.evaluate(() => window.publishTestVenue(undefined));
-      await board.getByText("Tournament unavailable.", { exact: false }).waitFor();
+      await board.getByText((venueFilipino ? "Hindi ma-access ang torneo." : "Tournament unavailable."), { exact: false }).waitFor();
       assert.equal(await standingsTable.count(), 0);
       assert.equal(await showStandings.count(), 0);
       await page.evaluate((data) => {
         window.openTestVenue("different-account");
         window.publishTestVenue(data);
       }, venueEvent);
-      await board.getByText("Tournament unavailable.", { exact: false }).waitFor();
+      await board.getByText((venueFilipino ? "Hindi ma-access ang torneo." : "Tournament unavailable."), { exact: false }).waitFor();
       assert.doesNotMatch(await board.innerText(), /Arena & Circuit/);
       await page.evaluate(() => window.closeTestVenue());
       assert.equal(await board.textContent(), "");
+      if (venueFilipino) await setVenueLanguage("en");
       console.log(`Private venue display, live updates, and layout passed at ${width}px.`);
       if (overlayUrl) {
         await page.goto(overlayUrl);

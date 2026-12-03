@@ -1,3 +1,4 @@
+import { currentLanguage, localizedText } from "./language.js";
 import { db, doc, onSnapshot } from "./firebase.js";
 import { matchSides, matchTarget, queue, standings } from "./tournament.js";
 import { HOSTED_COLLECTION } from "./tournament-registration.js";
@@ -15,12 +16,12 @@ export function venueEventId(value) {
 }
 
 function matchDetails(event, match) {
-  return `${escapeHtml(match.lane)} · Round ${escapeHtml(match.round)} · First to ${escapeHtml(matchTarget(event, match))}`;
+  return `${escapeHtml(match.lane)} · ${localizedText("venueRound", escapeHtml(match.round))} · ${localizedText("venueTarget", escapeHtml(matchTarget(event, match)))}`;
 }
 
 function renderMatches(event) {
   if (event.champion != null) {
-    return `<section class="panel venue-champion"><h2>Champion</h2>
+    return `<section class="panel venue-champion"><h2>${localizedText("venueChampion")}</h2>
       <p>${escapeHtml(event.players[event.champion])}</p></section>`;
   }
   const called = event.matches.filter((match) => match.table != null && match.winner === null)
@@ -29,35 +30,35 @@ function renderMatches(event) {
   return `
     <div class="venue-columns">
       <section aria-labelledby="venue-called-title">
-        <h2 id="venue-called-title">Called to play</h2>
+        <h2 id="venue-called-title">${localizedText("venueCalled")}</h2>
         ${called.length ? `<div class="venue-stadiums">${called.map((match) => `
           <article class="panel venue-stadium">
-            <h3>Stadium ${escapeHtml(match.table)}</h3>
+            <h3>${localizedText("venueStadium", escapeHtml(match.table))}</h3>
             ${matchSides(match).map(({ label, player }) => `
-              <p class="venue-player"><span class="host-side">${label} side</span> ${escapeHtml(event.players[player])}</p>`).join("")}
+              <p class="venue-player"><span class="host-side">${localizedText("venueSide", escapeHtml(label))}</span> ${escapeHtml(event.players[player])}</p>`).join("")}
             <p class="muted">${matchDetails(event, match)}</p>
-          </article>`).join("")}</div>` : '<p class="panel">No matches are called to a stadium.</p>'}
+          </article>`).join("")}</div>` : `<p class="panel">${localizedText("venueNoneCalled")}</p>`}
       </section>
       <section aria-labelledby="venue-waiting-title">
-        <h2 id="venue-waiting-title">Up next</h2>
+        <h2 id="venue-waiting-title">${localizedText("venueUpNext")}</h2>
         ${waiting.length ? `<ol class="panel venue-waiting">${waiting.slice(0, MAX_WAITING_MATCHES).map((match) => `
-          <li><strong>${escapeHtml(event.players[match.a])} vs ${escapeHtml(event.players[match.b])}</strong>
+          <li><strong>${escapeHtml(event.players[match.a])} ${localizedText("venueVersus")} ${escapeHtml(event.players[match.b])}</strong>
             <p class="muted">${matchDetails(event, match)}</p></li>`).join("")}</ol>`
-          : '<p class="panel">No matches are waiting.</p>'}
-        ${waiting.length > MAX_WAITING_MATCHES ? `<p class="muted">${waiting.length - MAX_WAITING_MATCHES} more waiting</p>` : ""}
+          : `<p class="panel">${localizedText("venueNoneWaiting")}</p>`}
+        ${waiting.length > MAX_WAITING_MATCHES ? `<p class="muted">${localizedText("venueMoreWaiting", waiting.length - MAX_WAITING_MATCHES)}</p>` : ""}
       </section>
     </div>`;
 }
 
 function renderStandings(event) {
-  const title = event.champion != null ? "Final standings" : "Live standings";
+  const title = event.champion != null ? localizedText("venueFinalStandings") : localizedText("venueLiveStandings");
   return `<section class="panel">
     <h2 id="venue-standings-title">${title}</h2>
     ${event.phase === "cut" ? '<p class="muted">Top Cut</p>' : ""}
     <div class="table-wrap host-table-scroll" tabindex="0" role="region" aria-labelledby="venue-standings-title">
       <table class="host-table venue-standings">
-        <thead><tr><th scope="col">Rank</th><th scope="col">Player</th><th scope="col">W</th>
-          <th scope="col">L</th><th scope="col">Point diff.</th></tr></thead>
+        <thead><tr><th scope="col">${localizedText("venueRank")}</th><th scope="col">${localizedText("venuePlayer")}</th><th scope="col">${localizedText("venueWon")}</th>
+          <th scope="col">${localizedText("venueLost")}</th><th scope="col">${localizedText("venuePointDiff")}</th></tr></thead>
         <tbody>${standings(event, event.phase).map((row, i) => `<tr><td>${i + 1}</td>
           <th scope="row">${escapeHtml(event.players[row.id])}</th><td>${row.wins}</td><td>${row.losses}</td>
           <td>${row.scored - row.conceded}</td></tr>`).join("")}</tbody>
@@ -68,15 +69,17 @@ function renderStandings(event) {
 
 export function mountVenueDisplay(root, owner, eventId) {
   const previousTitle = document.title;
-  document.title = "Venue display · Beyblade X Journey";
+  const previousLanguage = root.lang;
+  root.lang = currentLanguage();
+  document.title = localizedText("venueDisplayTitle");
   root.innerHTML = `
     <header class="venue-header">
-      <div><p class="muted">Venue display</p><h1 data-event-title>Beyblade X Journey</h1>
-        <p class="muted" role="status">Connecting to the tournament…</p></div>
+      <div><p class="muted">${localizedText("venueDisplay")}</p><h1 data-event-title>Beyblade X Journey</h1>
+        <p class="muted" role="status">${localizedText("venueConnecting")}</p></div>
       <div class="head-actions">
-        <button type="button" class="btn btn-ghost" data-standings aria-pressed="false" hidden>Show standings</button>
-        <button type="button" class="btn btn-ghost" data-fullscreen hidden>Full screen</button>
-        <a class="btn btn-ghost" data-exit>Exit display</a>
+        <button type="button" class="btn btn-ghost" data-standings aria-pressed="false" hidden>${localizedText("venueShowStandings")}</button>
+        <button type="button" class="btn btn-ghost" data-fullscreen hidden>${localizedText("venueFullScreen")}</button>
+        <a class="btn btn-ghost" data-exit>${localizedText("venueExit")}</a>
       </div>
     </header>
     <div data-board></div>`;
@@ -91,7 +94,7 @@ export function mountVenueDisplay(root, owner, eventId) {
 
   fullscreen.hidden = !document.fullscreenEnabled || !root.requestFullscreen;
   function updateFullscreen() {
-    fullscreen.textContent = document.fullscreenElement === root ? "Exit full screen" : "Full screen";
+    fullscreen.textContent = document.fullscreenElement === root ? localizedText("venueExitFullScreen") : localizedText("venueFullScreen");
   }
   document.addEventListener("fullscreenchange", updateFullscreen);
   fullscreen.onclick = async () => {
@@ -120,12 +123,12 @@ export function mountVenueDisplay(root, owner, eventId) {
     toggle.hidden = true;
     title.textContent = "Beyblade X Journey";
     board.replaceChildren();
-    status.textContent = "Tournament unavailable. Open the display from your hosted tournament.";
+    status.textContent = localizedText("venueUnavailable");
   };
   const event = doc(db, "users", owner, HOSTED_COLLECTION, eventId);
   const unsubscribe = onSnapshot(event, { includeMetadataChanges: true }, (snapshot) => {
     if (snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites) {
-      status.textContent = confirmed ? "Waiting for sync · Showing the last confirmed update." : "Waiting for a live connection…";
+      status.textContent = confirmed ? localizedText("venueWaitingSync") : localizedText("venueWaitingConnection");
       return;
     }
     const data = snapshot.data();
@@ -134,7 +137,7 @@ export function mountVenueDisplay(root, owner, eventId) {
       return;
     }
     title.textContent = data.name || "Beyblade X Journey";
-    status.textContent = data.champion == null ? "Live updates" : "Tournament complete";
+    status.textContent = data.champion == null ? localizedText("venueLiveUpdates") : localizedText("venueComplete");
     confirmed = data;
     toggle.hidden = false;
     renderBoard();
@@ -144,6 +147,7 @@ export function mountVenueDisplay(root, owner, eventId) {
     document.removeEventListener("fullscreenchange", updateFullscreen);
     if (document.fullscreenElement === root) void document.exitFullscreen().catch(() => {});
     document.title = previousTitle;
+    root.lang = previousLanguage;
     root.replaceChildren();
   };
 }
