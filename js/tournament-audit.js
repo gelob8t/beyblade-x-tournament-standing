@@ -1,18 +1,19 @@
 import { auth, collection, db, doc, getDocs, limit, orderBy, query, serverTimestamp, startAfter } from "./firebase.js";
+import { currentLanguage, localizedText } from "./language.js";
 
 const labels = {
-  created: "Tournament created",
-  started: "Tournament started",
-  completed: "Final result saved · Tournament completed",
-  called: "Match called",
-  returned: "Match returned to the queue",
-  "sides-swapped": "B and X sides swapped",
-  "result-saved": "Match result saved",
-  "stadiums-edited": "Stadium settings changed",
-  "judge-assigned": "Judge assigned",
-  "judge-removed": "Judge removed",
-  "auto-enabled": "Automatic match calls enabled",
-  "auto-disabled": "Automatic match calls disabled",
+  created: "auditCreated",
+  started: "auditStarted",
+  completed: "auditCompleted",
+  called: "auditCalled",
+  returned: "auditReturned",
+  "sides-swapped": "auditSidesSwapped",
+  "result-saved": "auditResultSaved",
+  "stadiums-edited": "auditStadiumsEdited",
+  "judge-assigned": "auditJudgeAssigned",
+  "judge-removed": "auditJudgeRemoved",
+  "auto-enabled": "auditAutoEnabled",
+  "auto-disabled": "auditAutoDisabled",
 };
 
 const entriesRef = (owner, eventId) => collection(db, "tournamentAudit", owner, "events", eventId, "entries");
@@ -23,20 +24,23 @@ export function writeTournamentAudit(writer, owner, eventId, { action, match = n
 
 export function openTournamentAudit(modal, owner, eventId) {
   if (!owner || auth.currentUser?.uid !== owner) return;
+  const language = currentLanguage();
+  const t = (key, value) => localizedText(key, value, language);
   const body = document.createElement("div");
+  body.lang = language;
   body.className = "entry-form";
   body.innerHTML = `
-    <p class="muted">Host activity recorded by the tournament console.</p>
-    <label class="field" hidden><span>Filter loaded activity</span>
+    <p class="muted">${t("auditDescription")}</p>
+    <label class="field" hidden><span>${t("auditFilter")}</span>
       <select>
-        <option value="">All activity</option>
-        ${Object.entries(labels).map(([action, label]) => `<option value="${action}">${label}</option>`).join("")}
+        <option value="">${t("auditAll")}</option>
+        ${Object.entries(labels).map(([action, label]) => `<option value="${action}">${t(label)}</option>`).join("")}
       </select>
     </label>
     <div class="card-list" data-entries></div>
-    <p class="muted" data-no-results role="status" hidden>No loaded activity matches this filter.</p>
+    <p class="muted" data-no-results role="status" hidden>${t("auditNoMatches")}</p>
     <p class="muted" data-load-status role="status"></p>
-    <div class="form-actions"><button type="button" class="btn btn-ghost" hidden>Load older activity</button></div>`;
+    <div class="form-actions"><button type="button" class="btn btn-ghost" hidden>${t("auditOlder")}</button></div>`;
   const entries = body.querySelector("[data-entries]");
   const filter = body.querySelector("select");
   const noResults = body.querySelector("[data-no-results]");
@@ -58,7 +62,7 @@ export function openTournamentAudit(modal, owner, eventId) {
 
   async function load() {
     more.disabled = true;
-    status.textContent = "Loading tournament activity…";
+    status.textContent = t("auditLoading");
     try {
       const page = await getDocs(query(ref, orderBy("at", "desc"), ...(cursor ? [startAfter(cursor)] : []), limit(pageSize)));
       if (!active || auth.currentUser?.uid !== owner) return;
@@ -68,12 +72,12 @@ export function openTournamentAudit(modal, owner, eventId) {
         card.className = "panel";
         card.dataset.action = action;
         const title = document.createElement("h3");
-        title.textContent = labels[action] ?? "Tournament updated";
+        title.textContent = t(Object.hasOwn(labels, action) ? labels[action] : "auditUpdated");
         const details = document.createElement("p");
         details.className = "muted";
         details.textContent = [
-          at?.toDate?.().toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }),
-          match == null ? "" : `Match ${match}`, stadium == null ? "" : `Stadium ${stadium}`,
+          at?.toDate?.().toLocaleString(language === "fil" ? "fil-PH" : undefined, { dateStyle: "medium", timeStyle: "short" }),
+          match == null ? "" : t("auditMatch", match), stadium == null ? "" : t("auditStadium", stadium),
         ].filter(Boolean).join(" · ");
         card.append(title, details);
         entries.append(card);
@@ -81,14 +85,14 @@ export function openTournamentAudit(modal, owner, eventId) {
       filter.closest("label").hidden = !entries.childElementCount;
       applyFilter();
       cursor = page.docs.at(-1) ?? cursor;
-      status.textContent = entries.childElementCount ? "" : "No activity has been recorded for this tournament yet.";
+      status.textContent = entries.childElementCount ? "" : t("auditEmpty");
       more.hidden = page.docs.length < pageSize;
-      more.textContent = "Load older activity";
+      more.textContent = t("auditOlder");
     } catch {
       if (!active || auth.currentUser?.uid !== owner) return;
-      status.textContent = "Could not load tournament activity.";
+      status.textContent = t("auditLoadFailed");
       more.hidden = false;
-      more.textContent = "Try again";
+      more.textContent = t("auditRetry");
     } finally {
       more.disabled = false;
     }
@@ -96,6 +100,6 @@ export function openTournamentAudit(modal, owner, eventId) {
 
   filter.onchange = applyFilter;
   more.onclick = load;
-  modal.open("Tournament audit log", body, () => { active = false; });
+  modal.open(t("auditTitle"), body, () => { active = false; });
   void load();
 }
