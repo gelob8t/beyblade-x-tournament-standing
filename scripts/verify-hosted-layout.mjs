@@ -1119,6 +1119,12 @@ try {
         });
         const filipinoLink = modal.getByRole("link", { name: "Mag-sign in para sumali sa Check-in test" });
         await filipinoLink.waitFor();
+        const formatFilter = modal.getByLabel("Format ng torneo");
+        await formatFilter.selectOption("double");
+        await filipinoLink.waitFor({ state: "hidden" });
+        await formatFilter.selectOption("swiss");
+        await filipinoLink.waitFor();
+        await formatFilter.selectOption("");
         const fromDate = modal.getByLabel("Mula sa petsa");
         await fromDate.fill("2027-01-17");
         await modal.getByText("Walang nakalistang pampublikong event sa petsang ito o pagkatapos nito.").waitFor();
