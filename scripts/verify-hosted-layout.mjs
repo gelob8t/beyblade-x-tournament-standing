@@ -692,6 +692,12 @@ try {
       await audit.getByRole("heading", { name: "Automatic match calls enabled", exact: true }).waitFor();
       assert.ok(await audit.getByRole("heading", { name: "Match called", exact: true }).count() > 1);
       const auditFilter = modal.getByRole("combobox", { name: "Filter loaded activity" });
+      const auditMatchFilter = modal.getByRole("spinbutton", { name: "Match number in loaded activity" });
+      const completedMatch = await audit.first().getAttribute("data-match");
+      await auditMatchFilter.fill(completedMatch);
+      assert.ok(await audit.count() > 0);
+      assert.deepEqual(await audit.evaluateAll((cards) => [...new Set(cards.map((card) => card.dataset.match))]), [completedMatch]);
+      await auditMatchFilter.fill("");
       await auditFilter.selectOption("judge-assigned");
       await audit.getByRole("heading", { name: "Judge assigned", exact: true }).waitFor();
       assert.equal(await audit.getByRole("heading", { name: "Match called", exact: true }).count(), 0);
