@@ -154,6 +154,7 @@ const labels = {
   auditAutoEnabled: ["Automatic match calls enabled", "Pinagana ang awtomatikong pagtawag ng laban"],
   auditAutoDisabled: ["Automatic match calls disabled", "Pinatay ang awtomatikong pagtawag ng laban"],
   auditDescription: ["Host activity recorded by the tournament console.", "Mga ginawa ng host na naitala sa tournament console."],
+  auditMatchFilter: ["Match number in loaded activity", "Numero ng laban sa mga na-load na aktibidad"],
   auditFilter: ["Filter loaded activity", "I-filter ang mga na-load na aktibidad"],
   auditAll: ["All activity", "Lahat ng aktibidad"],
   auditNoMatches: ["No loaded activity matches this filter.", "Walang na-load na aktibidad na tugma sa filter na ito."],
