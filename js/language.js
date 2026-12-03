@@ -378,6 +378,7 @@ const labels = {
   venueLost: ["L", "Talo"],
   venuePointDiff: ["Point diff.", "Agwat sa puntos"],
   venueConnecting: ["Connecting to the tournament…", "Kumokonekta sa torneo…"],
+  venueShowFullQueue: ["Show full queue", "Ipakita ang buong pila"],
   venueShowStandings: ["Show standings", "Ipakita ang ranggo"],
   venueFullScreen: ["Full screen", "Buong screen"],
   venueExitFullScreen: ["Exit full screen", "Lumabas sa buong screen"],

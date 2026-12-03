@@ -1501,6 +1501,25 @@ try {
       assert.doesNotMatch(await board.innerText(), /Arena & Circuit/);
       await page.evaluate(() => window.closeTestVenue());
       assert.equal(await board.textContent(), "");
+      const busyVenue = createTournament({
+        name: "Busy venue", format: "swiss",
+        names: Array.from({ length: 20 }, (_, index) => `Player ${index + 1}`),
+        points: DEFAULT_POINTS, target: 4, rounds: 2, tables: 2,
+      });
+      await page.evaluate((data) => {
+        window.openTestVenue("host");
+        window.publishTestVenue(data);
+      }, busyVenue);
+      const showFullQueue = board.getByRole("button", { name: venueFilipino ? "Ipakita ang buong pila" : "Show full queue" });
+      await showFullQueue.waitFor();
+      const waitingMatches = board.locator(".venue-waiting li");
+      assert.equal(await waitingMatches.count(), 8);
+      await showFullQueue.click();
+      assert.equal(await waitingMatches.count(), queue(busyVenue).length);
+      assert.equal(await showFullQueue.getAttribute("aria-pressed"), "true");
+      await showFullQueue.click();
+      assert.equal(await waitingMatches.count(), 8);
+      await page.evaluate(() => window.closeTestVenue());
       if (venueFilipino) await setVenueLanguage("en");
       console.log(`Private venue display, live updates, and layout passed at ${width}px.`);
       if (overlayUrl) {
