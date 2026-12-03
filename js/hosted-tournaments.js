@@ -746,10 +746,10 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
         <p role="alert" class="muted" data-error hidden></p>
         <div class="form-actions"><button type="button" class="btn btn-primary" data-start disabled>Start tournament</button></div>
       </section>
-      ${event.inviteOnly ? `<section class="panel entry-form" data-waitlist hidden><h2 data-waitlist-heading>Waitlist</h2>
-        <p class="muted" data-waitlist-status role="status">Loading waitlist…</p>
+      ${event.inviteOnly ? `<section class="panel entry-form" data-waitlist hidden><h2 data-waitlist-heading>${localizedText("hostQueueWaitlist")}</h2>
+        <p class="muted" data-waitlist-status role="status">${localizedText("hostQueueLoading")}</p>
         <ol data-waitlist-players></ol>
-        <div class="form-actions"><button type="button" class="btn btn-ghost" data-promote disabled>Promote next player</button></div>
+        <div class="form-actions"><button type="button" class="btn btn-ghost" data-promote disabled>${localizedText("hostQueuePromote")}</button></div>
       </section>` : ""}
     </div>`;
 
@@ -830,9 +830,9 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
   const needed = event.format.endsWith("-cut") ? event.settings.cut : 2;
   form.hidden = true;
   const ballotActions = {
-    "": { label: "Open ballot entries", next: "collecting", confirm: "Open ballot entries? Applicants will be entered in the draw. The event will keep its confirmed players." },
-    collecting: { label: "Close ballot entries", next: "closed", confirm: "Close and lock the ballot entries for the draw?" },
-    closed: { label: "Draw ballot and fill spots", next: "drawn", confirm: "Run the one-time ballot draw and confirm available spots?" },
+    "": { label: localizedText("hostQueueOpen"), next: "collecting", confirm: localizedText("hostQueueConfirmOpen") },
+    collecting: { label: localizedText("hostQueueClose"), next: "closed", confirm: localizedText("hostQueueConfirmClose") },
+    closed: { label: localizedText("hostQueueDraw"), next: "drawn", confirm: localizedText("hostQueueConfirmDraw") },
   };
   function renderWaitlist() {
     if (!waitlistPanel || !currentRegistration) return;
@@ -845,19 +845,19 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
       ballotAction.disabled = !open || ballotWorking || (!ballotPhase && (waitlistCount > 0 || count >= capacity));
     }
     waitlistPanel.hidden = !ballotPhase && !waitlistEnabled && !waitlistCount;
-    waitlistPanel.querySelector("[data-waitlist-heading]").textContent = drawn ? "Ballot reserves" : ballotPhase ? "Ballot entries" : "Waitlist";
+    waitlistPanel.querySelector("[data-waitlist-heading]").textContent = drawn ? localizedText("hostQueueReserves") : ballotPhase ? localizedText("hostQueueEntries") : localizedText("hostQueueWaitlist");
     if (drawn && !ballotOrder && !loadingOrder) {
       loadingOrder = true;
       getBallotOrder(code).then((order) => {
         ballotOrder = order;
         renderWaitlist();
-      }).catch(() => { waitlistStatus.textContent = "Could not load the draw order. Reopen the event to try again."; });
+      }).catch(() => { waitlistStatus.textContent = localizedText("hostQueueOrderFailed"); });
     }
     const entries = new Map((waiting ?? []).map((row) => [row.uid, row]));
     const ordered = drawn ? (ballotOrder ?? []).map((uid) => entries.get(uid)).filter(Boolean) : [...entries.values()];
     waitlistPanel.querySelector("[data-waitlist-players]").innerHTML = ordered.map(({ name }) => `<li>${esc(name)}</li>`).join("");
     promote.hidden = Boolean(ballotPhase && !drawn);
-    promote.textContent = drawn ? "Confirm available ballot spots" : "Promote next player";
+    promote.textContent = drawn ? localizedText("hostQueueConfirmSpots") : localizedText("hostQueuePromote");
     promote.disabled = !open || signupPaused || count >= capacity || !waitlistCount || !waiting?.length || promoting || ballotWorking;
   }
   const stopRegistration = watchTournamentRegistration(code, (registration) => {
@@ -886,19 +886,19 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
     if (!action || !window.confirm(action.confirm)) return;
     ballotWorking = true;
     ballotStatus.hidden = false;
-    ballotStatus.textContent = action.next === "drawn" ? "Recording the draw and confirming spots…" : "Updating the ballot…";
+    ballotStatus.textContent = action.next === "drawn" ? localizedText("hostQueueRecording") : localizedText("hostQueueUpdating");
     renderWaitlist();
     renderStartButton();
     try {
       await advanceBallot(code, action.next);
       if (action.next === "drawn") {
         const confirmed = await confirmDrawnPlayers(code);
-        ballotStatus.textContent = `Draw recorded. ${confirmed} player${confirmed === 1 ? "" : "s"} confirmed.`;
+        ballotStatus.textContent = localizedText(confirmed === 1 ? "hostQueueDrawOne" : "hostQueueDrawMany", confirmed);
       } else {
-        ballotStatus.textContent = action.next === "collecting" ? "Ballot entries are open." : "Entries locked. The ballot is ready to draw.";
+        ballotStatus.textContent = action.next === "collecting" ? localizedText("hostQueueOpened") : localizedText("hostQueueLocked");
       }
     } catch (err) {
-      ballotStatus.textContent = err.message || "Could not update the ballot.";
+      ballotStatus.textContent = err.message || localizedText("hostQueueUpdateFailed");
     } finally {
       ballotWorking = false;
       renderWaitlist();
@@ -907,12 +907,12 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
   };
   const stopWaitlist = waitlistPanel && watchWaitlist(code, (players) => {
     waiting = players;
-    waitlistStatus.textContent = players.length ? "" : currentRegistration?.ballotPhase ? "No ballot entries are waiting." : "No players are waiting.";
+    waitlistStatus.textContent = players.length ? "" : currentRegistration?.ballotPhase ? localizedText("hostQueueEmptyBallot") : localizedText("hostQueueEmpty");
     renderWaitlist();
   }, () => {
     waiting = null;
     promote.disabled = true;
-    waitlistStatus.textContent = "Could not load the waitlist.";
+    waitlistStatus.textContent = localizedText("hostQueueLoadFailed");
   });
   if (promote) promote.onclick = async () => {
     promoting = true;
@@ -921,13 +921,13 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
     try {
       if (currentRegistration?.ballotPhase === "drawn") {
         const confirmed = await confirmDrawnPlayers(code);
-        toast(`${confirmed} ballot spot${confirmed === 1 ? "" : "s"} confirmed.`);
+        toast(localizedText(confirmed === 1 ? "hostQueueSpot" : "hostQueueSpots", confirmed));
       } else {
         const name = await promoteNextWaitlistedPlayer(code);
-        toast(`${name} moved to the roster.`);
+        toast(localizedText("hostQueueMoved", name));
       }
     } catch (err) {
-      waitlistStatus.textContent = err.message || "Could not promote the next player.";
+      waitlistStatus.textContent = err.message || localizedText("hostQueuePromoteFailed");
     } finally {
       promoting = false;
       renderWaitlist();
