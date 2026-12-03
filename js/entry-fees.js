@@ -35,16 +35,36 @@ export function openEntryFeeManager(modal, code) {
       <p class="muted" data-removed-note hidden>${localizedText("hostPaymentFormerPlayers")}</p>
       <p class="muted" data-cached-note hidden>${localizedText("hostPaymentCached")}</p>
     </section>
-    <div class="card-list" data-payments></div>`;
+    <label class="field" data-payment-filter hidden><span>${localizedText("hostPaymentFilter")}</span>
+      <select>
+        <option value="">${localizedText("hostPaymentFilterAll")}</option>
+        <option value="confirmed">${localizedText("hostPaymentFilterConfirmed")}</option>
+        <option value="pending">${localizedText("hostPaymentFilterPending")}</option>
+      </select>
+    </label>
+    <div class="card-list" data-payments></div>
+    <p class="muted" data-payment-empty role="status" hidden>${localizedText("hostPaymentFilterEmpty")}</p>`;
   const form = body.querySelector("form");
   const status = body.querySelector("[role=status]");
   const payments = body.querySelector("[data-payments]");
+  const filter = body.querySelector("[data-payment-filter] select");
+  const empty = body.querySelector("[data-payment-empty]");
   const summary = body.querySelector("[data-payment-summary]");
   const totalsList = summary.querySelector("[data-payment-totals]");
   const isConfirmed = (receipt) => Boolean(receipt?.paidAt && !receipt.voidedAt);
   let active = true;
   let busy = false;
 
+  function applyPaymentFilter() {
+    let visible = 0;
+    for (const card of payments.children) {
+      card.hidden = Boolean(filter.value) && card.dataset.paymentState !== filter.value;
+      if (!card.hidden) visible++;
+    }
+    empty.hidden = !filter.value || visible > 0;
+  }
+
+  filter.onchange = applyPaymentFilter;
   async function save(work, success) {
     if (busy) return;
     if (!navigator.onLine) { status.textContent = localizedText("hostFeeConnect"); return; }
@@ -94,6 +114,7 @@ export function openEntryFeeManager(modal, code) {
         const paid = isConfirmed(receipt);
         const card = document.createElement("article");
         card.className = "card public-event-card";
+        card.dataset.paymentState = paid ? "confirmed" : settings.amount ? "pending" : "";
         const info = document.createElement("div");
         info.className = "card-main";
         const heading = document.createElement("h3");
@@ -135,6 +156,8 @@ export function openEntryFeeManager(modal, code) {
         }
         return card;
       }));
+      filter.closest("label").hidden = !roster.docs.length;
+      applyPaymentFilter();
     } catch { status.textContent = localizedText("hostFeeLoadFailed"); }
   }
 
