@@ -918,6 +918,22 @@ try {
         await image.waitFor();
         const passCode = await modal.getByRole("textbox", { name: "Check-in code" }).inputValue();
         assert.match(passCode, /^[A-HJ-NP-Z2-9]{16}$/);
+        await page.evaluate(() => {
+          Object.defineProperty(navigator, "clipboard", { configurable: true, value: {
+            writeText: async (value) => { window.copiedCheckInCode = value; },
+          } });
+        });
+        await modal.getByRole("button", { name: "Copy check-in code" }).click();
+        await modal.getByText("Check-in code copied.", { exact: true }).waitFor();
+        assert.equal(await page.evaluate(() => window.copiedCheckInCode), passCode);
+        await page.evaluate(() => {
+          navigator.clipboard.writeText = async () => { throw new Error("Clipboard unavailable"); };
+        });
+        await modal.getByRole("button", { name: "Copy check-in code" }).click();
+        await modal.getByText("Check-in code selected. Copy it to your clipboard.", { exact: true }).waitFor();
+        assert.equal(await modal.getByRole("textbox", { name: "Check-in code" }).evaluate((input) =>
+          input.value.slice(input.selectionStart, input.selectionEnd)), passCode);
+        await page.evaluate(() => { delete navigator.clipboard; });
         const qr = await image.getAttribute("src");
         await page.evaluate(async () => {
           const { initLanguage } = await import("/js/language.js");
