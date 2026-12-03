@@ -1191,9 +1191,14 @@ try {
         await modal.getByText(/Pumili ng petsa ng pagtatapos/).waitFor();
         await throughDate.fill("2027-01-16");
         await filipinoLink.waitFor();
-        await fromDate.fill("");
-        await throughDate.fill("");
+        await formatFilter.selectOption("double");
+        const discoverySearch = modal.getByRole("searchbox");
+        await discoverySearch.fill("no matching event");
+        const clearDiscovery = modal.getByRole("button", { name: "I-clear ang mga filter" });
+        await clearDiscovery.click();
         await filipinoLink.waitFor();
+        assert.deepEqual(await Promise.all([fromDate, throughDate, formatFilter, discoverySearch].map((field) => field.inputValue())), ["", "", "", ""]);
+        assert.equal(await clearDiscovery.isVisible(), false);
         if (width === 390) {
           const [download] = await Promise.all([
             page.waitForEvent("download"),
