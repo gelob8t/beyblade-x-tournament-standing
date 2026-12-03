@@ -799,6 +799,11 @@ try {
         await modal.getByText("No roster players match this filter.").waitFor();
         await modal.getByRole("button", { name: "Record payment for Casey" }).waitFor({ state: "hidden" });
         await paymentFilter.selectOption("pending");
+        const paymentSearch = modal.getByRole("searchbox", { name: "Search players by name" });
+        await paymentSearch.fill("not on this roster");
+        await modal.getByText("No roster players match this filter.").waitFor();
+        await paymentSearch.fill("  CASE  ");
+        await modal.getByRole("button", { name: "Record payment for Casey" }).waitFor();
         page.once("dialog", (dialog) => dialog.accept());
         await modal.getByRole("button", { name: "Record payment for Casey" }).click();
         await modal.getByText("No roster players match this filter.").waitFor();

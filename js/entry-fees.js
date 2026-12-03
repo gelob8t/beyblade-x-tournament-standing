@@ -35,6 +35,10 @@ export function openEntryFeeManager(modal, code) {
       <p class="muted" data-removed-note hidden>${localizedText("hostPaymentFormerPlayers")}</p>
       <p class="muted" data-cached-note hidden>${localizedText("hostPaymentCached")}</p>
     </section>
+    <label class="field" data-payment-search hidden>
+      <span>${localizedText("hostPaymentSearch")}</span>
+      <input type="search">
+    </label>
     <label class="field" data-payment-filter hidden><span>${localizedText("hostPaymentFilter")}</span>
       <select>
         <option value="">${localizedText("hostPaymentFilterAll")}</option>
@@ -47,6 +51,7 @@ export function openEntryFeeManager(modal, code) {
   const form = body.querySelector("form");
   const status = body.querySelector("[role=status]");
   const payments = body.querySelector("[data-payments]");
+  const search = body.querySelector("[data-payment-search] input");
   const filter = body.querySelector("[data-payment-filter] select");
   const empty = body.querySelector("[data-payment-empty]");
   const summary = body.querySelector("[data-payment-summary]");
@@ -56,15 +61,18 @@ export function openEntryFeeManager(modal, code) {
   let busy = false;
 
   function applyPaymentFilter() {
+    const name = search.value.trim().toLowerCase();
     let visible = 0;
     for (const card of payments.children) {
-      card.hidden = Boolean(filter.value) && card.dataset.paymentState !== filter.value;
+      card.hidden = !card.dataset.playerName.includes(name)
+        || (Boolean(filter.value) && card.dataset.paymentState !== filter.value);
       if (!card.hidden) visible++;
     }
-    empty.hidden = !filter.value || visible > 0;
+    empty.hidden = (!filter.value && !name) || visible > 0;
   }
 
   filter.onchange = applyPaymentFilter;
+  search.oninput = applyPaymentFilter;
   async function save(work, success) {
     if (busy) return;
     if (!navigator.onLine) { status.textContent = localizedText("hostFeeConnect"); return; }
@@ -119,6 +127,7 @@ export function openEntryFeeManager(modal, code) {
         info.className = "card-main";
         const heading = document.createElement("h3");
         heading.textContent = row.data().name;
+        card.dataset.playerName = heading.textContent.toLowerCase();
         const text = document.createElement("p");
         text.className = "muted";
         text.textContent = paid ? localizedText("hostPaymentRecorded", money(receipt))
@@ -156,7 +165,7 @@ export function openEntryFeeManager(modal, code) {
         }
         return card;
       }));
-      filter.closest("label").hidden = !roster.docs.length;
+      filter.closest("label").hidden = search.closest("label").hidden = !roster.docs.length;
       applyPaymentFilter();
     } catch { status.textContent = localizedText("hostFeeLoadFailed"); }
   }
