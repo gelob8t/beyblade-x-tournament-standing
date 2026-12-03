@@ -1195,7 +1195,7 @@ function renderDashboard(main) {
     </div>
 
     <div class="panel-row">
-      <section class="panel"><h2>Next match</h2><div id="dashboard-match-calls" aria-live="polite"></div>
+      <section class="panel"><h2 data-i18n="nextMatch">Next match</h2><div id="dashboard-match-calls" aria-live="polite"></div>
         <div class="form-actions"><button type="button" class="btn btn-ghost btn-sm" id="match-alert-toggle">Turn on match alerts</button></div>
         <p class="muted small" id="match-alert-status" role="status"></p>
       </section>

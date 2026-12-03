@@ -1,3 +1,5 @@
+import { currentLanguage, setLocalizedText } from "./language.js";
+
 const MAX_AGE = 5 * 60_000;
 const settingKey = (uid) => `bbx.matchAlerts.${uid}`;
 
@@ -12,14 +14,14 @@ function enabled(uid) {
 
 export function bindMatchAlertControls(button, status, uid) {
   const available = supported();
-  function draw(message) {
+  function draw(messageKey) {
     const on = available && Notification.permission === "granted" && enabled(uid);
     button.disabled = !available || (!on && Notification.permission === "denied");
-    button.textContent = on ? "Turn off match alerts" : "Turn on match alerts";
-    status.textContent = message || (!available ? "Browser alerts are unavailable here."
-      : Notification.permission === "denied" ? "Allow notifications in your browser’s site settings to use match alerts."
-      : on ? "Match alerts are on for this browser. Keep the app open in a background tab."
-      : "Get a browser alert while this app is open in a background tab.");
+    setLocalizedText(button, on ? "matchAlertsOff" : "matchAlertsOn");
+    const statusKey = messageKey || (!available ? "matchAlertsUnavailable"
+      : Notification.permission === "denied" ? "matchAlertsDenied"
+      : on ? "matchAlertsEnabled" : "matchAlertsHint");
+    setLocalizedText(status, statusKey);
   }
   button.onclick = async () => {
     button.disabled = true;
@@ -36,13 +38,13 @@ export function bindMatchAlertControls(button, status, uid) {
       }
       const registration = await navigator.serviceWorker.getRegistration();
       if (!registration?.active) {
-        draw("Alerts are unavailable until the app finishes setting up. Reload and try again.");
+        draw("matchAlertsSetup");
         return;
       }
       localStorage.setItem(settingKey(uid), "enabled");
       draw();
     } catch {
-      draw("Could not update match alerts on this browser.");
+      draw("matchAlertsUpdateFailed");
     }
   };
   draw();
@@ -62,7 +64,7 @@ export function watchBackgroundMatchAlerts(uid, isCurrentUser) {
       const tag = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
       return { tag, at };
     }));
-    if (canAlert()) registration.active.postMessage({ type: "match-call-alerts", alerts });
+    if (canAlert()) registration.active.postMessage({ type: "match-call-alerts", alerts, locale: currentLanguage() });
   }
 
   return (snapshot) => {

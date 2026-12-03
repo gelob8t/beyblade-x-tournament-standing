@@ -1296,6 +1296,9 @@ try {
       }
       if (width === 1440) {
         await page.evaluate(async () => {
+          const { initLanguage } = await import("/js/language.js");
+          localStorage.setItem("bbx-language", "fil");
+          initLanguage();
           const { bindMatchAlertControls, watchBackgroundMatchAlerts } = await import("/js/match-alerts.js");
           document.querySelector("#modal").innerHTML = '<button id="alert-toggle"></button><p id="alert-status"></p>';
           let visibility = "hidden";
@@ -1333,8 +1336,8 @@ try {
           window.emitTestMatchCalls(["existing"]);
         });
         assert.equal(await page.evaluate(() => window.testPermissionRequests), 0);
-        await modal.getByRole("button", { name: "Turn on match alerts" }).click();
-        await modal.getByRole("button", { name: "Turn off match alerts" }).waitFor();
+        await modal.getByRole("button", { name: "I-on ang mga alerto sa laban" }).click();
+        await modal.getByRole("button", { name: "I-off ang mga alerto sa laban" }).waitFor();
         await page.evaluate(() => {
           window.restartTestMatchCalls();
           window.emitTestMatchCalls(["existing"]);
@@ -1347,6 +1350,7 @@ try {
         await page.waitForFunction(() => window.testAlertMessages.length === 1);
         const [message] = await page.evaluate(() => window.testAlertMessages);
         assert.equal(message.type, "match-call-alerts");
+        assert.equal(message.locale, "fil");
         assert.match(message.alerts[0].tag, /^[a-f0-9]{64}$/);
         assert.doesNotMatch(JSON.stringify(message), /test-player|confirmed|Private/);
         await page.evaluate((ids) => {
@@ -1355,10 +1359,15 @@ try {
           window.hideTestAlertPage();
           window.emitTestMatchCalls([...ids, "visible"]);
         }, confirmed);
-        await modal.getByRole("button", { name: "Turn off match alerts" }).click();
-        await modal.getByRole("button", { name: "Turn on match alerts" }).waitFor();
+        await modal.getByRole("button", { name: "I-off ang mga alerto sa laban" }).click();
+        await modal.getByRole("button", { name: "I-on ang mga alerto sa laban" }).waitFor();
         await page.evaluate((ids) => window.emitTestMatchCalls([...ids, "visible", "disabled"]), confirmed);
         assert.equal(await page.evaluate(() => window.testAlertMessages.length), 1);
+        await page.evaluate(async () => {
+          const { initLanguage } = await import("/js/language.js");
+          localStorage.setItem("bbx-language", "en");
+          initLanguage();
+        });
         console.log("Match alert opt-in, background delivery, and suppression passed.");
       }
       const venueFilipino = width === 390;

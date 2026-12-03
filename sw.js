@@ -76,7 +76,7 @@ function appWindow(client) {
     && (url.pathname === APP_URL.pathname || url.pathname === `${APP_URL.pathname}index.html`);
 }
 
-async function showMatchAlerts(alerts) {
+async function showMatchAlerts(alerts, locale) {
   const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
   if (windows.some((client) => appWindow(client) && client.visibilityState === "visible")) return;
   let cache;
@@ -95,7 +95,9 @@ async function showMatchAlerts(alerts) {
     const existing = await self.registration.getNotifications({ tag: notificationTag });
     if (!existing.length) {
       await self.registration.showNotification("Beyblade X Journey", {
-        body: "You have a match call. Open the app to see where to play.",
+        lang: locale,
+        body: locale === "fil" ? "Tinawag ka na para sa laban. Buksan ang app para makita kung saan ka maglalaro."
+          : "You have a match call. Open the app to see where to play.",
         icon: new URL("./icons/icon-192.png", APP_URL).href,
         tag: notificationTag,
         data: { type: MATCH_ALERT },
@@ -109,10 +111,10 @@ async function showMatchAlerts(alerts) {
 }
 
 self.addEventListener("message", (e) => {
-  const { type, alerts } = e.data ?? {};
+  const { type, alerts, locale } = e.data ?? {};
   if (type !== "match-call-alerts" || !appWindow(e.source) || e.source.visibilityState !== "hidden"
     || !Array.isArray(alerts) || !alerts.length || alerts.length > 10) return;
-  deliveringAlerts = deliveringAlerts.catch(() => {}).then(() => showMatchAlerts(alerts));
+  deliveringAlerts = deliveringAlerts.catch(() => {}).then(() => showMatchAlerts(alerts, locale === "fil" ? "fil" : "en"));
   e.waitUntil(deliveringAlerts.catch(() => {}));
 });
 
