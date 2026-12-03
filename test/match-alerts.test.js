@@ -37,7 +37,7 @@ function serviceWorker({ windows = [hiddenApp], stored = new Map() } = {}) {
   }
   return {
     shown, opened, send,
-    alert: (alerts, source = hiddenApp) => send("message", { source, data: { type: "match-call-alerts", alerts } }),
+    alert: (alerts, source = hiddenApp, locale) => send("message", { source, data: { type: "match-call-alerts", alerts, locale } }),
   };
 }
 
@@ -56,6 +56,17 @@ test("match notifications are private and deduplicated across tabs and worker re
   const restarted = serviceWorker({ stored });
   await restarted.alert([fresh]);
   assert.equal(restarted.shown.length, 0);
+});
+
+test("notification language uses a fixed translation and falls back to English", async () => {
+  const worker = serviceWorker();
+  const at = Date.now();
+  await worker.alert([{ tag: "d".repeat(64), at }], hiddenApp, "fil");
+  await worker.alert([{ tag: "e".repeat(64), at }], hiddenApp, "Unrecognized language");
+  assert.equal(worker.shown[0].options.lang, "fil");
+  assert.match(worker.shown[0].options.body, /^Tinawag ka na para sa laban\./u);
+  assert.equal(worker.shown[1].options.lang, "en");
+  assert.match(worker.shown[1].options.body, /^You have a match call\./u);
 });
 
 test("a visible app window and unrelated sender cannot trigger a system alert", async () => {
