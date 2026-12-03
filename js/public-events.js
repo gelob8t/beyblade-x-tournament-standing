@@ -18,6 +18,7 @@ export function openPublicEvents(modal, onJoin) {
         ${Object.entries(FORMATS).map(([key, label]) => `<option value="${key}">${label}</option>`).join("")}
       </select>
     </label>
+    <div class="form-actions"><button type="button" class="btn btn-ghost btn-sm" data-clear-filters hidden>${localizedText("publicEventsClearFilters")}</button></div>
     <p class="muted" role="status"></p>
     <div class="card-list" data-events></div>
     <button type="button" class="btn btn-ghost" data-more>${localizedText("loadMoreEvents")}</button>`;
@@ -25,6 +26,7 @@ export function openPublicEvents(modal, onJoin) {
   const fromDateInput = body.querySelector("[data-from-date]");
   const throughDateInput = body.querySelector("[data-through-date]");
   const formatInput = body.querySelector("[data-format]");
+  const clearFilters = body.querySelector("[data-clear-filters]");
   const status = body.querySelector("[role=status]");
   const list = body.querySelector("[data-events]");
   const more = body.querySelector("[data-more]");
@@ -40,6 +42,7 @@ export function openPublicEvents(modal, onJoin) {
   function draw() {
     const filter = search.value.trim().toLowerCase();
     const selectedFormat = formatInput.value;
+    clearFilters.hidden = !(search.value || selectedFormat || fromDateInput.value || throughDateInput.value);
     const matches = [...events.values()].filter(({ name, venue, format }) =>
       (!selectedFormat || selectedFormat === format) &&
       `${name} ${venue} ${FORMATS[format]}`.toLowerCase().includes(filter));
@@ -174,6 +177,12 @@ export function openPublicEvents(modal, onJoin) {
     else void load();
   }
   fromDateInput.onchange = throughDateInput.onchange = setDateRange;
+  clearFilters.onclick = () => {
+    search.value = formatInput.value = fromDateInput.value = throughDateInput.value = "";
+    search.focus();
+    if (fromDate || throughDate) setDateRange();
+    else draw();
+  };
   more.onclick = load;
   modal.open(localizedText("findEvents"), body, () => { active = false; });
   void load();
