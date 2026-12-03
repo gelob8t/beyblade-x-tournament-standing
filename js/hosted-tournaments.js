@@ -1262,23 +1262,26 @@ function speakCall(message, toast) {
 }
 
 function openStreamSettings(owner, event, modal) {
+  const language = currentLanguage();
+  const t = (key, value) => localizedText(key, value, language);
   const form = document.createElement("form");
+  form.lang = language;
   form.className = "entry-form";
   form.innerHTML = `
-    <p class="muted">Anyone with the browser source URL can see the selected stadium’s player display names and saved scores. Share it only for events you intend to stream.</p>
-    <label class="field"><span>Stadium</span><select name="stadium">
-      ${stadiums(event).map(({ number }) => `<option value="${number}">Stadium ${number}</option>`).join("")}
+    <p class="muted">${t("streamSettingsDisclosure")}</p>
+    <label class="field"><span>${t("streamSettingsStadium")}</span><select name="stadium">
+      ${stadiums(event).map(({ number }) => `<option value="${number}">${t("streamSettingsStadiumNumber", number)}</option>`).join("")}
     </select></label>
-    <label class="field"><span>Overlay language</span><select name="overlayLanguage">
+    <label class="field"><span>${t("streamSettingsLanguage")}</span><select name="overlayLanguage">
       <option value="en" lang="en">English</option>
       <option value="fil" lang="fil">Filipino</option>
     </select></label>
-    <label class="field" data-url-field hidden><span>Browser source URL</span><input readonly data-stream-url></label>
+    <label class="field" data-url-field hidden><span>${t("streamSettingsUrl")}</span><input readonly data-stream-url></label>
     <p class="muted" role="status"></p>
     <div class="form-actions">
-      <button class="btn btn-primary" data-publish>Enable overlay</button>
-      <button type="button" class="btn btn-ghost" data-copy hidden>Copy URL</button>
-      <button type="button" class="btn btn-ghost" data-disable hidden>Disable overlay</button>
+      <button class="btn btn-primary" data-publish>${t("streamSettingsEnable")}</button>
+      <button type="button" class="btn btn-ghost" data-copy hidden>${t("streamSettingsCopy")}</button>
+      <button type="button" class="btn btn-ghost" data-disable hidden>${t("streamSettingsDisable")}</button>
     </div>`;
   const status = form.querySelector("[role=status]");
   const link = form.querySelector("[data-stream-url]");
@@ -1286,7 +1289,7 @@ function openStreamSettings(owner, event, modal) {
   const copy = form.querySelector("[data-copy]");
   const disable = form.querySelector("[data-disable]");
   const overlayLanguage = form.elements.overlayLanguage;
-  overlayLanguage.value = currentLanguage();
+  overlayLanguage.value = language;
   let current = event.streamOverlay;
 
   function updateLink() {
@@ -1297,7 +1300,7 @@ function openStreamSettings(owner, event, modal) {
   }
 
   function showSettings() {
-    publish.textContent = current ? "Save stadium" : "Enable overlay";
+    publish.textContent = current ? t("streamSettingsSave") : t("streamSettingsEnable");
     copy.hidden = disable.hidden = form.querySelector("[data-url-field]").hidden = !current;
     updateLink();
     if (current && current.stadium <= event.tables) form.elements.stadium.value = current.stadium;
@@ -1310,20 +1313,20 @@ function openStreamSettings(owner, event, modal) {
       .map((byte) => byte.toString(16).padStart(2, "0")).join("");
     publish.disabled = disable.disabled = true;
     try {
-      if (auth.currentUser?.uid !== owner) throw new Error("Sign in again to update this overlay.");
+      if (auth.currentUser?.uid !== owner) throw new Error(t("streamSettingsSignIn"));
       const ref = doc(db, "users", owner, HOSTED_COLLECTION, event.id);
       current = await runTransaction(db, async (transaction) => {
         const latest = (await transaction.get(ref)).data();
-        if (!latest || latest.draft) throw new Error("Tournament unavailable.");
+        if (!latest || latest.draft) throw new Error(t("streamSettingsUnavailable"));
         const existing = latest.streamOverlay;
-        if (existing?.token !== expectedToken) throw new Error("The overlay changed. Reopen the settings to continue.");
+        if (existing?.token !== expectedToken) throw new Error(t("streamSettingsChanged"));
         if (turnOff) {
           transaction.delete(doc(db, "streamOverlays", existing.token));
           transaction.delete(doc(db, "streamOverlayOwners", existing.token));
           transaction.update(ref, { streamOverlay: null });
           return null;
         }
-        if (stadium > latest.tables) throw new Error("That stadium is no longer available.");
+        if (stadium > latest.tables) throw new Error(t("streamSettingsMissingStadium"));
         const token = expectedToken ?? candidate;
         if (!existing) transaction.set(doc(db, "streamOverlayOwners", token), { uid: owner });
         const settings = existing?.stadium === stadium ? existing : { token, stadium };
@@ -1332,9 +1335,9 @@ function openStreamSettings(owner, event, modal) {
         return settings;
       });
       showSettings();
-      status.textContent = current ? "The browser source is ready." : "Overlay disabled. Its previous URL no longer works.";
+      status.textContent = current ? t("streamSettingsReady") : t("streamSettingsDisabled");
     } catch (error) {
-      status.textContent = error.message || "Could not update the stream overlay.";
+      status.textContent = error.message || t("streamSettingsFailed");
     } finally {
       publish.disabled = disable.disabled = false;
     }
@@ -1346,14 +1349,14 @@ function openStreamSettings(owner, event, modal) {
   copy.onclick = async () => {
     try {
       await navigator.clipboard.writeText(link.value);
-      status.textContent = "Browser source URL copied.";
+      status.textContent = t("streamSettingsCopied");
     } catch {
       link.focus();
       link.select();
     }
   };
   showSettings();
-  modal.open("Stream overlay", form);
+  modal.open(t("streamSettingsTitle"), form);
 }
 
 function renderEvent(main, event, { back, editStadiums, editGuests, showStats, showAnalytics, showAudit, openChallonge, chat, entryFees, publishRecords, streamOverlay, score, assignJudge, setAutoDispatch, mutate, toast }) {
@@ -1391,7 +1394,7 @@ function renderEvent(main, event, { back, editStadiums, editGuests, showStats, s
       <button type="button" class="btn btn-ghost btn-sm" data-host-section="host-bracket">${event.format === "robin" ? "Schedule" : "Bracket"}</button>
       <button type="button" class="btn btn-ghost btn-sm" data-host-section="host-details">Deck rules &amp; stats</button>
       <a class="btn btn-ghost btn-sm" href="?venue=${encodeURIComponent(event.id)}" target="_blank" rel="noopener">Open venue display</a>
-      <button type="button" class="btn btn-ghost btn-sm" data-stream-overlay>Stream overlay</button>
+      <button type="button" class="btn btn-ghost btn-sm" data-stream-overlay data-i18n="streamSettingsTitle" lang="${currentLanguage()}">${localizedText("streamSettingsTitle")}</button>
       ${event.registrationCode ? '<button type="button" class="btn btn-ghost btn-sm" data-event-chat>Event chat</button>' : ""}
       ${event.registrationCode ? '<button type="button" class="btn btn-ghost btn-sm" data-entry-fees>Entry fees</button>' : ""}
     </nav>
