@@ -853,7 +853,8 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
       ballotAction.disabled = !open || ballotWorking || (!ballotPhase && (waitlistCount > 0 || count >= capacity));
     }
     waitlistPanel.hidden = !ballotPhase && !waitlistEnabled && !waitlistCount;
-    waitlistPanel.querySelector("[data-waitlist-heading]").textContent = drawn ? localizedText("hostQueueReserves") : ballotPhase ? localizedText("hostQueueEntries") : localizedText("hostQueueWaitlist");
+    const heading = drawn ? "hostQueueReserves" : ballotPhase ? "hostQueueEntries" : "hostQueueWaitlist";
+    waitlistPanel.querySelector("[data-waitlist-heading]").textContent = `${localizedText(heading)} (${waitlistCount})`;
     if (drawn && !ballotOrder && !loadingOrder) {
       loadingOrder = true;
       getBallotOrder(code).then((order) => {
