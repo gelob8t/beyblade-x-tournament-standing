@@ -736,7 +736,9 @@ try {
       assert.deepEqual(await Promise.all([auditFilter, auditMatchFilter, auditStadiumFilter].map((field) => field.inputValue())), ["", "", ""]);
       assert.ok(await audit.count() > 1);
       assert.equal(await auditFilter.evaluate((field) => document.activeElement === field), true);
+      const loadedAuditCount = await audit.count();
       await auditFilter.selectOption("judge-assigned");
+      await modal.getByText(`Showing 1 of ${loadedAuditCount} loaded entries.`, { exact: true }).waitFor();
       await audit.getByRole("heading", { name: "Judge assigned", exact: true }).waitFor();
       assert.equal(await audit.getByRole("heading", { name: "Match called", exact: true }).count(), 0);
       const absentAction = await auditFilter.evaluate((select) => {
