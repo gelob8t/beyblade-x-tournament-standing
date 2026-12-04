@@ -18,6 +18,7 @@ export function openPublicEvents(modal, onJoin) {
         ${Object.entries(FORMATS).map(([key, label]) => `<option value="${key}">${label}</option>`).join("")}
       </select>
     </label>
+    <label class="field field--check"><input type="checkbox" data-hide-paused><span>${localizedText("publicEventsHidePaused")}</span></label>
     <div class="form-actions"><button type="button" class="btn btn-ghost btn-sm" data-clear-filters hidden>${localizedText("publicEventsClearFilters")}</button></div>
     <p class="muted" role="status"></p>
     <div class="card-list" data-events></div>
@@ -26,6 +27,7 @@ export function openPublicEvents(modal, onJoin) {
   const fromDateInput = body.querySelector("[data-from-date]");
   const throughDateInput = body.querySelector("[data-through-date]");
   const formatInput = body.querySelector("[data-format]");
+  const hidePaused = body.querySelector("[data-hide-paused]");
   const clearFilters = body.querySelector("[data-clear-filters]");
   const status = body.querySelector("[role=status]");
   const list = body.querySelector("[data-events]");
@@ -42,8 +44,9 @@ export function openPublicEvents(modal, onJoin) {
   function draw() {
     const filter = search.value.trim().toLowerCase();
     const selectedFormat = formatInput.value;
-    clearFilters.hidden = !(search.value || selectedFormat || fromDateInput.value || throughDateInput.value);
-    const matches = [...events.values()].filter(({ name, venue, format }) =>
+    clearFilters.hidden = !(search.value || selectedFormat || fromDateInput.value || throughDateInput.value || hidePaused.checked);
+    const matches = [...events.values()].filter(({ name, venue, format, signupPaused, ballotPhase }) =>
+      (!hidePaused.checked || (!signupPaused && ballotPhase !== "closed")) &&
       (!selectedFormat || selectedFormat === format) &&
       `${name} ${venue} ${FORMATS[format]}`.toLowerCase().includes(filter));
     list.replaceChildren(...matches.map(({ code, name, venue, format, date, signupPaused, ballotPhase }) => {
@@ -164,7 +167,7 @@ export function openPublicEvents(modal, onJoin) {
     }
   }
   search.oninput = draw;
-  formatInput.onchange = draw;
+  formatInput.onchange = hidePaused.onchange = draw;
   function setDateRange() {
     const start = fromDateInput.value;
     const end = throughDateInput.value;
@@ -182,6 +185,7 @@ export function openPublicEvents(modal, onJoin) {
   fromDateInput.onchange = throughDateInput.onchange = setDateRange;
   clearFilters.onclick = () => {
     search.value = formatInput.value = fromDateInput.value = throughDateInput.value = "";
+    hidePaused.checked = false;
     search.focus();
     if (fromDate || throughDate) setDateRange();
     else draw();
