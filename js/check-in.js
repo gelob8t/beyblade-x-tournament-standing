@@ -67,8 +67,9 @@ export const passCheckInFields = `
     <p class="muted" role="status"></p>
     <form class="entry-form">
       <label class="field"><span data-i18n="playerCheckInCode">Check-in code</span>
-        <input name="pass" maxlength="16" required autocomplete="off" autocapitalize="characters" spellcheck="false">
+        <input name="pass" maxlength="${QR_PREFIX.length + 16}" required autocomplete="off" autocapitalize="characters" spellcheck="false">
       </label>
+      <p class="muted small" data-i18n="checkInScannerPaste">Enter the check-in code or paste the text from a QR scanner.</p>
       <div class="form-actions"><button class="btn btn-primary" data-i18n="checkInSubmit">Check in</button></div>
     </form>
   </div>`;
@@ -122,7 +123,8 @@ export function mountPassCheckIn(tools, code, submitPass = checkInWithPass) {
 
   form.onsubmit = (event) => {
     event.preventDefault();
-    void checkIn(field.value);
+    const value = field.value.trim().toUpperCase();
+    void checkIn(value.startsWith(QR_PREFIX) ? value.slice(QR_PREFIX.length) : value);
   };
   camera.onclick = async () => {
     if (scanning) {

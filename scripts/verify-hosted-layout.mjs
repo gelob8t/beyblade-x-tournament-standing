@@ -1178,7 +1178,7 @@ try {
         await staffField.fill("ABC");
         await staffSubmit.click();
         await modal.getByText("Ilagay ang 16-character na check-in code.", { exact: true }).waitFor();
-        await staffField.fill(passCode);
+        await staffField.fill(`BBX-CHECK-IN:${passCode}`);
         await staffSubmit.click();
         await modal.getByText("Nakapag-check in na si Casey.", { exact: true }).waitFor();
         await page.evaluate(() => {
