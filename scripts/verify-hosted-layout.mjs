@@ -405,7 +405,9 @@ const firebase = `
   export const arrayUnion = () => {};
   export const arrayRemove = () => {};
   export const createUserWithEmailAndPassword = () => {};
-  export const signInWithEmailAndPassword = () => {};
+  export const signInWithEmailAndPassword = async () => {
+    throw Object.assign(new Error("Invalid credentials"), { code: "auth/invalid-credential" });
+  };
   export const signOut = () => {};
   export const updateProfile = () => {};
   export const sendPasswordResetEmail = () => {};
@@ -447,6 +449,11 @@ try {
         await signIn.locator('[data-mode="signin"]').click();
         await language.selectOption("fil");
         assert.equal(await signIn.locator("#auth-submit-label").textContent(), "Mag-sign in");
+        await signIn.locator("#auth-password").fill("example-password");
+        await signIn.locator("#auth-submit").click();
+        const signInError = signIn.getByText("Mali ang email o password.", { exact: true });
+        await signInError.waitFor();
+        assert.equal(await signInError.getAttribute("lang"), "fil");
         assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
         await page.reload();
         await landing.getByRole("button", { name: "Mag-sign in", exact: true }).waitFor();
