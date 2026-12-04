@@ -191,11 +191,13 @@ export function openOwnPayment(modal, code, eventName) {
   body.innerHTML = `
     <p role="status" data-payment>${localizedText("playerPaymentLoading")}</p>
     <div class="form-actions">
-      <button type="button" class="btn btn-ghost" hidden>${localizedText("playerPaymentDownload")}</button>
+      <button type="button" class="btn btn-ghost" data-payment-download hidden>${localizedText("playerPaymentDownload")}</button>
+      <button type="button" class="btn btn-ghost" data-payment-refresh disabled>${localizedText("playerPaymentRefresh")}</button>
     </div>
     <p class="muted" role="status" data-download-status></p>`;
   const payment = body.querySelector("[data-payment]");
-  const download = body.querySelector("button");
+  const download = body.querySelector("[data-payment-download]");
+  const refresh = body.querySelector("[data-payment-refresh]");
   const status = body.querySelector("[data-download-status]");
   let active = true;
   let settings;
@@ -218,7 +220,7 @@ export function openOwnPayment(modal, code, eventName) {
 
   download.onclick = async () => {
     if (!isCurrent()) return;
-    download.disabled = true;
+    download.disabled = refresh.disabled = true;
     status.textContent = localizedText("playerPaymentVerifying");
     try {
       const latest = await getDocFromServer(ref);
@@ -252,16 +254,34 @@ export function openOwnPayment(modal, code, eventName) {
     } catch {
       if (isCurrent()) status.textContent = localizedText("playerPaymentVerifyFailed");
     } finally {
-      download.disabled = false;
+      download.disabled = refresh.disabled = false;
     }
   };
 
+  async function loadPayment(verify) {
+    download.disabled = refresh.disabled = true;
+    status.textContent = verify ? localizedText("playerPaymentVerifying") : "";
+    try {
+      const [fee, record] = await Promise.all([
+        getDoc(feeRef(code)), verify ? getDocFromServer(ref) : getDoc(ref),
+      ]);
+      if (!isCurrent()) return;
+      if (verify && record.metadata.hasPendingWrites) throw new Error("Payment update is pending.");
+      settings = fee.data();
+      showPayment(record.data());
+      status.textContent = verify ? localizedText("playerPaymentRefreshed") : "";
+    } catch {
+      if (!isCurrent()) return;
+      if (verify) status.textContent = localizedText("playerPaymentVerifyFailed");
+      else payment.textContent = localizedText("playerPaymentLoadFailed");
+    } finally {
+      download.disabled = refresh.disabled = false;
+    }
+  }
+
+  refresh.onclick = () => {
+    if (isCurrent()) void loadPayment(true);
+  };
   modal.open(localizedText("playerEntryFeeTitle", eventName), body, () => { active = false; });
-  Promise.all([getDoc(feeRef(code)), getDoc(ref)]).then(([fee, record]) => {
-    if (!isCurrent()) return;
-    settings = fee.data();
-    showPayment(record.data());
-  }).catch(() => {
-    if (isCurrent()) payment.textContent = localizedText("playerPaymentLoadFailed");
-  });
+  void loadPayment(false);
 }

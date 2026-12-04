@@ -869,6 +869,8 @@ try {
           window.openTestPayment();
         });
         await modal.getByText(/Host confirmed PHP\s+150\.50 received at the venue/).waitFor();
+        await modal.getByRole("button", { name: "Refresh payment status" }).click();
+        await modal.getByText("Payment status refreshed.", { exact: true }).waitFor();
         const downloadPayment = modal.getByRole("button", { name: "Download payment confirmation" });
         let downloads = 0;
         page.on("download", () => { downloads++; });
