@@ -114,10 +114,14 @@ const firebase = `
   const chatMetadata = { fromCache: false, hasPendingWrites: false };
   function chatDocs() {
     return [...chat].reverse().map(([chatMessage, message]) => ({
-      ref: { chatMessage }, metadata: chatMetadata,
+      id: chatMessage, ref: { chatMessage }, metadata: chatMetadata,
       data: () => ({ ...message, createdAt: { toDate: () => new Date(0) } }),
     }));
   }
+  window.addTestChatMessages = (count) => {
+    for (let i = 0; i < count; i++) chat.set(String(++chatId), { host: true, text: "Chat update " + chatId });
+    chatMessageListener?.({ metadata: chatMetadata, docs: chatDocs() });
+  };
   window.linkTestFinalPlayer = () => {
     const player = event.matches.find((match) => match.table === 1 && match.winner === null).a;
     event.playerUids = event.players.map((_, i) => i === player ? "record-player" : null);
@@ -971,6 +975,19 @@ try {
         page.once("dialog", (dialog) => dialog.accept());
         await reply.getByRole("button", { name: "Remove message" }).click();
         await reply.waitFor({ state: "detached" });
+        const chatHistory = modal.getByRole("log", { name: "Recent messages" });
+        await page.evaluate(() => window.addTestChatMessages(12));
+        const remaining = () => chatHistory.evaluate((log) => log.scrollHeight - log.clientHeight - log.scrollTop);
+        assert.ok(await remaining() <= 1);
+        const readingPosition = await chatHistory.evaluate((log) => {
+          log.scrollTop = 50;
+          return log.scrollTop;
+        });
+        await page.evaluate(() => window.addTestChatMessages(1));
+        assert.ok(Math.abs(await chatHistory.evaluate((log) => log.scrollTop) - readingPosition) <= 1);
+        await chatHistory.evaluate((log) => { log.scrollTop = log.scrollHeight; });
+        await page.evaluate(() => window.addTestChatMessages(1));
+        assert.ok(await remaining() <= 1);
         await page.evaluate(() => {
           window.switchTestAccount("judge-account");
           window.openTestChat();
