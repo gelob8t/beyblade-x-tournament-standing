@@ -80,7 +80,7 @@ test("a visible app window and unrelated sender cannot trigger a system alert", 
   assert.equal(other.shown.length, 0);
 });
 
-test("opening a match alert focuses the app dashboard or opens the app scope", async () => {
+test("opening a match alert focuses the app dashboard or opens the next-match panel route", async () => {
   let closed = 0;
   let focused = 0;
   let message;
@@ -94,6 +94,6 @@ test("opening a match alert focuses the app dashboard or opens the app scope", a
   assert.equal(message.type, "show-match-calls");
   const empty = serviceWorker({ windows: [] });
   await empty.send("notificationclick", { notification });
-  assert.deepEqual(empty.opened, [scope]);
+  assert.deepEqual(empty.opened, [new URL("#match-calls", scope).href]);
   assert.equal(closed, 2);
 });

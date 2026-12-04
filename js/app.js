@@ -1202,7 +1202,7 @@ function renderDashboard(main) {
     </div>
 
     <div class="panel-row">
-      <section class="panel"><h2 data-i18n="nextMatch">Next match</h2><div id="dashboard-match-calls" aria-live="polite"></div>
+      <section class="panel"><h2 id="match-calls" tabindex="-1" data-i18n="nextMatch">Next match</h2><div id="dashboard-match-calls" aria-live="polite"></div>
         <div class="form-actions"><button type="button" class="btn btn-ghost btn-sm" id="match-alert-toggle">Turn on match alerts</button></div>
         <p class="muted small" id="match-alert-status" role="status"></p>
       </section>
@@ -4859,9 +4859,14 @@ function watchMatchCalls(uid) {
   }, (error) => console.error("Match notifications unavailable", error));
 }
 
+function showMatchCallPanel() {
+  switchView("dashboard");
+  $("#match-calls")?.focus();
+}
+
 navigator.serviceWorker?.addEventListener("message", (event) => {
   if (!venueEvent && event.source === navigator.serviceWorker.controller && event.data?.type === "show-match-calls" && auth?.currentUser) {
-    switchView("dashboard");
+    showMatchCallPanel();
   }
 });
 
@@ -4906,6 +4911,9 @@ if (!isConfigured) {
       if (invite) {
         switchView("hosted");
         openJoinTournament(modal, invite);
+      } else if (location.hash === "#match-calls") {
+        history.replaceState(history.state, "", location.pathname + location.search);
+        showMatchCallPanel();
       } else if (state.sharedDeck) {
         sharedDeckPreview(state.sharedDeck, { signedIn: true });
         state.sharedDeck = null;
@@ -4923,7 +4931,7 @@ if (!isConfigured) {
       stopTournamentLists = undefined;
       $("#shell").hidden = true;
       // keep the auth card up if the user was mid sign-in, else show landing
-      if (venueEvent || tournamentInvite()) showAuth("signin");
+      if (venueEvent || tournamentInvite() || location.hash === "#match-calls") showAuth("signin");
       else {
         if ($("#auth-view").hidden) showLanding();
         if (state.sharedDeck) sharedDeckPreview(state.sharedDeck, { signedIn: false });
