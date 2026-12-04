@@ -100,6 +100,7 @@ const labels = {
   hostQueueSpot: ["{value} ballot spot confirmed.", "Nakumpirma ang {value} puwesto mula sa bunutan."],
   hostQueueSpots: ["{value} ballot spots confirmed.", "Nakumpirma ang {value} puwesto mula sa bunutan."],
   hostQueueMoved: ["{value} moved to the roster.", "Nailipat sa roster si {value}."],
+  hostRegistrationOpen: ["Registration is open.", "Bukas ang pagpaparehistro."],
   regSettingsTitle: ["Registration settings", "Mga setting ng pagpaparehistro"],
   regSettingsLimit: ["Player limit", "Limitasyon sa bilang ng manlalaro"],
   regSettingsPause: ["Pause new registrations", "I-pause ang mga bagong pagpaparehistro"],
