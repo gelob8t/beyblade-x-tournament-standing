@@ -1569,6 +1569,9 @@ try {
       await calledStadium.getByRole("heading", { name: "Stadium 2" }).waitFor();
       await calledStadium.getByText((venueFilipino ? "Unang maka-4" : "First to 4"), { exact: false }).waitFor();
       assert.equal(await board.locator(".venue-waiting li").count(), queue(venueEvent).length - 1);
+      await board.getByRole("heading", { name: venueFilipino ? "Tinawag na para maglaro (1)" : "Called to play (1)", exact: true }).waitFor();
+      const waitingTitle = venueFilipino ? "Susunod na mga laban" : "Up next";
+      await board.getByRole("heading", { name: `${waitingTitle} (${queue(venueEvent).length - 1})`, exact: true }).waitFor();
       assert.doesNotMatch(await board.innerText(), /PRIVATE/);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth === document.documentElement.clientWidth), true);
       await page.evaluate((data) => window.publishTestVenue(data, true), venueEvent);
@@ -1634,6 +1637,7 @@ try {
       await showFullQueue.waitFor();
       const waitingMatches = board.locator(".venue-waiting li");
       assert.equal(await waitingMatches.count(), 8);
+      await board.getByRole("heading", { name: `${waitingTitle} (${queue(busyVenue).length})`, exact: true }).waitFor();
       await showFullQueue.click();
       assert.equal(await waitingMatches.count(), queue(busyVenue).length);
       assert.equal(await showFullQueue.getAttribute("aria-pressed"), "true");
