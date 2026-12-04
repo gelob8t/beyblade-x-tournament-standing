@@ -18,6 +18,7 @@ const labels = {
   manualRosterEmpty: ["No players match these filters.", "Walang manlalarong tugma sa mga filter na ito."],
   manualRosterGuest: ["Guest", "Bisita"],
   manualRosterAction: ["Check in {value}", "I-check in si {value}"],
+  manualRosterFilterCount: ["Showing {value} of {total} roster players.", "Ipinapakita ang {value} sa {total} manlalaro sa roster."],
   manualRosterCount: ["{value} of {total} account players checked in", "{value} sa {total} manlalarong may account ang naka-check in"],
   manualRosterFailed: ["Could not update check-in.", "Hindi ma-update ang pag-check in."],
   hostPaymentClearFilters: ["Clear payment filters", "I-clear ang mga filter ng bayad"],
