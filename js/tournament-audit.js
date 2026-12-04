@@ -39,7 +39,10 @@ export function openTournamentAudit(modal, owner, eventId) {
       </select>
       </label>
       <label class="field"><span>${t("auditMatchFilter")}</span>
-        <input type="number" min="1" step="1" inputmode="numeric">
+        <input type="number" min="1" step="1" inputmode="numeric" name="match">
+      </label>
+      <label class="field"><span>${t("auditStadiumFilter")}</span>
+        <input type="number" min="1" step="1" inputmode="numeric" name="stadium">
       </label>
     </div>
     <div class="card-list" data-entries></div>
@@ -48,7 +51,8 @@ export function openTournamentAudit(modal, owner, eventId) {
     <div class="form-actions"><button type="button" class="btn btn-ghost" hidden>${t("auditOlder")}</button></div>`;
   const entries = body.querySelector("[data-entries]");
   const filter = body.querySelector("select");
-  const matchFilter = body.querySelector("[data-audit-filters] input");
+  const matchFilter = body.querySelector("input[name=match]");
+  const stadiumFilter = body.querySelector("input[name=stadium]");
   const noResults = body.querySelector("[data-no-results]");
   const status = body.querySelector("[data-load-status]");
   const more = body.querySelector("button");
@@ -59,14 +63,17 @@ export function openTournamentAudit(modal, owner, eventId) {
 
   function applyFilter() {
     const match = matchFilter.valueAsNumber;
+    const stadium = stadiumFilter.valueAsNumber;
     const matchingNumber = Number.isFinite(match);
+    const matchingStadium = Number.isFinite(stadium);
     let hasMatch = false;
     for (const card of entries.children) {
       card.hidden = (Boolean(filter.value) && card.dataset.action !== filter.value)
-        || (matchingNumber && card.dataset.match !== String(match));
+        || (matchingNumber && card.dataset.match !== String(match))
+        || (matchingStadium && card.dataset.stadium !== String(stadium));
       if (!card.hidden) hasMatch = true;
     }
-    noResults.hidden = (!filter.value && !matchingNumber) || hasMatch;
+    noResults.hidden = (!filter.value && !matchingNumber && !matchingStadium) || hasMatch;
   }
 
   async function load() {
@@ -81,6 +88,7 @@ export function openTournamentAudit(modal, owner, eventId) {
         card.className = "panel";
         card.dataset.action = action;
         if (match != null) card.dataset.match = match;
+        if (stadium != null) card.dataset.stadium = stadium;
         const title = document.createElement("h3");
         title.textContent = t(Object.hasOwn(labels, action) ? labels[action] : "auditUpdated");
         const details = document.createElement("p");
@@ -109,7 +117,7 @@ export function openTournamentAudit(modal, owner, eventId) {
   }
 
   filter.onchange = applyFilter;
-  matchFilter.oninput = applyFilter;
+  matchFilter.oninput = stadiumFilter.oninput = applyFilter;
   more.onclick = load;
   modal.open(t("auditTitle"), body, () => { active = false; });
   void load();
