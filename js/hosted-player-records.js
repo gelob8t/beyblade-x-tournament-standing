@@ -19,6 +19,7 @@ export function openHostedPlayerRecords(modal) {
   const uid = auth.currentUser?.uid;
   if (!uid) return;
   const language = currentLanguage();
+  const dateFormat = new Intl.DateTimeFormat(language === "fil" ? "fil-PH" : undefined, { dateStyle: "medium" });
   const t = (key, value) => localizedText(key, value, language);
   const body = document.createElement("div");
   body.lang = language;
@@ -73,7 +74,7 @@ export function openHostedPlayerRecords(modal) {
         ...(cursor ? [startAfter(cursor)] : []), limit(pageSize)));
       if (!active || auth.currentUser?.uid !== uid) return;
       for (const item of records.docs) {
-        const { name, format, wins, losses, champion } = item.data();
+        const { name, format, wins, losses, champion, publishedAt } = item.data();
         totals.tournaments++;
         totals.wins += wins;
         totals.losses += losses;
@@ -89,6 +90,14 @@ export function openHostedPlayerRecords(modal) {
         details.className = "muted";
         details.textContent = `${FORMATS[format] ?? format} · ${t("hostRecordsWins", wins)} · ${t("hostRecordsLosses", losses)}`;
         content.append(title, details);
+        const sharedAt = publishedAt?.toDate?.();
+        if (sharedAt instanceof Date && Number.isFinite(sharedAt.getTime())) {
+          const date = document.createElement("time");
+          date.className = "muted small";
+          date.dateTime = sharedAt.toISOString();
+          date.textContent = t("hostRecordsSharedDate", dateFormat.format(sharedAt));
+          content.append(date);
+        }
         card.append(content);
         if (champion) {
           const badge = document.createElement("span");
