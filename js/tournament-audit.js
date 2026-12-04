@@ -46,6 +46,7 @@ export function openTournamentAudit(modal, owner, eventId) {
       </label>
     </div>
     <div class="form-actions"><button type="button" class="btn btn-ghost" data-clear-audit hidden>${t("auditClearFilters")}</button></div>
+    <p class="muted" data-audit-result-count role="status" hidden></p>
     <div class="card-list" data-entries></div>
     <p class="muted" data-no-results role="status" hidden>${t("auditNoMatches")}</p>
     <p class="muted" data-load-status role="status"></p>
@@ -54,6 +55,7 @@ export function openTournamentAudit(modal, owner, eventId) {
   const filter = body.querySelector("select");
   const matchFilter = body.querySelector("input[name=match]");
   const stadiumFilter = body.querySelector("input[name=stadium]");
+  const resultCount = body.querySelector("[data-audit-result-count]");
   const noResults = body.querySelector("[data-no-results]");
   const status = body.querySelector("[data-load-status]");
   const more = body.querySelector("[data-older-audit]");
@@ -68,15 +70,18 @@ export function openTournamentAudit(modal, owner, eventId) {
     const stadium = stadiumFilter.valueAsNumber;
     const matchingNumber = Number.isFinite(match);
     const matchingStadium = Number.isFinite(stadium);
-    let hasMatch = false;
+    let visible = 0;
     for (const card of entries.children) {
       card.hidden = (Boolean(filter.value) && card.dataset.action !== filter.value)
         || (matchingNumber && card.dataset.match !== String(match))
         || (matchingStadium && card.dataset.stadium !== String(stadium));
-      if (!card.hidden) hasMatch = true;
+      if (!card.hidden) visible++;
     }
     clear.hidden = !filter.value && !matchingNumber && !matchingStadium;
-    noResults.hidden = clear.hidden || hasMatch;
+    noResults.hidden = clear.hidden || visible > 0;
+    resultCount.hidden = clear.hidden || visible === 0;
+    resultCount.textContent = resultCount.hidden ? "" :
+      t("auditFilteredCount", visible).replace("{total}", entries.childElementCount);
   }
 
   async function load() {
