@@ -46,6 +46,7 @@ export function openEntryFeeManager(modal, code) {
         <option value="pending">${localizedText("hostPaymentFilterPending")}</option>
       </select>
     </label>
+    <div class="form-actions" data-payment-clear hidden><button type="button" class="btn btn-ghost btn-sm">${localizedText("hostPaymentClearFilters")}</button></div>
     <div class="card-list" data-payments></div>
     <p class="muted" data-payment-empty role="status" hidden>${localizedText("hostPaymentFilterEmpty")}</p>`;
   const form = body.querySelector("form");
@@ -53,6 +54,7 @@ export function openEntryFeeManager(modal, code) {
   const payments = body.querySelector("[data-payments]");
   const search = body.querySelector("[data-payment-search] input");
   const filter = body.querySelector("[data-payment-filter] select");
+  const clear = body.querySelector("[data-payment-clear]");
   const empty = body.querySelector("[data-payment-empty]");
   const summary = body.querySelector("[data-payment-summary]");
   const totalsList = summary.querySelector("[data-payment-totals]");
@@ -68,11 +70,17 @@ export function openEntryFeeManager(modal, code) {
         || (Boolean(filter.value) && card.dataset.paymentState !== filter.value);
       if (!card.hidden) visible++;
     }
+    clear.hidden = !(filter.value || search.value);
     empty.hidden = (!filter.value && !name) || visible > 0;
   }
 
   filter.onchange = applyPaymentFilter;
   search.oninput = applyPaymentFilter;
+  clear.querySelector("button").onclick = () => {
+    search.value = filter.value = "";
+    search.focus();
+    applyPaymentFilter();
+  };
   async function save(work, success) {
     if (busy) return;
     if (!navigator.onLine) { status.textContent = localizedText("hostFeeConnect"); return; }

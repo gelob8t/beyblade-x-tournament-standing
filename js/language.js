@@ -19,6 +19,7 @@ const labels = {
   manualRosterAction: ["Check in {value}", "I-check in si {value}"],
   manualRosterCount: ["{value} of {total} account players checked in", "{value} sa {total} manlalarong may account ang naka-check in"],
   manualRosterFailed: ["Could not update check-in.", "Hindi ma-update ang pag-check in."],
+  hostPaymentClearFilters: ["Clear payment filters", "I-clear ang mga filter ng bayad"],
   hostPaymentSearch: ["Search players by name", "Maghanap ng manlalaro ayon sa pangalan"],
   hostPaymentFilter: ["Filter roster by payment", "I-filter ang roster ayon sa bayad"],
   hostPaymentFilterAll: ["All players", "Lahat ng manlalaro"],
