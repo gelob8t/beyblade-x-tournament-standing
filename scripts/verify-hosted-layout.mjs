@@ -1340,6 +1340,12 @@ try {
         assert.equal(await page.getByRole("checkbox", { name: "Check in Casey" }).isEnabled(), true);
         await page.evaluate(() => window.openTestPublicEvents(false));
         await modal.getByText("Registration paused", { exact: true }).waitFor();
+        const hidePaused = modal.getByRole("checkbox", { name: "Hide paused registrations and closed ballots" });
+        await hidePaused.check();
+        await modal.getByText("No public events match your search.", { exact: true }).waitFor();
+        await modal.getByRole("button", { name: "Clear filters", exact: true }).click();
+        await modal.getByText("Registration paused", { exact: true }).waitFor();
+        assert.equal(await hidePaused.isChecked(), false);
         assert.equal(await eventLink.count(), 0);
         await settings.click();
         await modal.getByRole("checkbox", { name: "Pause new registrations" }).uncheck();
