@@ -454,6 +454,12 @@ try {
         const signInError = signIn.getByText("Mali ang email o password.", { exact: true });
         await signInError.waitFor();
         assert.equal(await signInError.getAttribute("lang"), "fil");
+        await signIn.getByRole("button", { name: "Nakalimutan ang password?" }).click();
+        await page.getByRole("heading", { name: "I-reset ang password" }).waitFor();
+        await page.getByRole("button", { name: "Ipadala ang link sa pag-reset" }).click();
+        await page.getByRole("heading", { name: "Tingnan ang email mo" }).waitFor();
+        await page.getByText(/Kung may account para sa blader@example.test/).waitFor();
+        await page.getByRole("button", { name: "Bumalik sa pag-sign in" }).click();
         assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
         await page.reload();
         await landing.getByRole("button", { name: "Mag-sign in", exact: true }).waitFor();

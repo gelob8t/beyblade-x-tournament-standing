@@ -593,19 +593,23 @@ function initAuthUi() {
 // form) and confirm inside it, so the result can't be missed like a toast.
 function resetPasswordForm() {
   if (!isConfigured) return toast("Firebase is not configured yet.", "err");
+  const language = currentLanguage();
+  const t = (key, value) => localizedText(key, value, language);
   const { form, values } = buildForm([
     { name: "email", label: "Email", type: "email", required: true, placeholder: "you@example.com" },
   ], { email: $("#auth-email").value.trim() });
+  form.lang = language;
+  form.querySelector("[data-cancel]").textContent = t("resetPasswordCancel");
   const hint = document.createElement("p");
   hint.className = "muted small";
-  hint.textContent = "We'll email you a link to set a new password.";
+  hint.textContent = t("resetPasswordHint");
   form.prepend(hint);
   const err = document.createElement("p");
   err.className = "form-error";
   err.setAttribute("role", "alert");
   err.hidden = true;
   form.querySelector(".form-actions").before(err);
-  form.querySelector(".form-actions .btn-primary").textContent = "Send reset link";
+  form.querySelector(".form-actions .btn-primary").textContent = t("resetPasswordSend");
 
   bindSubmit(form, async () => {
     const email = values().email.trim();
@@ -619,15 +623,16 @@ function resetPasswordForm() {
     }
     $("#auth-email").value = email;
     const done = document.createElement("div");
+    done.lang = language;
     done.className = "entry-form";
     done.innerHTML = `
-      <p>If an account exists for <strong>${esc(email)}</strong>, a password reset link is on its way.</p>
-      <p class="muted small">Don't see it within a few minutes? Check your spam or junk folder.</p>
-      <div class="form-actions"><button type="button" class="btn btn-primary" data-close>Back to sign in</button></div>`;
+      <p>${t("resetPasswordSent", `<strong>${esc(email)}</strong>`)}</p>
+      <p class="muted small">${t("resetPasswordSpam")}</p>
+      <div class="form-actions"><button type="button" class="btn btn-primary" data-close>${t("resetPasswordBack")}</button></div>`;
     done.querySelector("[data-close]").addEventListener("click", modal.close);
-    modal.open("Check your email", done);
+    modal.open(t("resetPasswordCheckEmail"), done);
   });
-  modal.open("Reset password", form);
+  modal.open(t("resetPasswordTitle"), form);
   setTimeout(() => form.querySelector("input").focus(), 50);
 }
 
