@@ -274,6 +274,7 @@ const labels = {
   chatConversation: ["Open conversation", "Bukas ang usapan"],
   chatSaveMode: ["Save chat mode", "I-save ang mode ng chat"],
   chatConnecting: ["Connecting to event chat…", "Kumokonekta sa chat ng event…"],
+  chatJumpLatest: ["Jump to latest messages", "Pumunta sa mga pinakabagong mensahe"],
   chatRecentMessages: ["Recent messages", "Kamakailang mga mensahe"],
   chatCharactersRemaining: ["Characters remaining: {value}", "Natitirang character: {value}"],
   chatMessage: ["Message", "Mensahe"],

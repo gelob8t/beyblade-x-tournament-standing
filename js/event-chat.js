@@ -25,6 +25,7 @@ export function openEventChat(modal, code, name, host = false) {
     <p class="muted" data-chat-status role="status">${localizedText("chatConnecting")}</p>
     <p class="muted" data-action-status role="status"></p>
     <div class="event-chat-history card-list" role="log" aria-label="${localizedText("chatRecentMessages")}"></div>
+    <div class="form-actions"><button type="button" class="btn btn-ghost" data-chat-latest hidden>${localizedText("chatJumpLatest")}</button></div>
     <form class="entry-form" data-composer hidden>
       <label class="field"><span>${localizedText("chatMessage")}</span><textarea name="message" rows="2" maxlength="500" aria-describedby="event-chat-character-count" required></textarea></label>
       <p class="muted small" id="event-chat-character-count"></p>
@@ -34,6 +35,16 @@ export function openEventChat(modal, code, name, host = false) {
   const status = body.querySelector("[data-chat-status]");
   const action = body.querySelector("[data-action-status]");
   const history = body.querySelector("[role=log]");
+  const latestButton = body.querySelector("[data-chat-latest]");
+  const nearBottom = () => history.scrollHeight - history.clientHeight - history.scrollTop <= 24;
+  const updateLatestButton = () => { latestButton.hidden = nearBottom(); };
+  history.addEventListener("scroll", updateLatestButton);
+  latestButton.onclick = () => {
+    history.scrollTop = history.scrollHeight;
+    history.focus();
+    updateLatestButton();
+  };
+  history.tabIndex = 0;
   const composer = body.querySelector("[data-composer]");
   const field = composer.elements.message;
   const characterCount = composer.querySelector("#event-chat-character-count");
@@ -50,13 +61,14 @@ export function openEventChat(modal, code, name, host = false) {
     if (!active || auth.currentUser?.uid !== uid) return;
     if (snapshot.metadata.fromCache) {
       history.replaceChildren();
+      updateLatestButton();
       status.textContent = localizedText("chatWaiting");
       return;
     }
     const latest = snapshot.docs.filter((row) => !row.metadata.hasPendingWrites);
     status.textContent = latest.length ? localizedText("chatShowingRecent") : localizedText("chatNoMessages");
     const scrollTop = history.scrollTop;
-    const followLatest = history.scrollHeight - history.clientHeight - scrollTop <= 24;
+    const followLatest = nearBottom();
     const historyTop = history.getBoundingClientRect().top;
     const anchor = followLatest ? null : [...history.children].find((card) => card.getBoundingClientRect().bottom > historyTop);
     const anchorOffset = anchor ? anchor.getBoundingClientRect().top - historyTop : 0;
@@ -98,6 +110,7 @@ export function openEventChat(modal, code, name, host = false) {
       const restored = anchor && [...history.children].find((card) => card.dataset.messageId === anchor.dataset.messageId);
       history.scrollTop = restored ? history.scrollTop + restored.getBoundingClientRect().top - historyTop - anchorOffset : scrollTop;
     }
+    updateLatestButton();
   }
 
   function unavailable(text) {
@@ -105,6 +118,7 @@ export function openEventChat(modal, code, name, host = false) {
     stopMessages = undefined;
     mode = undefined;
     history.replaceChildren();
+    updateLatestButton();
     composer.hidden = true;
     status.textContent = text;
     if (controls) for (const field of controls.elements) field.disabled = true;
@@ -167,6 +181,7 @@ export function openEventChat(modal, code, name, host = false) {
     stopMessages?.();
     stopMessages = undefined;
     history.replaceChildren();
+    updateLatestButton();
     mode = next;
     if (controls) {
       controls.elements.mode.value = mode;

@@ -992,7 +992,11 @@ try {
         });
         await page.evaluate(() => window.addTestChatMessages(1));
         assert.ok(Math.abs(await chatHistory.evaluate((log) => log.scrollTop) - readingPosition) <= 1);
-        await chatHistory.evaluate((log) => { log.scrollTop = log.scrollHeight; });
+        const jumpToLatest = modal.getByRole("button", { name: "Jump to latest messages" });
+        await jumpToLatest.click();
+        assert.ok(await remaining() <= 1);
+        assert.equal(await chatHistory.evaluate((log) => document.activeElement === log), true);
+        await jumpToLatest.waitFor({ state: "hidden" });
         await page.evaluate(() => window.addTestChatMessages(1));
         assert.ok(await remaining() <= 1);
         await page.evaluate(() => {
