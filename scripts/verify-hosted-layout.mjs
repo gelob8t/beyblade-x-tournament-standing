@@ -630,6 +630,9 @@ try {
         assert.match(overlayToken, /^[a-f0-9]{32}$/);
         await modal.getByRole("combobox", { name: "Overlay language" }).selectOption("fil");
         filipinoOverlayUrl = await modal.getByRole("textbox", { name: "Browser source URL" }).inputValue();
+        const preview = modal.getByRole("link", { name: "Open overlay preview" });
+        assert.equal(await preview.getAttribute("href"), filipinoOverlayUrl);
+        assert.equal(await preview.getAttribute("target"), "_blank");
         const filipinoSource = new URL(filipinoOverlayUrl);
         assert.equal(filipinoSource.searchParams.get("lang"), "fil");
         assert.equal(filipinoSource.hash.slice(1), overlayToken);

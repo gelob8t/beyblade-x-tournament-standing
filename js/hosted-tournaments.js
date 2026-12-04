@@ -1282,12 +1282,14 @@ function openStreamSettings(owner, event, modal) {
     <div class="form-actions">
       <button class="btn btn-primary" data-publish>${t("streamSettingsEnable")}</button>
       <button type="button" class="btn btn-ghost" data-copy hidden>${t("streamSettingsCopy")}</button>
+      <a class="btn btn-ghost" data-preview target="_blank" rel="noopener noreferrer" hidden>${t("streamSettingsPreview")}</a>
       <button type="button" class="btn btn-ghost" data-disable hidden>${t("streamSettingsDisable")}</button>
     </div>`;
   const status = form.querySelector("[role=status]");
   const link = form.querySelector("[data-stream-url]");
   const publish = form.querySelector("[data-publish]");
   const copy = form.querySelector("[data-copy]");
+  const preview = form.querySelector("[data-preview]");
   const disable = form.querySelector("[data-disable]");
   const overlayLanguage = form.elements.overlayLanguage;
   overlayLanguage.value = language;
@@ -1298,6 +1300,9 @@ function openStreamSettings(owner, event, modal) {
     if (overlayLanguage.value === "fil") url.searchParams.set("lang", "fil");
     url.hash = current?.token ?? "";
     link.value = current ? url.href : "";
+    preview.hidden = !current;
+    if (current) preview.href = url.href;
+    else preview.removeAttribute("href");
   }
 
   function showSettings() {
