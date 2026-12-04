@@ -933,6 +933,9 @@ try {
         await filipinoSummary.getByText("1 kumpirmadong bayad", { exact: true }).waitFor();
         await filipinoSummary.getByText("1 bayad ang nakabinbin sa roster", { exact: true }).waitFor();
         assert.equal(await filipinoSummary.getByText(/PHP\s+150\.50/).count(), 0);
+        const filipinoPaymentFilter = modal.getByRole("combobox", { name: "I-filter ang roster ayon sa bayad" });
+        await filipinoPaymentFilter.selectOption({ label: "Mga kinanselang tala ng bayad" });
+        assert.deepEqual(await modal.locator("[data-payments]").getByRole("heading").allTextContents(), ["Casey"]);
         await page.evaluate(async () => {
           const { initLanguage } = await import("/js/language.js");
           localStorage.setItem("bbx-language", "en");
