@@ -128,7 +128,7 @@ self.addEventListener("notificationclick", (e) => {
       await app.focus();
       app.postMessage({ type: "show-match-calls" });
     } else {
-      await self.clients.openWindow(APP_URL.href);
+      await self.clients.openWindow(new URL("#match-calls", APP_URL).href);
     }
   })());
 });
