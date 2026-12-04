@@ -456,6 +456,7 @@ try {
         assert.equal(await signInError.getAttribute("lang"), "fil");
         await signIn.getByRole("button", { name: "Nakalimutan ang password?" }).click();
         await page.getByRole("heading", { name: "I-reset ang password" }).waitFor();
+        assert.equal(await page.getByRole("dialog").getByRole("textbox", { name: "Email", exact: true }).inputValue(), "blader@example.test");
         await page.getByRole("button", { name: "Ipadala ang link sa pag-reset" }).click();
         await page.getByRole("heading", { name: "Tingnan ang email mo" }).waitFor();
         await page.getByText(/Kung may account para sa blader@example.test/).waitFor();
