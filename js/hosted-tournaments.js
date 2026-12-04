@@ -715,7 +715,7 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
       </section>` : ""}
       <section class="panel entry-form">
         <h2>Players <span data-count></span></h2>
-        <p class="muted" data-registration-status role="status">${localizedText("regSettingsLoading")}</p>
+        <p class="muted" data-registration-status role="status" lang="${currentLanguage()}">${localizedText("regSettingsLoading")}</p>
         <div class="form-actions"><button type="button" class="btn btn-ghost" data-registration-settings data-i18n="regSettingsTitle" lang="${currentLanguage()}" disabled>${localizedText("regSettingsTitle")}</button></div>
         <p data-roster-status class="muted">Loading roster…</p>
         <p class="muted" data-check-in-count></p>
@@ -862,8 +862,9 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
   }
   const stopRegistration = watchTournamentRegistration(code, (registration) => {
     currentRegistration = registration;
-    const unavailable = registrationUnavailable(registration);
-    registrationStatus.textContent = unavailable || "Registration is open.";
+    const unavailable = registrationUnavailable(registration, localizedText);
+    registrationStatus.textContent = unavailable || localizedText("hostRegistrationOpen");
+    registrationStatus.lang = currentLanguage();
     settings.disabled = !registration?.open;
     form.hidden = Boolean(unavailable);
     count.textContent = registration ? `(${registration.count}/${registration.capacity ?? MAX_PLAYERS})` : "";
@@ -874,6 +875,7 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
     renderStartButton();
   }, () => {
     registrationStatus.textContent = localizedText("regSettingsLoadFailed");
+    registrationStatus.lang = currentLanguage();
     settings.disabled = true;
     form.hidden = true;
     if (promote) promote.disabled = true;
