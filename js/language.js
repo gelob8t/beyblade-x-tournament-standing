@@ -26,6 +26,7 @@ const labels = {
   hostPaymentFilter: ["Filter roster by payment", "I-filter ang roster ayon sa bayad"],
   hostPaymentFilterAll: ["All players", "Lahat ng manlalaro"],
   hostPaymentFilterConfirmed: ["Confirmed payments", "Mga kumpirmadong bayad"],
+  hostPaymentFilterVoided: ["Voided receipts", "Mga kinanselang tala ng bayad"],
   hostPaymentFilterPending: ["Pending payments", "Mga hinihintay na bayad"],
   hostPaymentFilterEmpty: ["No roster players match this filter.", "Walang manlalaro sa roster na tugma sa filter na ito."],
   streamSettingsPreview: ["Open overlay preview", "Buksan ang preview ng overlay"],

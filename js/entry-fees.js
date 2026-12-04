@@ -44,6 +44,7 @@ export function openEntryFeeManager(modal, code) {
         <option value="">${localizedText("hostPaymentFilterAll")}</option>
         <option value="confirmed">${localizedText("hostPaymentFilterConfirmed")}</option>
         <option value="pending">${localizedText("hostPaymentFilterPending")}</option>
+        <option value="voided">${localizedText("hostPaymentFilterVoided")}</option>
       </select>
     </label>
     <div class="form-actions" data-payment-clear hidden><button type="button" class="btn btn-ghost btn-sm">${localizedText("hostPaymentClearFilters")}</button></div>
@@ -66,8 +67,9 @@ export function openEntryFeeManager(modal, code) {
     const name = search.value.trim().toLowerCase();
     let visible = 0;
     for (const card of payments.children) {
-      card.hidden = !card.dataset.playerName.includes(name)
-        || (Boolean(filter.value) && card.dataset.paymentState !== filter.value);
+      const matchesStatus = filter.value === "voided" ? card.dataset.voided === "true"
+        : !filter.value || card.dataset.paymentState === filter.value;
+      card.hidden = !card.dataset.playerName.includes(name) || !matchesStatus;
       if (!card.hidden) visible++;
     }
     clear.hidden = !(filter.value || search.value);
@@ -131,6 +133,7 @@ export function openEntryFeeManager(modal, code) {
         const card = document.createElement("article");
         card.className = "card public-event-card";
         card.dataset.paymentState = paid ? "confirmed" : settings.amount ? "pending" : "";
+        if (receipt?.voidedAt) card.dataset.voided = "true";
         const info = document.createElement("div");
         info.className = "card-main";
         const heading = document.createElement("h3");
