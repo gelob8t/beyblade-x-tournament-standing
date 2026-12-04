@@ -802,7 +802,7 @@ try {
         assert.equal(await modal.getByRole("article").count(), 1);
         await loadMore.click();
         await modal.getByRole("heading", { name: "Previous event 20", exact: true }).waitFor();
-        const shared = modal.getByRole("article").filter({ has: modal.getByRole("heading", { name: "Previous event 20", exact: true }) }).locator("time");
+        const shared = modal.getByRole("article").filter({ has: page.getByRole("heading", { name: "Previous event 20", exact: true }) }).locator("time");
         assert.equal(await shared.getAttribute("datetime"), "2027-01-16T12:00:00.000Z");
         assert.match(await shared.textContent(), /^Shared /);
         assert.equal(await modal.getByRole("article").count(), 2);
