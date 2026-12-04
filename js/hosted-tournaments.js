@@ -734,6 +734,7 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
             </select>
           </label>
         </div>
+        <div class="form-actions" data-roster-clear hidden><button type="button" class="btn btn-ghost btn-sm">${localizedText("manualRosterClear")}</button></div>
         <p class="muted" data-roster-no-results role="status" hidden>${localizedText("manualRosterEmpty")}</p>
         <ol data-roster></ol>
         <form class="entry-form" data-add-player>
@@ -793,6 +794,7 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
   const rosterFilters = main.querySelector("[data-roster-filters]");
   const rosterSearch = rosterFilters.querySelector("[data-roster-search]");
   const attendance = rosterFilters.querySelector("[data-roster-attendance]");
+  const clearRoster = main.querySelector("[data-roster-clear]");
   const noRosterResults = main.querySelector("[data-roster-no-results]");
 
   function filterRoster() {
@@ -804,9 +806,15 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
       row.hidden = !matchesName || !matchesStatus;
       if (!row.hidden) visible++;
     }
+    clearRoster.hidden = rosterFilters.hidden || !(rosterSearch.value || attendance.value);
     noRosterResults.hidden = rosterFilters.hidden || visible > 0;
   }
   rosterSearch.oninput = attendance.onchange = filterRoster;
+  clearRoster.querySelector("button").onclick = () => {
+    rosterSearch.value = attendance.value = "";
+    rosterSearch.focus();
+    filterRoster();
+  };
   const count = main.querySelector("[data-count]");
   const status = main.querySelector("[data-roster-status]");
   const start = main.querySelector("[data-start]");

@@ -9,6 +9,7 @@ const labels = {
   authTooManyAttempts: ["Too many attempts. Try again later.", "Masyadong maraming pagsubok. Subukan muli mamaya."],
   authNetworkError: ["Network error. Check your connection.", "May problema sa network. Suriin ang koneksyon mo."],
   authGenericError: ["Something went wrong.", "May nangyaring problema."],
+  manualRosterClear: ["Clear roster filters", "I-clear ang mga filter ng roster"],
   manualRosterSearch: ["Find a player on the roster", "Maghanap ng manlalaro sa roster"],
   manualRosterStatus: ["Check-in status", "Status ng pag-check in"],
   manualRosterAll: ["All players", "Lahat ng manlalaro"],
