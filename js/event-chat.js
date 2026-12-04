@@ -55,10 +55,16 @@ export function openEventChat(modal, code, name, host = false) {
     }
     const latest = snapshot.docs.filter((row) => !row.metadata.hasPendingWrites);
     status.textContent = latest.length ? localizedText("chatShowingRecent") : localizedText("chatNoMessages");
+    const scrollTop = history.scrollTop;
+    const followLatest = history.scrollHeight - history.clientHeight - scrollTop <= 24;
+    const historyTop = history.getBoundingClientRect().top;
+    const anchor = followLatest ? null : [...history.children].find((card) => card.getBoundingClientRect().bottom > historyTop);
+    const anchorOffset = anchor ? anchor.getBoundingClientRect().top - historyTop : 0;
     history.replaceChildren(...latest.reverse().map((row) => {
       const message = row.data();
       const card = document.createElement("article");
       card.className = "panel event-chat-message";
+      card.dataset.messageId = row.id;
       const author = document.createElement("strong");
       author.textContent = message.host ? localizedText("chatOrganizer") : message.author;
       const time = message.createdAt?.toDate();
@@ -86,7 +92,12 @@ export function openEventChat(modal, code, name, host = false) {
       }
       return card;
     }));
-    history.scrollTop = history.scrollHeight;
+    if (followLatest) {
+      history.scrollTop = history.scrollHeight;
+    } else {
+      const restored = anchor && [...history.children].find((card) => card.dataset.messageId === anchor.dataset.messageId);
+      history.scrollTop = restored ? history.scrollTop + restored.getBoundingClientRect().top - historyTop - anchorOffset : scrollTop;
+    }
   }
 
   function unavailable(text) {
