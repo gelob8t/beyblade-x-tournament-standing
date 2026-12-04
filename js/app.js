@@ -1,4 +1,4 @@
-import { initLanguage, localizeLabels, setLocalizedText } from "./language.js";
+import { currentLanguage, initLanguage, localizeLabels, localizedText, setLocalizedText } from "./language.js";
 import {
   isConfigured,
   auth,
@@ -571,6 +571,7 @@ function initAuthUi() {
       }
     } catch (err) {
       errEl.textContent = friendlyAuthError(err);
+      errEl.lang = currentLanguage();
       errEl.hidden = false;
     } finally {
       btn.disabled = false;
@@ -668,17 +669,17 @@ async function populateLandingMeta() {
 function friendlyAuthError(err) {
   const code = (err && err.code) || "";
   const map = {
-    "auth/invalid-email": "That email address looks invalid.",
-    "auth/missing-password": "Please enter a password.",
-    "auth/weak-password": "Password must be at least 6 characters.",
-    "auth/email-already-in-use": "An account with that email already exists.",
-    "auth/invalid-credential": "Wrong email or password.",
-    "auth/wrong-password": "Wrong email or password.",
-    "auth/user-not-found": "No account with that email.",
-    "auth/too-many-requests": "Too many attempts. Try again later.",
-    "auth/network-request-failed": "Network error. Check your connection.",
+    "auth/invalid-email": "authInvalidEmail",
+    "auth/missing-password": "authMissingPassword",
+    "auth/weak-password": "authWeakPassword",
+    "auth/email-already-in-use": "authExistingAccount",
+    "auth/invalid-credential": "authWrongCredentials",
+    "auth/wrong-password": "authWrongCredentials",
+    "auth/user-not-found": "authMissingAccount",
+    "auth/too-many-requests": "authTooManyAttempts",
+    "auth/network-request-failed": "authNetworkError",
   };
-  return map[code] || (err && err.message) || "Something went wrong.";
+  return localizedText(Object.hasOwn(map, code) ? map[code] : "authGenericError");
 }
 
 // ---------------------------------------------------------------------------

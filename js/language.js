@@ -1,5 +1,14 @@
 const preferenceKey = "bbx-language";
 const labels = {
+  authInvalidEmail: ["That email address looks invalid.", "Mukhang hindi wasto ang email address."],
+  authMissingPassword: ["Please enter a password.", "Maglagay ng password."],
+  authWeakPassword: ["Password must be at least 6 characters.", "Dapat may hindi bababa sa 6 na character ang password."],
+  authExistingAccount: ["An account with that email already exists.", "May account na gumagamit ng email na iyon."],
+  authWrongCredentials: ["Wrong email or password.", "Mali ang email o password."],
+  authMissingAccount: ["No account with that email.", "Walang account na gumagamit ng email na iyon."],
+  authTooManyAttempts: ["Too many attempts. Try again later.", "Masyadong maraming pagsubok. Subukan muli mamaya."],
+  authNetworkError: ["Network error. Check your connection.", "May problema sa network. Suriin ang koneksyon mo."],
+  authGenericError: ["Something went wrong.", "May nangyaring problema."],
   manualRosterSearch: ["Find a player on the roster", "Maghanap ng manlalaro sa roster"],
   manualRosterStatus: ["Check-in status", "Status ng pag-check in"],
   manualRosterAll: ["All players", "Lahat ng manlalaro"],
