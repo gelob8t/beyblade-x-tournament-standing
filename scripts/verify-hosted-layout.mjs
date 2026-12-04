@@ -1115,6 +1115,7 @@ try {
         await page.getByText("No players match these filters.").waitFor();
         await rosterSearch.fill("cAs");
         await attendanceFilter.selectOption("present");
+        await page.getByText(/^Showing 1 of [0-9]+ roster players\.$/).waitFor();
         assert.equal(await row.isChecked(), true);
         await row.click();
         await row.waitFor({ state: "hidden" });
