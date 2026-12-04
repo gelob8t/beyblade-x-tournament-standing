@@ -1342,7 +1342,7 @@ try {
         await settings.click();
         await modal.getByRole("checkbox", { name: "Allow new waitlist entries" }).check();
         await modal.getByRole("button", { name: "Save registration settings" }).click();
-        await page.getByRole("heading", { name: "Waitlist", exact: true }).waitFor();
+        await page.getByRole("heading", { name: "Waitlist (0)", exact: true }).waitFor();
         await page.evaluate(() => window.switchTestAccount("avery"));
         if (width === 390) {
           await page.evaluate(async () => {
