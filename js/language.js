@@ -25,6 +25,7 @@ const labels = {
   hostPaymentFilterConfirmed: ["Confirmed payments", "Mga kumpirmadong bayad"],
   hostPaymentFilterPending: ["Pending payments", "Mga hinihintay na bayad"],
   hostPaymentFilterEmpty: ["No roster players match this filter.", "Walang manlalaro sa roster na tugma sa filter na ito."],
+  streamSettingsPreview: ["Open overlay preview", "Buksan ang preview ng overlay"],
   streamSettingsTitle: ["Stream overlay", "Overlay ng stream"],
   streamSettingsDisclosure: ["Anyone with the browser source URL can see the selected stadium’s player display names and saved scores. Share it only for events you intend to stream.", "Makikita ng sinumang may URL ng browser source ang mga display name ng manlalaro at na-save na score sa napiling stadium. Ibahagi lang ito para sa mga event na balak mong i-stream."],
   streamSettingsStadium: ["Stadium", "Stadium"],
