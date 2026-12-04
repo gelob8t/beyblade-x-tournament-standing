@@ -412,6 +412,7 @@ const labels = {
   streamOverlayTitle: ["Stadium overlay · Beyblade X Journey", "Overlay ng stadium · Beyblade X Journey"],
   streamScoreboard: ["Stadium scoreboard", "Scoreboard ng stadium"],
   streamFinalScore: ["Final score", "Huling iskor"],
+  venueOpenDisplay: ["Open venue display", "Buksan ang display ng venue"],
   venueDisplay: ["Venue display", "Display sa venue"],
   venueDisplayTitle: ["Venue display · Beyblade X Journey", "Display sa venue · Beyblade X Journey"],
   venueChampion: ["Champion", "Kampiyon"],

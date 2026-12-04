@@ -535,6 +535,8 @@ try {
           initLanguage();
         }, value);
         await setHandoffLanguage("fil");
+        const venueLink = page.getByRole("link", { name: "Buksan ang display ng venue" });
+        assert.equal(await venueLink.getAttribute("href"), "?venue=open");
         await page.getByRole("button", { name: "Ihanda para sa Challonge" }).click();
         const roster = modal.getByRole("textbox", { name: "Roster para sa sabayang pagdagdag" });
         await modal.getByRole("button", { name: "Kopyahin ang mga display name" }).waitFor();
