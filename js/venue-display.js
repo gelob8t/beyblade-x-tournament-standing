@@ -30,7 +30,7 @@ function renderMatches(event, waiting, showFullQueue) {
   return `
     <div class="venue-columns">
       <section aria-labelledby="venue-called-title">
-        <h2 id="venue-called-title">${localizedText("venueCalled")}</h2>
+        <h2 id="venue-called-title">${localizedText("venueCalledCount", called.length)}</h2>
         ${called.length ? `<div class="venue-stadiums">${called.map((match) => `
           <article class="panel venue-stadium">
             <h3>${localizedText("venueStadium", escapeHtml(match.table))}</h3>
@@ -40,7 +40,7 @@ function renderMatches(event, waiting, showFullQueue) {
           </article>`).join("")}</div>` : `<p class="panel">${localizedText("venueNoneCalled")}</p>`}
       </section>
       <section aria-labelledby="venue-waiting-title">
-        <h2 id="venue-waiting-title">${localizedText("venueUpNext")}</h2>
+        <h2 id="venue-waiting-title">${localizedText("venueWaitingCount", waiting.length)}</h2>
         ${waiting.length ? `<ol class="panel venue-waiting">${visibleWaiting.map((match) => `
           <li><strong>${escapeHtml(event.players[match.a])} ${localizedText("venueVersus")} ${escapeHtml(event.players[match.b])}</strong>
             <p class="muted">${matchDetails(event, match)}</p></li>`).join("")}</ol>`
