@@ -1276,6 +1276,14 @@ try {
           assert.ok(eventFile.includes("LOCATION:Bay Hall\\, Manila\r\n"));
           assert.ok(eventFile.includes("SUMMARY:Check-in test\r\n"));
           assert.ok(!eventFile.includes("BCDEFGHJKLMN"));
+          const [repeatCalendar] = await Promise.all([
+            page.waitForEvent("download"),
+            modal.getByRole("button", { name: "I-download ang Check-in test para sa kalendaryo" }).click(),
+          ]);
+          const repeatFile = await readFile(await repeatCalendar.path(), "utf8");
+          const uid = eventFile.match(/^UID:[a-f0-9]{32}$/m)?.[0];
+          assert.ok(uid);
+          assert.equal(repeatFile.match(/^UID:[a-f0-9]{32}$/m)?.[0], uid);
         }
         assert.equal(new URL(await filipinoLink.getAttribute("href")).searchParams.get("tournament"), "BCDEFGHJKLMN");
         const filipinoSearch = modal.getByRole("searchbox", { name: "Maghanap ayon sa pangalan, lugar, o format" });

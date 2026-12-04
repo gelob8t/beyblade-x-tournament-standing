@@ -60,14 +60,19 @@ export function openPublicEvents(modal, onJoin) {
       details.textContent = [formattedDay, venue, FORMATS[format]].filter(Boolean).join(" · ");
       text.append(heading, details);
       card.append(text);
+      const registrationLink = new URL(location.pathname, location.origin);
+      registrationLink.searchParams.set("tournament", code);
       if (day) {
         const calendar = document.createElement("button");
         calendar.type = "button";
         calendar.className = "btn btn-ghost btn-sm";
         calendar.textContent = localizedText("downloadEventCalendar");
         calendar.setAttribute("aria-label", localizedText("downloadEventCalendarFor", name));
-        calendar.onclick = () => {
-          const file = new Blob([publicEventCalendar({ name, venue, date })], { type: "text/calendar;charset=utf-8" });
+        calendar.onclick = async () => {
+          const bytes = new TextEncoder().encode(registrationLink.href);
+          const digest = await crypto.subtle.digest("SHA-256", bytes);
+          const uid = Array.from(new Uint8Array(digest).slice(0, 16), (byte) => byte.toString(16).padStart(2, "0")).join("");
+          const file = new Blob([publicEventCalendar({ name, venue, date }, new Date(), uid)], { type: "text/calendar;charset=utf-8" });
           const url = URL.createObjectURL(file);
           const link = document.createElement("a");
           link.href = url;
@@ -79,8 +84,6 @@ export function openPublicEvents(modal, onJoin) {
         };
         card.append(calendar);
       }
-      const registrationLink = new URL(location.pathname, location.origin);
-      registrationLink.searchParams.set("tournament", code);
       const copy = document.createElement("button");
       copy.type = "button";
       copy.className = "btn btn-ghost btn-sm";
