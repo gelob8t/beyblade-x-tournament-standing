@@ -309,6 +309,7 @@ const labels = {
   checkInWithPass: ["Check in with a pass", "Mag-check in gamit ang pass"],
   scanCheckInPass: ["Scan QR pass", "I-scan ang QR pass"],
   checkInCameraPreview: ["Check-in camera preview", "Preview ng camera para sa check-in"],
+  checkInScannerPaste: ["Enter the check-in code or paste the text from a QR scanner.", "Ilagay ang code para sa check-in o i-paste ang text mula sa QR scanner."],
   checkInSubmit: ["Check in", "Mag-check in"],
   checkInPassChecking: ["Checking pass…", "Sinusuri ang pass…"],
   staffAlreadyCheckedIn: ["{value} is already checked in.", "Nakapag-check in na si {value}."],
