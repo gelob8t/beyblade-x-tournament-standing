@@ -1070,14 +1070,15 @@ function render(hostedEventId) {
 function updateDashboardCalls() {
   const panel = $("#dashboard-match-calls");
   if (!panel) return;
+  panel.lang = currentLanguage();
   panel.innerHTML = dashboardCalls.length ? `<div class="card-list">${dashboardCalls.map((call) => `
     <article class="card">
       <div class="card-main">
-        <h3>Stadium ${esc(call.stadium)}</h3>
-        <p class="muted">${esc(call.eventName)} · Round ${esc(call.round)} · vs ${esc(call.opponent)}</p>
+        <h3>${localizedText("venueStadium", esc(call.stadium))}</h3>
+        <p class="muted">${esc(call.eventName)} · ${localizedText("venueRound", esc(call.round))} · ${localizedText("matchCallOpponent", esc(call.opponent))}</p>
       </div>
-      <span class="chip chip--accent">Called</span>
-    </article>`).join("")}</div>` : '<p class="muted">No active stadium calls.</p>';
+      <span class="chip chip--accent">${localizedText("matchCallCalled")}</span>
+    </article>`).join("")}</div>` : `<p class="muted">${localizedText("matchCallEmpty")}</p>`;
 }
 
 function mountDashboardEvents(panel) {
@@ -4848,9 +4849,12 @@ function watchMatchCalls(uid) {
       const key = `${uid}/${doc.id}`;
       if (type === "removed" || !time || Date.now() - time > 5 * 60_000 || seenMatchCalls.get(key) === time) return [];
       seenMatchCalls.set(key, time);
-      return [`Stadium ${stadium}`];
+      return [localizedText("venueStadium", stadium)];
     });
-    if (calls.length) toast(`You’ve been called to ${calls.join(" and ")}.`);
+    if (calls.length) {
+      const locale = currentLanguage() === "fil" ? "fil-PH" : "en";
+      toast(localizedText("matchCallToast", new Intl.ListFormat(locale).format(calls)));
+    }
     checkBackgroundAlerts(snapshot);
   }, (error) => console.error("Match notifications unavailable", error));
 }
