@@ -731,8 +731,11 @@ try {
       assert.deepEqual(await audit.evaluateAll((cards) => [...new Set(cards.map((card) => card.dataset.stadium))]), ["1"]);
       await auditStadiumFilter.fill("99");
       await modal.getByText("No loaded activity matches this filter.").waitFor();
-      await auditStadiumFilter.fill("");
-      await auditMatchFilter.fill("");
+      const clearAuditFilters = modal.getByRole("button", { name: "Clear audit filters" });
+      await clearAuditFilters.click();
+      assert.deepEqual(await Promise.all([auditFilter, auditMatchFilter, auditStadiumFilter].map((field) => field.inputValue())), ["", "", ""]);
+      assert.ok(await audit.count() > 1);
+      assert.equal(await auditFilter.evaluate((field) => document.activeElement === field), true);
       await auditFilter.selectOption("judge-assigned");
       await audit.getByRole("heading", { name: "Judge assigned", exact: true }).waitFor();
       assert.equal(await audit.getByRole("heading", { name: "Match called", exact: true }).count(), 0);

@@ -45,17 +45,19 @@ export function openTournamentAudit(modal, owner, eventId) {
         <input type="number" min="1" step="1" inputmode="numeric" name="stadium">
       </label>
     </div>
+    <div class="form-actions"><button type="button" class="btn btn-ghost" data-clear-audit hidden>${t("auditClearFilters")}</button></div>
     <div class="card-list" data-entries></div>
     <p class="muted" data-no-results role="status" hidden>${t("auditNoMatches")}</p>
     <p class="muted" data-load-status role="status"></p>
-    <div class="form-actions"><button type="button" class="btn btn-ghost" hidden>${t("auditOlder")}</button></div>`;
+    <div class="form-actions"><button type="button" class="btn btn-ghost" data-older-audit hidden>${t("auditOlder")}</button></div>`;
   const entries = body.querySelector("[data-entries]");
   const filter = body.querySelector("select");
   const matchFilter = body.querySelector("input[name=match]");
   const stadiumFilter = body.querySelector("input[name=stadium]");
   const noResults = body.querySelector("[data-no-results]");
   const status = body.querySelector("[data-load-status]");
-  const more = body.querySelector("button");
+  const more = body.querySelector("[data-older-audit]");
+  const clear = body.querySelector("[data-clear-audit]");
   const pageSize = 25;
   const ref = entriesRef(owner, eventId);
   let cursor;
@@ -73,7 +75,8 @@ export function openTournamentAudit(modal, owner, eventId) {
         || (matchingStadium && card.dataset.stadium !== String(stadium));
       if (!card.hidden) hasMatch = true;
     }
-    noResults.hidden = (!filter.value && !matchingNumber && !matchingStadium) || hasMatch;
+    clear.hidden = !filter.value && !matchingNumber && !matchingStadium;
+    noResults.hidden = clear.hidden || hasMatch;
   }
 
   async function load() {
@@ -118,6 +121,11 @@ export function openTournamentAudit(modal, owner, eventId) {
 
   filter.onchange = applyFilter;
   matchFilter.oninput = stadiumFilter.oninput = applyFilter;
+  clear.onclick = () => {
+    filter.value = matchFilter.value = stadiumFilter.value = "";
+    filter.focus();
+    applyFilter();
+  };
   more.onclick = load;
   modal.open(t("auditTitle"), body, () => { active = false; });
   void load();
