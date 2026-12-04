@@ -1122,8 +1122,10 @@ try {
         await checkIn.click();
         await page.getByText("Casey checked in.", { exact: true }).waitFor();
         await row.waitFor({ state: "hidden" });
-        await attendanceFilter.selectOption("");
-        await rosterSearch.clear();
+        await page.getByRole("button", { name: "Clear roster filters" }).click();
+        assert.equal(await attendanceFilter.inputValue(), "");
+        assert.equal(await rosterSearch.inputValue(), "");
+        assert.equal(await rosterSearch.evaluate((input) => document.activeElement === input), true);
         assert.equal(await row.isChecked(), true);
         await page.evaluate(() => {
           window.switchTestAccount("casey", "registration");
