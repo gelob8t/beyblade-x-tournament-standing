@@ -1382,6 +1382,7 @@ try {
           window.switchTestAccount("host", "registration");
         });
         const promote = page.getByRole("button", { name: "Promote next player" });
+        await page.getByRole("heading", { name: "Waitlist (1)", exact: true }).waitFor();
         await page.getByText("Avery", { exact: true }).waitFor();
         assert.equal(await promote.isDisabled(), true);
         page.once("dialog", (dialog) => dialog.accept());
@@ -1390,6 +1391,7 @@ try {
         await promote.click();
         await page.getByRole("checkbox", { name: "Check in Avery" }).waitFor();
         await page.getByText("No players are waiting.", { exact: true }).waitFor();
+        await page.getByRole("heading", { name: "Waitlist (0)", exact: true }).waitFor();
         if (width === 390) {
           await settings.click();
           await modal.getByRole("spinbutton", { name: "Player limit" }).fill("3");
@@ -1397,6 +1399,7 @@ try {
           page.once("dialog", (dialog) => dialog.accept());
           await page.getByRole("button", { name: "Open ballot entries" }).click();
           await page.getByText("Ballot entries are open.", { exact: true }).waitFor();
+          await page.getByRole("heading", { name: "Ballot entries (0)", exact: true }).waitFor();
           for (const applicant of ["baker", "drew"]) {
             await page.evaluate((uid) => {
               window.switchTestAccount(uid);
