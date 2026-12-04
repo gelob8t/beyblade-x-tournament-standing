@@ -824,6 +824,14 @@ try {
         assert.equal(await modal.getByRole("article").count(), 2);
         await titlesOnly.uncheck();
         assert.equal(await modal.getByRole("article").count(), 21);
+        const recordSearch = modal.getByRole("searchbox", { name: "Search loaded tournaments by name" });
+        await recordSearch.fill("  EVENT 20  ");
+        assert.equal(await modal.getByRole("article").count(), 1);
+        await modal.getByRole("heading", { name: "Previous event 20", exact: true }).waitFor();
+        await recordSearch.fill("missing event");
+        await modal.getByText("No loaded tournament records match.").waitFor();
+        await recordSearch.clear();
+        assert.equal(await modal.getByRole("article").count(), 21);
         const wins = initial.wins + 20;
         const losses = initial.losses + 20;
         assert.equal(await summary.locator("[data-total]").textContent(), "21");

@@ -37,11 +37,14 @@ export function openHostedPlayerRecords(modal) {
         </div>
       </div>
     </section>
+    <label class="field" data-record-search hidden>
+      <span>${t("hostRecordsSearch")}</span><input type="search">
+    </label>
     <label class="field field--check" data-title-filter hidden>
       <input type="checkbox"><span>${t("hostRecordsTitlesOnly")}</span>
     </label>
     <div class="card-list" data-records></div>
-    <p class="muted" data-no-titles role="status" hidden>${t("hostRecordsNoLoadedTitles")}</p>
+    <p class="muted" data-no-record-matches role="status" hidden></p>
     <p role="status" class="muted" data-record-status></p>
     <div class="form-actions"><button type="button" class="btn btn-ghost">${t("hostRecordsMore")}</button></div>`;
   const summary = body.querySelector("section");
@@ -53,16 +56,21 @@ export function openHostedPlayerRecords(modal) {
   const pageSize = 20;
   const filterLabel = body.querySelector("[data-title-filter]");
   const titlesOnly = filterLabel.querySelector("input");
-  const noTitles = body.querySelector("[data-no-titles]");
+  const searchLabel = body.querySelector("[data-record-search]");
+  const search = searchLabel.querySelector("input");
+  const noMatches = body.querySelector("[data-no-record-matches]");
   function filterRecords() {
+    const name = search.value.trim().toLowerCase();
     let hasVisibleRecord = false;
     for (const card of rows.children) {
-      card.hidden = titlesOnly.checked && card.dataset.champion !== "true";
+      card.hidden = !card.dataset.eventName.includes(name)
+        || (titlesOnly.checked && card.dataset.champion !== "true");
       if (!card.hidden) hasVisibleRecord = true;
     }
-    noTitles.hidden = !titlesOnly.checked || hasVisibleRecord;
+    noMatches.hidden = (!name && !titlesOnly.checked) || hasVisibleRecord;
+    noMatches.textContent = noMatches.hidden ? "" : t(name ? "hostRecordsNoMatches" : "hostRecordsNoLoadedTitles");
   }
-  titlesOnly.onchange = filterRecords;
+  titlesOnly.onchange = search.oninput = filterRecords;
   let cursor;
   let active = true;
 
@@ -86,6 +94,7 @@ export function openHostedPlayerRecords(modal) {
         content.className = "card-main";
         const title = document.createElement("h3");
         title.textContent = name;
+        card.dataset.eventName = title.textContent.toLowerCase();
         const details = document.createElement("p");
         details.className = "muted";
         details.textContent = `${FORMATS[format] ?? format} · ${t("hostRecordsWins", wins)} · ${t("hostRecordsLosses", losses)}`;
@@ -107,7 +116,7 @@ export function openHostedPlayerRecords(modal) {
         }
         rows.append(card);
       }
-      filterLabel.hidden = !rows.childElementCount;
+      filterLabel.hidden = searchLabel.hidden = !rows.childElementCount;
       filterRecords();
       const played = totals.wins + totals.losses;
       summary.hidden = !totals.tournaments;
