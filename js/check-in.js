@@ -103,7 +103,7 @@ export function mountPassCheckIn(tools, code, submitPass = checkInWithPass) {
     setLocalizedText(camera, "scanCheckInPass");
   }
 
-  async function checkIn(pass) {
+  async function checkIn(pass, returnToField = false) {
     if (busy) return;
     stopScan();
     busy = true;
@@ -118,13 +118,18 @@ export function mountPassCheckIn(tools, code, submitPass = checkInWithPass) {
     } finally {
       busy = false;
       submit.disabled = camera.disabled = false;
+      if (returnToField && field.getClientRects().length &&
+          [field, submit, document.body].includes(document.activeElement)) {
+        field.focus();
+        field.select();
+      }
     }
   }
 
   form.onsubmit = (event) => {
     event.preventDefault();
     const value = field.value.trim().toUpperCase();
-    void checkIn(value.startsWith(QR_PREFIX) ? value.slice(QR_PREFIX.length) : value);
+    void checkIn(value.startsWith(QR_PREFIX) ? value.slice(QR_PREFIX.length) : value, true);
   };
   camera.onclick = async () => {
     if (scanning) {

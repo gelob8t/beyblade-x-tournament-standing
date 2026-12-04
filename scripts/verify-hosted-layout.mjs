@@ -1180,9 +1180,13 @@ try {
         await staffField.fill("ABC");
         await staffSubmit.click();
         await modal.getByText("Ilagay ang 16-character na check-in code.", { exact: true }).waitFor();
+        assert.equal(await staffField.evaluate((field) => document.activeElement === field), true);
+        assert.equal(await staffField.evaluate((field) => field.selectionEnd - field.selectionStart), 3);
         await staffField.fill(`BBX-CHECK-IN:${passCode}`);
         await staffSubmit.click();
         await modal.getByText("Nakapag-check in na si Casey.", { exact: true }).waitFor();
+        assert.equal(await staffField.evaluate((field) => document.activeElement === field), true);
+        assert.equal(await staffField.inputValue(), "");
         await page.evaluate(() => {
           window.closeTestModal();
           window.switchTestAccount("host", "registration");
