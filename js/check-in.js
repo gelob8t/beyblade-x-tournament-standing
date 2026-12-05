@@ -175,7 +175,18 @@ export function mountPassCheckIn(tools, code, submitPass = checkInWithPass) {
         opened.getTracks().forEach((track) => track.stop());
         return;
       }
+      const track = opened.getVideoTracks()[0];
+      const cameraUnavailable = () => {
+        if (current !== session) return;
+        stopScan();
+        status.textContent = localizedText("checkInCameraUnavailable");
+      };
       stream = opened;
+      if (track?.readyState !== "live") {
+        cameraUnavailable();
+        return;
+      }
+      track.addEventListener("ended", cameraUnavailable, { once: true });
       video.srcObject = stream;
       video.hidden = false;
       await video.play();
