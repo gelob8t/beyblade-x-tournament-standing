@@ -1407,6 +1407,8 @@ try {
         await joinWaitlist();
         await page.evaluate(() => window.openTestWaitlists());
         await modal.getByText("Waitlisted", { exact: true }).waitFor();
+        await modal.getByRole("button", { name: "Refresh waitlist status" }).click();
+        await modal.getByText("Waitlisted", { exact: true }).waitFor();
         await modal.getByRole("button", { name: "Leave waitlist" }).click();
         await modal.getByText("You have no waitlist or ballot entries.").waitFor();
         await joinWaitlist();

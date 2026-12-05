@@ -268,6 +268,7 @@ const labels = {
   checkInRegistrationUnavailable: ["Tournament registration unavailable.", "Hindi makita ang iyong pagpaparehistro sa torneo."],
   checkInClosed: ["Check-in is closed.", "Sarado na ang check-in."],
   myWaitlists: ["My waitlists and ballots", "Mga waitlist at bunutan ko"],
+  refreshWaitlists: ["Refresh waitlist status", "I-refresh ang status ng waitlist"],
   loadingWaitlists: ["Loading entries…", "Nilo-load ang mga entry…"],
   emptyWaitlists: ["You have no waitlist or ballot entries.", "Wala kang entry sa waitlist o bunutan."],
   waitlistsLoadFailed: ["Could not load your waitlist and ballot entries.", "Hindi ma-load ang iyong mga entry sa waitlist at bunutan."],
