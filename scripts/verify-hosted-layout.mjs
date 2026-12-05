@@ -1377,7 +1377,7 @@ try {
         assert.equal(new URL(await eventLink.getAttribute("href")).searchParams.get("tournament"), "BCDEFGHJKLMN");
         await modal.getByRole("searchbox").fill("quezon");
         await modal.getByText("No public events match your search.", { exact: true }).waitFor();
-        await modal.getByRole("searchbox").fill("manila");
+        await modal.getByRole("searchbox").fill("Manila   check-in");
         await eventLink.waitFor();
         await page.evaluate(() => window.openTestPublicEvents(true));
         await modal.getByRole("button", { name: "Join Check-in test" }).click();
