@@ -44,6 +44,7 @@ export function openTournamentAudit(modal, owner, eventId) {
       <label class="field"><span>${t("auditStadiumFilter")}</span>
         <input type="number" min="1" step="1" inputmode="numeric" name="stadium">
       </label>
+      <label class="field"><span>${t("auditDayFilter")}</span><input type="date" name="day"></label>
     </div>
     <div class="form-actions"><button type="button" class="btn btn-ghost" data-clear-audit hidden>${t("auditClearFilters")}</button></div>
     <p class="muted" data-audit-result-count role="status" hidden></p>
@@ -58,6 +59,7 @@ export function openTournamentAudit(modal, owner, eventId) {
   const filter = body.querySelector("select");
   const matchFilter = body.querySelector("input[name=match]");
   const stadiumFilter = body.querySelector("input[name=stadium]");
+  const dayFilter = body.querySelector("input[name=day]");
   const resultCount = body.querySelector("[data-audit-result-count]");
   const noResults = body.querySelector("[data-no-results]");
   const status = body.querySelector("[data-load-status]");
@@ -74,14 +76,16 @@ export function openTournamentAudit(modal, owner, eventId) {
     const stadium = stadiumFilter.valueAsNumber;
     const matchingNumber = Number.isFinite(match);
     const matchingStadium = Number.isFinite(stadium);
+    const day = dayFilter.value;
     let visible = 0;
     for (const card of entries.children) {
       card.hidden = (Boolean(filter.value) && card.dataset.action !== filter.value)
         || (matchingNumber && card.dataset.match !== String(match))
-        || (matchingStadium && card.dataset.stadium !== String(stadium));
+        || (matchingStadium && card.dataset.stadium !== String(stadium))
+        || (Boolean(day) && card.dataset.day !== day);
       if (!card.hidden) visible++;
     }
-    clear.hidden = !filter.value && !matchingNumber && !matchingStadium;
+    clear.hidden = !filter.value && !matchingNumber && !matchingStadium && !day;
     noResults.hidden = clear.hidden || visible > 0;
     resultCount.hidden = clear.hidden || visible === 0;
     resultCount.textContent = resultCount.hidden ? "" :
@@ -105,12 +109,19 @@ export function openTournamentAudit(modal, owner, eventId) {
         card.dataset.action = action;
         if (match != null) card.dataset.match = match;
         if (stadium != null) card.dataset.stadium = stadium;
+        const date = at?.toDate?.();
+        if (date && Number.isFinite(date.getTime())) {
+          const year = String(date.getFullYear()).padStart(4, "0");
+          const month = String(date.getMonth() + 1).padStart(2, "0");
+          const day = String(date.getDate()).padStart(2, "0");
+          card.dataset.day = `${year}-${month}-${day}`;
+        }
         const title = document.createElement("h3");
         title.textContent = t(Object.hasOwn(labels, action) ? labels[action] : "auditUpdated");
         const details = document.createElement("p");
         details.className = "muted";
         details.textContent = [
-          at?.toDate?.().toLocaleString(language === "fil" ? "fil-PH" : undefined, { dateStyle: "medium", timeStyle: "short" }),
+          date?.toLocaleString(language === "fil" ? "fil-PH" : undefined, { dateStyle: "medium", timeStyle: "short" }),
           match == null ? "" : t("auditMatch", match), stadium == null ? "" : t("auditStadium", stadium),
         ].filter(Boolean).join(" · ");
         card.append(title, details);
@@ -134,10 +145,10 @@ export function openTournamentAudit(modal, owner, eventId) {
     }
   }
 
-  filter.onchange = applyFilter;
+  filter.onchange = dayFilter.onchange = applyFilter;
   matchFilter.oninput = stadiumFilter.oninput = applyFilter;
   clear.onclick = () => {
-    filter.value = matchFilter.value = stadiumFilter.value = "";
+    filter.value = matchFilter.value = stadiumFilter.value = dayFilter.value = "";
     filter.focus();
     applyFilter();
   };

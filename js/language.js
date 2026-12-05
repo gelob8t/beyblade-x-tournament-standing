@@ -202,6 +202,7 @@ const labels = {
   auditRefreshed: ["Audit activity refreshed.", "Na-refresh ang talaan ng aktibidad."],
   auditFilteredCount: ["Showing {value} of {total} loaded entries.", "Ipinapakita ang {value} sa {total} na-load na entry."],
   auditClearFilters: ["Clear audit filters", "I-clear ang mga filter ng talaan"],
+  auditDayFilter: ["Date of loaded activity", "Petsa ng na-load na aktibidad"],
   auditStadiumFilter: ["Stadium number in loaded activity", "Numero ng stadium sa mga na-load na aktibidad"],
   auditMatchFilter: ["Match number in loaded activity", "Numero ng laban sa mga na-load na aktibidad"],
   auditFilter: ["Filter loaded activity", "I-filter ang mga na-load na aktibidad"],

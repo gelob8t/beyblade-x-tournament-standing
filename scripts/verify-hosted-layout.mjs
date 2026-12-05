@@ -745,6 +745,14 @@ try {
       assert.deepEqual(await Promise.all([auditFilter, auditMatchFilter, auditStadiumFilter].map((field) => field.inputValue())), ["", "", ""]);
       assert.ok(await audit.count() > 1);
       assert.equal(await auditFilter.evaluate((field) => document.activeElement === field), true);
+      const auditDay = modal.getByLabel("Date of loaded activity");
+      const completedDay = await audit.first().getAttribute("data-day");
+      await auditDay.fill(completedDay);
+      await audit.getByRole("heading", { name: /Tournament completed/ }).waitFor();
+      await auditDay.fill("2000-01-01");
+      await modal.getByText("No loaded activity matches this filter.").waitFor();
+      await clearAuditFilters.click();
+      assert.equal(await auditDay.inputValue(), "");
       const loadedAuditCount = await audit.count();
       await auditFilter.selectOption("judge-assigned");
       await modal.getByText(`Showing 1 of ${loadedAuditCount} loaded entries.`, { exact: true }).waitFor();
