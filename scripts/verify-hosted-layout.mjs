@@ -894,6 +894,9 @@ try {
         await modal.getByText("No roster players match this filter.").waitFor();
         await paymentFilter.selectOption("confirmed");
         await modal.getByText(/Payment recorded · PHP\s+150\.50/).waitFor();
+        const paymentTime = modal.locator("[data-payments] time");
+        assert.equal(await paymentTime.getAttribute("datetime"), "1970-01-01T00:00:00.000Z");
+        assert.match(await paymentTime.textContent(), /^Recorded /);
         await paymentSummary.getByText(/PHP\s+150\.50/).waitFor();
         await paymentSummary.getByText("0 roster payments pending", { exact: true }).waitFor();
         await page.evaluate(() => {
