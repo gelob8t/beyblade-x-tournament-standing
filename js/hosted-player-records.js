@@ -43,21 +43,23 @@ export function openHostedPlayerRecords(modal) {
     <label class="field field--check" data-title-filter hidden>
       <input type="checkbox"><span>${t("hostRecordsTitlesOnly")}</span>
     </label>
+    <div class="form-actions" data-clear-records hidden><button type="button" class="btn btn-ghost">${t("hostRecordsClearFilters")}</button></div>
     <div class="card-list" data-records></div>
     <p class="muted" data-no-record-matches role="status" hidden></p>
     <p role="status" class="muted" data-record-status></p>
-    <div class="form-actions"><button type="button" class="btn btn-ghost">${t("hostRecordsMore")}</button></div>`;
+    <div class="form-actions"><button type="button" class="btn btn-ghost" data-more-records>${t("hostRecordsMore")}</button></div>`;
   const summary = body.querySelector("section");
   const totals = { tournaments: 0, titles: 0, wins: 0, losses: 0 };
   const rows = body.querySelector("[data-records]");
   const status = body.querySelector("[data-record-status]");
-  const more = body.querySelector("button");
+  const more = body.querySelector("[data-more-records]");
   const ref = collection(db, "hostedPlayerRecords", uid, "events");
   const pageSize = 20;
   const filterLabel = body.querySelector("[data-title-filter]");
   const titlesOnly = filterLabel.querySelector("input");
   const searchLabel = body.querySelector("[data-record-search]");
   const search = searchLabel.querySelector("input");
+  const clear = body.querySelector("[data-clear-records]");
   const noMatches = body.querySelector("[data-no-record-matches]");
   function filterRecords() {
     const name = search.value.trim().toLowerCase();
@@ -67,10 +69,17 @@ export function openHostedPlayerRecords(modal) {
         || (titlesOnly.checked && card.dataset.champion !== "true");
       if (!card.hidden) hasVisibleRecord = true;
     }
+    clear.hidden = !search.value && !titlesOnly.checked;
     noMatches.hidden = (!name && !titlesOnly.checked) || hasVisibleRecord;
     noMatches.textContent = noMatches.hidden ? "" : t(name ? "hostRecordsNoMatches" : "hostRecordsNoLoadedTitles");
   }
   titlesOnly.onchange = search.oninput = filterRecords;
+  clear.querySelector("button").onclick = () => {
+    search.value = "";
+    titlesOnly.checked = false;
+    search.focus();
+    filterRecords();
+  };
   let cursor;
   let active = true;
 
