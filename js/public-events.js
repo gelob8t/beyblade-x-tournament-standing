@@ -44,13 +44,13 @@ export function openPublicEvents(modal, onJoin) {
   let active = true;
 
   function draw() {
-    const filter = search.value.trim().toLowerCase();
+    const terms = search.value.toLowerCase().match(/\S+/g) ?? [];
     const selectedFormat = formatInput.value;
     clearFilters.hidden = !(search.value || selectedFormat || fromDateInput.value || throughDateInput.value || hidePaused.checked);
     const matches = [...events.values()].filter(({ name, venue, format, signupPaused, ballotPhase }) =>
       (!hidePaused.checked || (!signupPaused && ballotPhase !== "closed")) &&
       (!selectedFormat || selectedFormat === format) &&
-      `${name} ${venue} ${FORMATS[format]}`.toLowerCase().includes(filter));
+      terms.every((term) => `${name} ${venue} ${FORMATS[format]}`.toLowerCase().includes(term)));
     list.replaceChildren(...matches.map(({ code, name, venue, format, date, signupPaused, ballotPhase }) => {
       const card = document.createElement("article");
       card.className = "card public-event-card";
