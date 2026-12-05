@@ -1,3 +1,4 @@
+import { auth } from "./firebase.js";
 import { currentLanguage, localizeLabels, localizedText, setLocalizedText } from "./language.js";
 import {
   changeCheckInStaff, checkInWithPass, findBladers, getMyCheckInPass, listMyCheckInAssignments,
@@ -7,6 +8,10 @@ import {
 const QR_PREFIX = "BBX-CHECK-IN:";
 
 export function openPlayerCheckInPass(modal, code) {
+  const uid = auth.currentUser?.uid;
+  if (!uid) return;
+  let active = true;
+  const isCurrent = () => active && auth.currentUser?.uid === uid;
   const body = document.createElement("div");
   body.className = "entry-form";
   body.lang = currentLanguage();
@@ -17,47 +22,67 @@ export function openPlayerCheckInPass(modal, code) {
     <div class="form-actions" data-copy-actions hidden>
       <button type="button" class="btn btn-ghost">${localizedText("copyCheckInCode")}</button>
     </div>
-    <p class="muted" data-copy-status role="status" hidden></p>`;
+    <p class="muted" data-copy-status role="status" hidden></p>
+    <div class="form-actions"><button type="button" class="btn btn-ghost" data-refresh-pass>${localizedText("playerCheckInRefresh")}</button></div>`;
   const status = body.querySelector("[data-status]");
-  modal.open(localizedText("tournamentCheckInPass"), body);
-  getMyCheckInPass(code, localizedText).then(async ({ pass, checkedIn }) => {
-    if (checkedIn) {
-      status.textContent = localizedText("playerCheckedIn");
-      return;
-    }
-    const field = body.querySelector("[data-pass]");
-    field.value = pass;
-    field.closest("label").hidden = false;
-    field.onclick = () => field.select();
-    const actions = body.querySelector("[data-copy-actions]");
-    const copyStatus = body.querySelector("[data-copy-status]");
-    actions.hidden = false;
-    actions.querySelector("button").onclick = async () => {
-      try {
-        await navigator.clipboard.writeText(field.value);
-        copyStatus.textContent = localizedText("checkInCodeCopied");
-      } catch {
-        field.focus();
-        field.select();
-        copyStatus.textContent = localizedText("checkInCodeSelected");
-      }
-      copyStatus.hidden = false;
-    };
-    status.textContent = localizedText("showCheckInPass");
+  const field = body.querySelector("[data-pass]");
+  const image = body.querySelector("[data-qr]");
+  const actions = body.querySelector("[data-copy-actions]");
+  const copyStatus = body.querySelector("[data-copy-status]");
+  const refresh = body.querySelector("[data-refresh-pass]");
+  field.onclick = () => field.select();
+  actions.querySelector("button").onclick = async () => {
+    if (!isCurrent() || !field.value) return;
     try {
-      const { default: qrCode } = await import("./vendor/qrcode-generator.mjs");
-      const qr = qrCode(0, "M");
-      qr.addData(QR_PREFIX + pass, "Alphanumeric");
-      qr.make();
-      const image = body.querySelector("[data-qr]");
-      image.src = qr.createDataURL(7, 28);
-      image.hidden = false;
+      await navigator.clipboard.writeText(field.value);
+      if (!isCurrent()) return;
+      copyStatus.textContent = localizedText("checkInCodeCopied");
     } catch {
-      status.textContent = localizedText("showCheckInCode");
+      if (!isCurrent()) return;
+      field.focus();
+      field.select();
+      copyStatus.textContent = localizedText("checkInCodeSelected");
     }
-  }).catch((error) => {
-    status.textContent = error.message || localizedText("checkInPassLoadFailed");
-  });
+    copyStatus.hidden = false;
+  };
+
+  async function load() {
+    if (!isCurrent()) return;
+    refresh.disabled = true;
+    field.value = "";
+    field.closest("label").hidden = image.hidden = actions.hidden = copyStatus.hidden = true;
+    image.removeAttribute("src");
+    status.textContent = localizedText("loadingCheckInPass");
+    try {
+      const { pass, checkedIn } = await getMyCheckInPass(code, localizedText);
+      if (!isCurrent()) return;
+      if (checkedIn) {
+        status.textContent = localizedText("playerCheckedIn");
+        return;
+      }
+      field.value = pass;
+      field.closest("label").hidden = actions.hidden = false;
+      status.textContent = localizedText("showCheckInPass");
+      try {
+        const { default: qrCode } = await import("./vendor/qrcode-generator.mjs");
+        if (!isCurrent()) return;
+        const qr = qrCode(0, "M");
+        qr.addData(QR_PREFIX + pass, "Alphanumeric");
+        qr.make();
+        image.src = qr.createDataURL(7, 28);
+        image.hidden = false;
+      } catch {
+        if (isCurrent()) status.textContent = localizedText("showCheckInCode");
+      }
+    } catch (error) {
+      if (isCurrent()) status.textContent = error.message || localizedText("checkInPassLoadFailed");
+    } finally {
+      refresh.disabled = false;
+    }
+  }
+  refresh.onclick = load;
+  modal.open(localizedText("tournamentCheckInPass"), body, () => { active = false; });
+  void load();
 }
 
 export const passCheckInFields = `
