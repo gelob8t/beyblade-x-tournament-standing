@@ -1315,6 +1315,20 @@ try {
           await modal.getByRole("button", { name: "Kopyahin ang link ng pagpaparehistro para sa Check-in test" }).click();
           await modal.getByText("Nakopya ang link ng pagpaparehistro.", { exact: true }).waitFor();
           assert.equal(await page.evaluate(() => window.testPublicRegistrationLink), await filipinoLink.evaluate((link) => link.href));
+          await page.evaluate(() => {
+            navigator.clipboard.writeText = () => new Promise((resolve, reject) => {
+              window.rejectPublicLinkCopy = reject;
+            });
+          });
+          const copyLink = modal.getByRole("button", { name: "Kopyahin ang link ng pagpaparehistro para sa Check-in test" });
+          await copyLink.click();
+          const publicSearch = modal.getByRole("searchbox");
+          await publicSearch.focus();
+          await page.evaluate(() => window.rejectPublicLinkCopy());
+          const manualLink = modal.getByRole("textbox", { name: "Link ng pagpaparehistro", exact: true });
+          await manualLink.waitFor();
+          assert.equal(await manualLink.inputValue(), await filipinoLink.evaluate((link) => link.href));
+          assert.equal(await publicSearch.evaluate((field) => document.activeElement === field), true);
           await page.evaluate(() => { delete navigator.clipboard; });
         }
         await modal.getByText("Ipinapakita ang 1 pampublikong event.", { exact: true }).waitFor();

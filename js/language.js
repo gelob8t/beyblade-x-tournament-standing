@@ -70,7 +70,7 @@ const labels = {
   publicEventCopyLink: ["Copy registration link", "Kopyahin ang link ng pagpaparehistro"],
   publicEventCopyLinkFor: ["Copy registration link for {value}", "Kopyahin ang link ng pagpaparehistro para sa {value}"],
   publicEventLinkCopied: ["Registration link copied.", "Nakopya ang link ng pagpaparehistro."],
-  publicEventLinkCopyFailed: ["Copy the selected link manually.", "Kopyahin nang manu-mano ang napiling link."],
+  publicEventLinkCopyFailed: ["Copy the registration link manually.", "Kopyahin nang manu-mano ang link ng pagpaparehistro."],
   publicEventRegistrationLink: ["Registration link", "Link ng pagpaparehistro"],
   publicEventsFormat: ["Tournament format", "Format ng torneo"],
   publicEventsAllFormats: ["All formats", "Lahat ng format"],
