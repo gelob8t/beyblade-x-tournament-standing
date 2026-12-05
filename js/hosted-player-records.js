@@ -63,15 +63,17 @@ export function openHostedPlayerRecords(modal) {
   const noMatches = body.querySelector("[data-no-record-matches]");
   function filterRecords() {
     const name = search.value.trim().toLowerCase();
-    let hasVisibleRecord = false;
+    let visibleRecords = 0;
     for (const card of rows.children) {
       card.hidden = !card.dataset.eventName.includes(name)
         || (titlesOnly.checked && card.dataset.champion !== "true");
-      if (!card.hidden) hasVisibleRecord = true;
+      if (!card.hidden) visibleRecords++;
     }
     clear.hidden = !search.value && !titlesOnly.checked;
-    noMatches.hidden = (!name && !titlesOnly.checked) || hasVisibleRecord;
-    noMatches.textContent = noMatches.hidden ? "" : t(name ? "hostRecordsNoMatches" : "hostRecordsNoLoadedTitles");
+    noMatches.hidden = !name && !titlesOnly.checked;
+    noMatches.textContent = noMatches.hidden ? "" : visibleRecords
+      ? t(visibleRecords === 1 ? "hostRecordsOneMatch" : "hostRecordsMatchCount", visibleRecords)
+      : t(name ? "hostRecordsNoMatches" : "hostRecordsNoLoadedTitles");
   }
   titlesOnly.onchange = search.oninput = filterRecords;
   clear.querySelector("button").onclick = () => {
