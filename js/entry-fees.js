@@ -216,12 +216,14 @@ export function openOwnPayment(modal, code, eventName) {
   const dateLocale = body.lang === "fil" ? "fil-PH" : undefined;
   body.innerHTML = `
     <p role="status" data-payment>${localizedText("playerPaymentLoading")}</p>
+    <time class="muted small" data-payment-void-date hidden></time>
     <div class="form-actions">
       <button type="button" class="btn btn-ghost" data-payment-download hidden>${localizedText("playerPaymentDownload")}</button>
       <button type="button" class="btn btn-ghost" data-payment-refresh disabled>${localizedText("playerPaymentRefresh")}</button>
     </div>
     <p class="muted" role="status" data-download-status></p>`;
   const payment = body.querySelector("[data-payment]");
+  const voidDate = body.querySelector("[data-payment-void-date]");
   const download = body.querySelector("[data-payment-download]");
   const refresh = body.querySelector("[data-payment-refresh]");
   const status = body.querySelector("[data-download-status]");
@@ -232,6 +234,15 @@ export function openOwnPayment(modal, code, eventName) {
 
   function showPayment(receipt) {
     shownReceipt = receipt;
+    const voidedAt = receipt?.voidedAt?.toDate?.();
+    voidDate.hidden = !(voidedAt instanceof Date && Number.isFinite(voidedAt.getTime()));
+    voidDate.textContent = "";
+    voidDate.removeAttribute("datetime");
+    if (!voidDate.hidden) {
+      voidDate.dateTime = voidedAt.toISOString();
+      voidDate.textContent = localizedText("hostPaymentVoidedAt",
+        voidedAt.toLocaleString(dateLocale, { dateStyle: "medium", timeStyle: "short" }));
+    }
     const paid = Boolean(receipt?.paidAt && !receipt.voidedAt);
     download.hidden = !paid;
     if (paid) {

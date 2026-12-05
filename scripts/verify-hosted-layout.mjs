@@ -289,7 +289,7 @@ const firebase = `
         ? getDoc(ref) : ({ exists: () => true, data: () => draft }),
       update(ref, updated) {
         if (ref.paymentUid) {
-          Object.assign(paymentReceipts.get(ref.paymentUid), updated);
+          Object.assign(paymentReceipts.get(ref.paymentUid), updated, { voidedAt: paymentTime });
         } else if (ref.checkInPlayer) {
           Object.assign(checkInPlayer, updated);
           rosterListener?.({ docs: rosterDocs() });
@@ -975,6 +975,9 @@ try {
         await modal.getByText(/Host confirmed PHP\s+150\.50 received at the venue/).waitFor();
         await downloadPayment.click();
         await modal.getByText(/The host voided this payment record/).waitFor();
+        const voidDate = modal.locator("time[data-payment-void-date]");
+        await voidDate.waitFor();
+        assert.equal(await voidDate.getAttribute("datetime"), "1970-01-01T00:00:00.000Z");
         assert.equal(await downloadPayment.count(), 0);
         assert.equal(downloads, 2);
         await page.evaluate(() => {
