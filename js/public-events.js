@@ -3,6 +3,15 @@ import { currentLanguage, localizedText } from "./language.js";
 import { FORMATS } from "./tournament.js";
 import { getPublicEvent, listPublicEvents, removePublicEvent, savePublicEvent } from "./tournament-registration.js";
 
+function normalizeEventSearch(value) {
+  return value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+}
+
+function matchesEventSearch(terms, name, venue, format) {
+  const searchable = normalizeEventSearch(`${name} ${venue} ${format}`);
+  return terms.every((term) => searchable.includes(term));
+}
+
 export function openPublicEvents(modal, onJoin) {
   const body = document.createElement("div");
   body.className = "entry-form";
@@ -44,13 +53,13 @@ export function openPublicEvents(modal, onJoin) {
   let active = true;
 
   function draw() {
-    const terms = search.value.toLowerCase().match(/\S+/g) ?? [];
+    const terms = normalizeEventSearch(search.value).match(/\S+/g) ?? [];
     const selectedFormat = formatInput.value;
     clearFilters.hidden = !(search.value || selectedFormat || fromDateInput.value || throughDateInput.value || hidePaused.checked);
     const matches = [...events.values()].filter(({ name, venue, format, signupPaused, ballotPhase }) =>
       (!hidePaused.checked || (!signupPaused && ballotPhase !== "closed")) &&
       (!selectedFormat || selectedFormat === format) &&
-      terms.every((term) => `${name} ${venue} ${FORMATS[format]}`.toLowerCase().includes(term)));
+      (!terms.length || matchesEventSearch(terms, name, venue, FORMATS[format])));
     list.replaceChildren(...matches.map(({ code, name, venue, format, date, signupPaused, ballotPhase }) => {
       const card = document.createElement("article");
       card.className = "card public-event-card";
