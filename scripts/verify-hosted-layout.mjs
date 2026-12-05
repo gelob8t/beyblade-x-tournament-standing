@@ -1362,7 +1362,7 @@ try {
           assert.ok(eventFile.includes("SUMMARY:Check-in test\r\n"));
           const unfolded = eventFile.replace(/\r\n[ \t]/g, "");
           assert.ok(unfolded.includes(`URL:${await filipinoLink.evaluate((link) => link.href)}\r\n`));
-          assert.ok(!eventFile.includes("BCDEFGHJKLMN"));
+          assert.ok(!unfolded.split("\r\n").some((line) => !line.startsWith("URL:") && line.includes("BCDEFGHJKLMN")));
           const [repeatCalendar] = await Promise.all([
             page.waitForEvent("download"),
             modal.getByRole("button", { name: "I-download ang Check-in test para sa kalendaryo" }).click(),
