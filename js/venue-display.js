@@ -112,12 +112,15 @@ export function mountVenueDisplay(root, owner, eventId) {
   let showFullQueue = false;
   let confirmed;
   const viewKey = `bbx-venue-view:${owner}:${eventId}`;
+  const queueKey = `bbx-venue-queue:${owner}:${eventId}`;
   let showStandings = false;
   try {
+    showFullQueue = sessionStorage.getItem(queueKey) === "full";
     showStandings = sessionStorage.getItem(viewKey) === "standings";
   } catch {
     // The display still works when browser storage is unavailable.
   }
+  fullQueue.setAttribute("aria-pressed", String(showFullQueue));
   toggle.setAttribute("aria-pressed", String(showStandings));
   const renderBoard = () => {
     const waiting = confirmed.champion == null && !showStandings
@@ -128,6 +131,12 @@ export function mountVenueDisplay(root, owner, eventId) {
   fullQueue.onclick = () => {
     if (!confirmed) return;
     showFullQueue = !showFullQueue;
+    try {
+      if (showFullQueue) sessionStorage.setItem(queueKey, "full");
+      else sessionStorage.removeItem(queueKey);
+    } catch {
+      // Apply the queue view even when browser storage is unavailable.
+    }
     fullQueue.setAttribute("aria-pressed", String(showFullQueue));
     renderBoard();
   };
