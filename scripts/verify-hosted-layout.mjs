@@ -1360,6 +1360,8 @@ try {
           assert.ok(eventFile.includes("DTSTART;VALUE=DATE:20270116\r\n"));
           assert.ok(eventFile.includes("LOCATION:Bay Hall\\, Manila\r\n"));
           assert.ok(eventFile.includes("SUMMARY:Check-in test\r\n"));
+          const unfolded = eventFile.replace(/\r\n[ \t]/g, "");
+          assert.ok(unfolded.includes(`URL:${await filipinoLink.evaluate((link) => link.href)}\r\n`));
           assert.ok(!eventFile.includes("BCDEFGHJKLMN"));
           const [repeatCalendar] = await Promise.all([
             page.waitForEvent("download"),

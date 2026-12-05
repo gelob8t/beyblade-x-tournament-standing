@@ -99,7 +99,7 @@ export function openPublicEvents(modal, onJoin) {
           const bytes = new TextEncoder().encode(registrationLink.href);
           const digest = await crypto.subtle.digest("SHA-256", bytes);
           const uid = Array.from(new Uint8Array(digest).slice(0, 16), (byte) => byte.toString(16).padStart(2, "0")).join("");
-          const file = new Blob([publicEventCalendar({ name, venue, date }, new Date(), uid)], { type: "text/calendar;charset=utf-8" });
+          const file = new Blob([publicEventCalendar({ name, venue, date, registrationLink }, new Date(), uid)], { type: "text/calendar;charset=utf-8" });
           const url = URL.createObjectURL(file);
           const link = document.createElement("a");
           link.href = url;

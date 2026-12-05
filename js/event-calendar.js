@@ -26,7 +26,7 @@ function foldLine(line) {
   return folded;
 }
 
-export function publicEventCalendar({ name, venue, date }, now = new Date(), uid = crypto.randomUUID()) {
+export function publicEventCalendar({ name, venue, date, registrationLink }, now = new Date(), uid = crypto.randomUUID()) {
   if (!publicEventDate(date)) return "";
   const stamp = now.toISOString().replace(/[-:]|\.\d{3}/g, "");
   return [
@@ -39,6 +39,7 @@ export function publicEventCalendar({ name, venue, date }, now = new Date(), uid
     "DTSTART;VALUE=DATE:" + date.replaceAll("-", ""),
     "SUMMARY:" + calendarText(name),
     "LOCATION:" + calendarText(venue),
+    ...(registrationLink ? ["URL:" + registrationLink.href] : []),
     "END:VEVENT",
     "END:VCALENDAR",
     "",
