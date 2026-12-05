@@ -768,6 +768,7 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
       </section>
       ${event.inviteOnly ? `<section class="panel entry-form" data-waitlist hidden><h2 data-waitlist-heading>${localizedText("hostQueueWaitlist")}</h2>
         <p class="muted" data-waitlist-status role="status">${localizedText("hostQueueLoading")}</p>
+        <p class="muted" data-queue-open-spots></p>
         <ol data-waitlist-players></ol>
         <div class="form-actions"><button type="button" class="btn btn-ghost" data-promote disabled>${localizedText("hostQueuePromote")}</button></div>
       </section>` : ""}
@@ -877,6 +878,9 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
       ballotAction.disabled = !open || ballotWorking || (!ballotPhase && (waitlistCount > 0 || count >= capacity));
     }
     waitlistPanel.hidden = !ballotPhase && !waitlistEnabled && !waitlistCount;
+    const openSpots = Math.max(0, capacity - count);
+    waitlistPanel.querySelector("[data-queue-open-spots]").textContent =
+      localizedText(openSpots === 1 ? "hostQueueOneOpenSpot" : "hostQueueOpenSpots", openSpots);
     const heading = drawn ? "hostQueueReserves" : ballotPhase ? "hostQueueEntries" : "hostQueueWaitlist";
     waitlistPanel.querySelector("[data-waitlist-heading]").textContent = `${localizedText(heading)} (${waitlistCount})`;
     if (drawn && !ballotOrder && !loadingOrder) {

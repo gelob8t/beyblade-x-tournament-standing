@@ -99,6 +99,8 @@ const labels = {
   hostRecordsRetry: ["Try again", "Subukan muli"],
   hostRecordsWins: ["{value} wins", "{value} panalo"],
   hostRecordsLosses: ["{value} losses", "{value} talo"],
+  hostQueueOneOpenSpot: ["1 open spot", "1 bakanteng puwesto"],
+  hostQueueOpenSpots: ["{value} open spots", "{value} bakanteng puwesto"],
   hostQueueWaitlist: ["Waitlist", "Waitlist"],
   hostQueueLoading: ["Loading waitlist…", "Nilo-load ang waitlist…"],
   hostQueuePromote: ["Promote next player", "Ilipat sa roster ang susunod na manlalaro"],
