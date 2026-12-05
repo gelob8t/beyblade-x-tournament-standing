@@ -48,6 +48,7 @@ export function openEntryFeeManager(modal, code) {
       </select>
     </label>
     <div class="form-actions" data-payment-clear hidden><button type="button" class="btn btn-ghost btn-sm">${localizedText("hostPaymentClearFilters")}</button></div>
+    <p class="muted" data-payment-results role="status" hidden></p>
     <div class="card-list" data-payments></div>
     <p class="muted" data-payment-empty role="status" hidden>${localizedText("hostPaymentFilterEmpty")}</p>`;
   const form = body.querySelector("form");
@@ -56,6 +57,7 @@ export function openEntryFeeManager(modal, code) {
   const search = body.querySelector("[data-payment-search] input");
   const filter = body.querySelector("[data-payment-filter] select");
   const clear = body.querySelector("[data-payment-clear]");
+  const results = body.querySelector("[data-payment-results]");
   const empty = body.querySelector("[data-payment-empty]");
   const summary = body.querySelector("[data-payment-summary]");
   const totalsList = summary.querySelector("[data-payment-totals]");
@@ -73,7 +75,11 @@ export function openEntryFeeManager(modal, code) {
       if (!card.hidden) visible++;
     }
     clear.hidden = !(filter.value || search.value);
-    empty.hidden = (!filter.value && !name) || visible > 0;
+    const filtering = Boolean(filter.value || name);
+    empty.hidden = !filtering || visible > 0;
+    results.hidden = !filtering || visible === 0;
+    results.textContent = results.hidden ? "" :
+      localizedText("hostPaymentResultCount", visible).replace("{total}", payments.childElementCount);
   }
 
   filter.onchange = applyPaymentFilter;
