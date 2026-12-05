@@ -1773,6 +1773,7 @@ function openChallongeHandoff(modal, owner, event) {
       <p class="muted" role="status"></p>
     </form>
     <label class="field"><span>${localizedText("challongeBulkRoster")}</span><textarea rows="6" readonly></textarea></label>
+    <p class="muted small" data-challonge-count hidden></p>
     <p class="muted" data-roster-status role="status">${localizedText("challongeLoadingRoster")}</p>
     <div class="form-actions"><button type="button" class="btn btn-ghost" data-copy-roster disabled>${localizedText("challongeCopyNames")}</button>
       <button type="button" class="btn btn-ghost" data-download-roster disabled>${localizedText("challongeDownloadNames")}</button></div>`;
@@ -1846,6 +1847,12 @@ function openChallongeHandoff(modal, owner, event) {
   names.then((players) => {
     if (auth.currentUser?.uid !== owner) return;
     roster.value = challongeRosterText(players);
+    const count = body.querySelector("[data-challonge-count]");
+    if (roster.value) {
+      const names = roster.value.split("\n").length;
+      count.textContent = localizedText(names === 1 ? "challongeOneName" : "challongeNameCount", names);
+      count.hidden = false;
+    }
     copy.disabled = download.disabled = !roster.value;
     rosterStatus.textContent = roster.value
       ? localizedText("challongeBulkInstructions")

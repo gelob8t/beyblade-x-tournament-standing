@@ -541,6 +541,7 @@ try {
         const roster = modal.getByRole("textbox", { name: "Roster para sa sabayang pagdagdag" });
         await modal.getByRole("button", { name: "Kopyahin ang mga display name" }).waitFor();
         assert.deepEqual((await roster.inputValue()).split("\n"), names);
+        await modal.getByText(`${names.length} na display name`, { exact: true }).waitFor();
         const [rosterDownload] = await Promise.all([
           page.waitForEvent("download"),
           modal.getByRole("button", { name: "I-download ang roster bilang text" }).click(),

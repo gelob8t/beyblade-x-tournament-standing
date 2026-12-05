@@ -446,6 +446,8 @@ const labels = {
   challongeBulkRoster: ["Roster for bulk entry", "Roster para sa sabayang pagdagdag"],
   challongeLoadingRoster: ["Loading roster…", "Nilo-load ang roster…"],
   challongeDownloadNames: ["Download roster as text", "I-download ang roster bilang text"],
+  challongeOneName: ["1 display name", "1 display name"],
+  challongeNameCount: ["{value} display names", "{value} na display name"],
   challongeCopyNames: ["Copy display names", "Kopyahin ang mga display name"],
   challongeSignInAgain: ["Sign in again to edit the bracket link.", "Mag-sign in ulit para i-edit ang link ng bracket."],
   challongeTournamentUnavailable: ["Tournament unavailable.", "Hindi ma-access ang torneo."],
