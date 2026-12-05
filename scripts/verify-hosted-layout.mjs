@@ -1729,6 +1729,14 @@ try {
       await showFullQueue.click();
       assert.equal(await waitingMatches.count(), queue(busyVenue).length);
       assert.equal(await showFullQueue.getAttribute("aria-pressed"), "true");
+      await page.evaluate((data) => {
+        window.closeTestVenue();
+        window.openTestVenue("host");
+        window.publishTestVenue(data);
+      }, busyVenue);
+      await showFullQueue.waitFor();
+      assert.equal(await waitingMatches.count(), queue(busyVenue).length);
+      assert.equal(await showFullQueue.getAttribute("aria-pressed"), "true");
       await showFullQueue.click();
       assert.equal(await waitingMatches.count(), 8);
       await page.evaluate(() => window.closeTestVenue());
