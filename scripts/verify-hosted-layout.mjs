@@ -270,7 +270,7 @@ const firebase = `
         if (ref.overlayToken) overlays.set(ref.overlayToken, value);
         if (ref.recordUid) hostedRecords.set(ref.recordUid, value);
         if (ref.gameLog !== undefined) gameLogs.set(ref.gameLog, value);
-        if (ref.auditEntry) auditLog.push(value);
+        if (ref.auditEntry) auditLog.push({ ...value, at: { toDate: () => new Date("2026-05-08T12:00:00Z") } });
         if (ref.chatMessage) chat.set(ref.chatMessage, value);
         if (ref.paymentUid) paymentReceipts.set(ref.paymentUid, { ...value, paidAt: paymentTime });
         if (ref.waitUid) waitlist.set(ref.waitUid, value);
