@@ -1242,9 +1242,13 @@ function renderDashboard(main) {
   `;
 
   updateDashboardCalls();
-  bindMatchAlertControls($("#match-alert-toggle", main), $("#match-alert-status", main), auth.currentUser.uid);
+  const stopMatchAlertControls = bindMatchAlertControls($("#match-alert-toggle", main), $("#match-alert-status", main), auth.currentUser.uid);
   localizeLabels(main);
-  stopDashboardEvents = mountDashboardEvents($("#dashboard-upcoming-events", main));
+  const stopUpcomingEvents = mountDashboardEvents($("#dashboard-upcoming-events", main));
+  stopDashboardEvents = () => {
+    stopMatchAlertControls();
+    stopUpcomingEvents?.();
+  };
   $("#dashboard-waitlists", main).onclick = () => openMyWaitlists(modal);
   $("#dashboard-hosted-records", main).onclick = () => openHostedPlayerRecords(modal);
   wireFeedClicks(main);
