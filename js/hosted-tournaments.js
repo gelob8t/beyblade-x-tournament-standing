@@ -1318,6 +1318,7 @@ function openStreamSettings(owner, event, modal) {
       <button class="btn btn-primary" data-publish>${t("streamSettingsEnable")}</button>
       <button type="button" class="btn btn-ghost" data-copy hidden>${t("streamSettingsCopy")}</button>
       <a class="btn btn-ghost" data-preview target="_blank" rel="noopener noreferrer" hidden>${t("streamSettingsPreview")}</a>
+      <button type="button" class="btn btn-ghost" data-replace-link hidden>${t("streamSettingsRotate")}</button>
       <button type="button" class="btn btn-ghost" data-disable hidden>${t("streamSettingsDisable")}</button>
     </div>`;
   const status = form.querySelector("[role=status]");
@@ -1325,6 +1326,7 @@ function openStreamSettings(owner, event, modal) {
   const publish = form.querySelector("[data-publish]");
   const copy = form.querySelector("[data-copy]");
   const preview = form.querySelector("[data-preview]");
+  const rotate = form.querySelector("[data-replace-link]");
   const disable = form.querySelector("[data-disable]");
   const overlayLanguage = form.elements.overlayLanguage;
   overlayLanguage.value = language;
@@ -1342,17 +1344,17 @@ function openStreamSettings(owner, event, modal) {
 
   function showSettings() {
     publish.textContent = current ? t("streamSettingsSave") : t("streamSettingsEnable");
-    copy.hidden = disable.hidden = form.querySelector("[data-url-field]").hidden = !current;
+    copy.hidden = disable.hidden = rotate.hidden = form.querySelector("[data-url-field]").hidden = !current;
     updateLink();
     if (current && current.stadium <= event.tables) form.elements.stadium.value = current.stadium;
   }
 
-  async function save(turnOff) {
-    const stadium = Number(form.elements.stadium.value);
+  async function save(turnOff, replaceLink = false) {
+    const stadium = replaceLink ? current.stadium : Number(form.elements.stadium.value);
     const expectedToken = current?.token;
-    const candidate = turnOff || expectedToken ? null : [...crypto.getRandomValues(new Uint8Array(16))]
+    const candidate = turnOff || (expectedToken && !replaceLink) ? null : [...crypto.getRandomValues(new Uint8Array(16))]
       .map((byte) => byte.toString(16).padStart(2, "0")).join("");
-    publish.disabled = disable.disabled = true;
+    publish.disabled = disable.disabled = rotate.disabled = true;
     try {
       if (auth.currentUser?.uid !== owner) throw new Error(t("streamSettingsSignIn"));
       const ref = doc(db, "users", owner, HOSTED_COLLECTION, event.id);
@@ -1361,32 +1363,37 @@ function openStreamSettings(owner, event, modal) {
         if (!latest || latest.draft) throw new Error(t("streamSettingsUnavailable"));
         const existing = latest.streamOverlay;
         if (existing?.token !== expectedToken) throw new Error(t("streamSettingsChanged"));
-        if (turnOff) {
+        if (turnOff || replaceLink) {
           transaction.delete(doc(db, "streamOverlays", existing.token));
           transaction.delete(doc(db, "streamOverlayOwners", existing.token));
-          transaction.update(ref, { streamOverlay: null });
-          return null;
+          if (turnOff) {
+            transaction.update(ref, { streamOverlay: null });
+            return null;
+          }
         }
         if (stadium > latest.tables) throw new Error(t("streamSettingsMissingStadium"));
-        const token = expectedToken ?? candidate;
-        if (!existing) transaction.set(doc(db, "streamOverlayOwners", token), { uid: owner });
-        const settings = existing?.stadium === stadium ? existing : { token, stadium };
+        const token = candidate ?? expectedToken;
+        if (!existing || replaceLink) transaction.set(doc(db, "streamOverlayOwners", token), { uid: owner });
+        const settings = existing?.stadium === stadium ? { ...existing, token } : { token, stadium };
         transaction.set(doc(db, "streamOverlays", token), streamProjection(latest, stadium, settings.lastMatchId));
         transaction.update(ref, { streamOverlay: settings });
         return settings;
       });
       showSettings();
-      status.textContent = current ? t("streamSettingsReady") : t("streamSettingsDisabled");
+      status.textContent = replaceLink ? t("streamSettingsRotated") : current ? t("streamSettingsReady") : t("streamSettingsDisabled");
     } catch (error) {
       status.textContent = error.message || t("streamSettingsFailed");
     } finally {
-      publish.disabled = disable.disabled = false;
+      publish.disabled = disable.disabled = rotate.disabled = false;
     }
   }
 
   overlayLanguage.onchange = updateLink;
   form.onsubmit = (e) => { e.preventDefault(); void save(false); };
   disable.onclick = () => save(true);
+  rotate.onclick = () => {
+    if (current && window.confirm(t("streamSettingsRotateConfirm"))) void save(false, true);
+  };
   copy.onclick = async () => {
     try {
       await navigator.clipboard.writeText(link.value);

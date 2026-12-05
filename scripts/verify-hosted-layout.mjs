@@ -630,6 +630,15 @@ try {
         overlayUrl = await modal.getByRole("textbox", { name: "Browser source URL" }).inputValue();
         overlayToken = new URL(overlayUrl).hash.slice(1);
         assert.match(overlayToken, /^[a-f0-9]{32}$/);
+        const oldOverlayToken = overlayToken;
+        page.once("dialog", (dialog) => dialog.accept());
+        await modal.getByRole("button", { name: "Replace overlay URL" }).click();
+        await modal.getByText("Overlay URL replaced. The previous URL no longer works.", { exact: true }).waitFor();
+        overlayUrl = await modal.getByRole("textbox", { name: "Browser source URL" }).inputValue();
+        overlayToken = new URL(overlayUrl).hash.slice(1);
+        assert.match(overlayToken, /^[a-f0-9]{32}$/);
+        assert.notEqual(overlayToken, oldOverlayToken);
+        assert.equal(await page.evaluate((token) => window.readTestOverlay(token), oldOverlayToken), undefined);
         await modal.getByRole("combobox", { name: "Overlay language" }).selectOption("fil");
         filipinoOverlayUrl = await modal.getByRole("textbox", { name: "Browser source URL" }).inputValue();
         const preview = modal.getByRole("link", { name: "Open overlay preview" });
