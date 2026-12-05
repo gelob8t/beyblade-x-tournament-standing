@@ -14,7 +14,10 @@ function enabled(uid) {
 
 export function bindMatchAlertControls(button, status, uid) {
   const available = supported();
+  let permission;
+  let updating = false;
   function draw(messageKey) {
+    permission = globalThis.Notification?.permission;
     const on = available && Notification.permission === "granted" && enabled(uid);
     button.disabled = !available || (!on && Notification.permission === "denied");
     setLocalizedText(button, on ? "matchAlertsOff" : "matchAlertsOn");
@@ -24,6 +27,7 @@ export function bindMatchAlertControls(button, status, uid) {
     setLocalizedText(status, statusKey);
   }
   button.onclick = async () => {
+    updating = true;
     button.disabled = true;
     try {
       if (Notification.permission === "granted" && enabled(uid)) {
@@ -45,9 +49,16 @@ export function bindMatchAlertControls(button, status, uid) {
       draw();
     } catch {
       draw("matchAlertsUpdateFailed");
+    } finally {
+      updating = false;
     }
   };
   draw();
+  function refreshPermission() {
+    if (!updating && permission !== globalThis.Notification?.permission) draw();
+  }
+  window.addEventListener("focus", refreshPermission);
+  return () => window.removeEventListener("focus", refreshPermission);
 }
 
 export function watchBackgroundMatchAlerts(uid, isCurrentUser) {

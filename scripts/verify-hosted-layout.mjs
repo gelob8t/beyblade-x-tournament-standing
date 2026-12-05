@@ -1613,6 +1613,14 @@ try {
         assert.equal(await page.evaluate(() => window.testPermissionRequests), 0);
         await modal.getByRole("button", { name: "I-on ang mga alerto sa laban" }).click();
         await modal.getByRole("button", { name: "I-off ang mga alerto sa laban" }).waitFor();
+        const changeAlertPermission = (permission) => page.evaluate((value) => {
+          Notification.permission = value;
+          window.dispatchEvent(new Event("focus"));
+        }, permission);
+        await changeAlertPermission("denied");
+        assert.equal(await modal.getByRole("button", { name: "I-on ang mga alerto sa laban" }).isDisabled(), true);
+        await changeAlertPermission("granted");
+        await modal.getByRole("button", { name: "I-off ang mga alerto sa laban" }).waitFor();
         await page.evaluate(() => {
           window.restartTestMatchCalls();
           window.emitTestMatchCalls(["existing"]);
