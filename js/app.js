@@ -629,7 +629,10 @@ function resetPasswordForm() {
       <p>${t("resetPasswordSent", `<strong>${esc(email)}</strong>`)}</p>
       <p class="muted small">${t("resetPasswordSpam")}</p>
       <div class="form-actions"><button type="button" class="btn btn-primary" data-close>${t("resetPasswordBack")}</button></div>`;
-    done.querySelector("[data-close]").addEventListener("click", modal.close);
+    done.querySelector("[data-close]").addEventListener("click", () => {
+      modal.close();
+      $("#auth-password").focus();
+    });
     modal.open(t("resetPasswordCheckEmail"), done);
   });
   modal.open(t("resetPasswordTitle"), form);

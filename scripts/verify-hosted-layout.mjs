@@ -466,6 +466,7 @@ try {
         await page.getByRole("heading", { name: "Tingnan ang email mo" }).waitFor();
         await page.getByText(/Kung may account para sa blader@example.test/).waitFor();
         await page.getByRole("button", { name: "Bumalik sa pag-sign in" }).click();
+        assert.equal(await page.evaluate(() => document.activeElement.id), "auth-password");
         assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
         await page.reload();
         await landing.getByRole("button", { name: "Mag-sign in", exact: true }).waitFor();
