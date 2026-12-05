@@ -131,8 +131,10 @@ export function openPublicEvents(modal, onJoin) {
           field.value = registrationLink.href;
           field.setAttribute("aria-label", localizedText("publicEventRegistrationLink"));
           copyStatus.append(field);
-          field.focus();
-          field.select();
+          if (document.activeElement === copy) {
+            field.focus();
+            field.select();
+          }
         }
       };
       card.append(copy, copyStatus);
