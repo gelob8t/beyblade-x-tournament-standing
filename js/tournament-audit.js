@@ -50,7 +50,10 @@ export function openTournamentAudit(modal, owner, eventId) {
     <div class="card-list" data-entries></div>
     <p class="muted" data-no-results role="status" hidden>${t("auditNoMatches")}</p>
     <p class="muted" data-load-status role="status"></p>
-    <div class="form-actions"><button type="button" class="btn btn-ghost" data-older-audit hidden>${t("auditOlder")}</button></div>`;
+    <div class="form-actions">
+      <button type="button" class="btn btn-ghost" data-older-audit hidden>${t("auditOlder")}</button>
+      <button type="button" class="btn btn-ghost" data-refresh-audit>${t("auditRefresh")}</button>
+    </div>`;
   const entries = body.querySelector("[data-entries]");
   const filter = body.querySelector("select");
   const matchFilter = body.querySelector("input[name=match]");
@@ -59,6 +62,7 @@ export function openTournamentAudit(modal, owner, eventId) {
   const noResults = body.querySelector("[data-no-results]");
   const status = body.querySelector("[data-load-status]");
   const more = body.querySelector("[data-older-audit]");
+  const refresh = body.querySelector("[data-refresh-audit]");
   const clear = body.querySelector("[data-clear-audit]");
   const pageSize = 25;
   const ref = entriesRef(owner, eventId);
@@ -84,12 +88,16 @@ export function openTournamentAudit(modal, owner, eventId) {
       t("auditFilteredCount", visible).replace("{total}", entries.childElementCount);
   }
 
-  async function load() {
-    more.disabled = true;
+  async function load(restart = false) {
+    more.disabled = refresh.disabled = true;
     status.textContent = t("auditLoading");
     try {
-      const page = await getDocs(query(ref, orderBy("at", "desc"), ...(cursor ? [startAfter(cursor)] : []), limit(pageSize)));
+      const page = await getDocs(query(ref, orderBy("at", "desc"), ...(!restart && cursor ? [startAfter(cursor)] : []), limit(pageSize)));
       if (!active || auth.currentUser?.uid !== owner) return;
+      if (restart) {
+        entries.replaceChildren();
+        cursor = undefined;
+      }
       for (const item of page.docs) {
         const { action, match, stadium, at } = item.data();
         const card = document.createElement("article");
@@ -111,16 +119,18 @@ export function openTournamentAudit(modal, owner, eventId) {
       filter.closest("[data-audit-filters]").hidden = !entries.childElementCount;
       applyFilter();
       cursor = page.docs.at(-1) ?? cursor;
-      status.textContent = entries.childElementCount ? "" : t("auditEmpty");
+      status.textContent = entries.childElementCount ? (restart ? t("auditRefreshed") : "") : t("auditEmpty");
       more.hidden = page.docs.length < pageSize;
       more.textContent = t("auditOlder");
     } catch {
       if (!active || auth.currentUser?.uid !== owner) return;
       status.textContent = t("auditLoadFailed");
-      more.hidden = false;
-      more.textContent = t("auditRetry");
+      if (!restart) {
+        more.hidden = false;
+        more.textContent = t("auditRetry");
+      }
     } finally {
-      more.disabled = false;
+      more.disabled = refresh.disabled = false;
     }
   }
 
@@ -131,7 +141,8 @@ export function openTournamentAudit(modal, owner, eventId) {
     filter.focus();
     applyFilter();
   };
-  more.onclick = load;
+  more.onclick = () => load();
+  refresh.onclick = () => load(true);
   modal.open(t("auditTitle"), body, () => { active = false; });
   void load();
 }
