@@ -140,7 +140,7 @@ export function openPublicEvents(modal, onJoin) {
       : loadError ? localizedText("eventsLoadFailed")
       : !events.size ? localizedText(throughDate ? "noPublicEventsInRange" : fromDate ? "noPublicEventsFromDate" : "noPublicEvents")
       : !matches.length ? localizedText(next ? "noEventsLoadedMatch" : "noEventsMatch")
-      : "";
+      : localizedText(matches.length === 1 ? "publicEventsOneResult" : "publicEventsResultCount", matches.length);
     more.hidden = !loading && !loadError && !next;
     more.disabled = loading;
     more.textContent = localizedText(loadError ? "retryEvents" : "loadMoreEvents");

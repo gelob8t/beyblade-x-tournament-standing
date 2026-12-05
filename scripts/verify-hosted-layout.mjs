@@ -1250,6 +1250,7 @@ try {
           assert.equal(await page.evaluate(() => window.testPublicRegistrationLink), await filipinoLink.evaluate((link) => link.href));
           await page.evaluate(() => { delete navigator.clipboard; });
         }
+        await modal.getByText("Ipinapakita ang 1 pampublikong event.", { exact: true }).waitFor();
         const formatFilter = modal.getByLabel("Format ng torneo");
         await formatFilter.selectOption("double");
         await filipinoLink.waitFor({ state: "hidden" });
