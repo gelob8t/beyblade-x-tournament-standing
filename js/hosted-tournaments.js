@@ -53,14 +53,14 @@ function watchHostedTournaments(owner, onChange, onError) {
 function hostedCards(rows) {
   return `<div class="card-list">${rows.map((event) => {
     const format = FORMATS[event.format] ?? event.format;
-    const status = event.draft ? "Registration" : event.champion == null ? "In progress" : "Complete";
-    const count = event.draft ? "" : ` · ${event.players?.length ?? 0} players`;
+    const status = event.draft ? localizedText("eventListRegistration") : event.champion == null ? localizedText("eventListRunning") : localizedText("eventListComplete");
+    const count = event.draft ? "" : ` · ${localizedText("eventListPlayers", event.players?.length ?? 0)}`;
     return `<article class="card">
       <div class="card-main">
-        <h3>${esc(event.name || "Untitled tournament")}</h3>
+        <h3>${esc(event.name || localizedText("eventListUntitled"))}</h3>
         <p class="muted">${esc(format)} · ${status}${count}</p>
       </div>
-      <button type="button" class="btn btn-ghost" data-event="${esc(event.id)}">Open</button>
+      <button type="button" class="btn btn-ghost" data-event="${esc(event.id)}">${localizedText("eventListOpen")}</button>
     </article>`;
   }).join("")}</div>`;
 }
@@ -72,32 +72,34 @@ function bindHostedCards(container, onOpen) {
 }
 
 export function mountHostedTournamentList(container, filter, onOpen) {
-  container.innerHTML = '<p class="muted" role="status">Loading hosted tournaments…</p>';
+  container.lang = currentLanguage();
+  container.innerHTML = `<p class="muted" role="status">${localizedText("eventListLoadingHosted")}</p>`;
   return watchHostedTournaments(auth.currentUser.uid, (items) => {
     const rows = filter ? items.filter((event) =>
       `${event.name ?? ""} ${FORMATS[event.format] ?? event.format ?? ""}`.toLowerCase().includes(filter)) : items;
     container.innerHTML = rows.length ? hostedCards(rows) : `<p class="muted">${items.length
-      ? "No hosted tournaments match that search." : "No hosted tournaments yet."}</p>`;
+      ? localizedText("eventListNoHostedMatches") : localizedText("eventListEmptyHosted")}</p>`;
     bindHostedCards(container, onOpen);
   }, () => {
-    container.innerHTML = '<p class="muted" role="alert">Could not load hosted tournaments.</p>';
+    container.innerHTML = `<p class="muted" role="alert">${localizedText("eventListHostedFailed")}</p>`;
   });
 }
 
 export function mountJoinedTournamentList(container, filter, onOpen, onChat, onPayment) {
-  container.innerHTML = '<p class="muted" role="status">Loading joined tournaments…</p>';
+  container.lang = currentLanguage();
+  container.innerHTML = `<p class="muted" role="status">${localizedText("eventListLoadingJoined")}</p>`;
   return watchMyTournamentEntries((entries) => {
     const rows = entries.filter(({ name }) => (name ?? "").toLowerCase().includes(filter));
     container.innerHTML = rows.length ? `<div class="card-list">${rows.map(({ name, code }) => `
       <article class="card check-in-event">
-        <div class="card-main"><h3>${esc(name || "Untitled tournament")}</h3></div>
+        <div class="card-main"><h3>${esc(name || localizedText("eventListUntitled"))}</h3></div>
         <div class="head-actions check-in-actions">
-          <button type="button" class="btn btn-ghost btn-sm" data-entry="${esc(code)}">View lineup</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-entry="${esc(code)}">${localizedText("eventListLineup")}</button>
           ${onChat ? `<button type="button" class="btn btn-ghost btn-sm" data-joined-chat="${esc(code)}">Event chat</button>` : ""}
           ${onPayment ? `<button type="button" class="btn btn-ghost btn-sm" data-joined-payment="${esc(code)}">Entry fee</button>` : ""}
         </div>
       </article>`).join("")}</div>` : `<p class="muted">${entries.length
-      ? "No joined tournaments match that search." : "No joined tournaments yet."}</p>`;
+      ? localizedText("eventListNoJoinedMatches") : localizedText("eventListEmptyJoined")}</p>`;
     for (const button of container.querySelectorAll("[data-entry]")) {
       button.onclick = () => onOpen(button.dataset.entry);
     }
@@ -112,7 +114,7 @@ export function mountJoinedTournamentList(container, filter, onOpen, onChat, onP
       button.onclick = () => onPayment(event.code, event.name);
     }
   }, () => {
-    container.innerHTML = '<p class="muted" role="alert">Could not load joined tournaments.</p>';
+    container.innerHTML = `<p class="muted" role="alert">${localizedText("eventListJoinedFailed")}</p>`;
   });
 }
 
