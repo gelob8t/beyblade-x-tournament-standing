@@ -1112,7 +1112,28 @@ try {
         const field = page.getByRole("textbox", { name: "Check-in code" });
         const checkIn = page.getByRole("button", { name: "Check in", exact: true });
         await scan.click();
-        await page.getByText("Camera unavailable. Enter the check-in code below.").waitFor();
+        const cameraUnavailable = page.getByText("Camera unavailable. Enter the check-in code below.");
+        await cameraUnavailable.waitFor();
+        await page.evaluate(() => {
+          navigator.mediaDevices.getUserMedia = async () => {
+            const canvas = document.createElement("canvas");
+            canvas.getContext("2d").fillRect(0, 0, 30, 30);
+            const stream = canvas.captureStream();
+            window.testCameraTrack = stream.getVideoTracks()[0];
+            return stream;
+          };
+        });
+        await scan.click();
+        const preview = page.locator("video.check-in-preview");
+        await preview.waitFor();
+        await page.evaluate(() => {
+          // stop() alone does not emit the event fired on a device disconnect.
+          window.testCameraTrack.stop();
+          window.testCameraTrack.dispatchEvent(new Event("ended"));
+        });
+        await cameraUnavailable.waitFor();
+        await scan.waitFor();
+        await preview.waitFor({ state: "hidden" });
         await field.fill("ABCDEFGHJKLMNPQR" === passCode ? "BCDEFGHJKLMNPQRS" : "ABCDEFGHJKLMNPQR");
         await checkIn.click();
         await page.getByText("This pass does not identify a player in this tournament.").waitFor();
