@@ -1270,6 +1270,9 @@ try {
         await filipinoLink.waitFor();
         await formatFilter.selectOption("");
         const fromDate = modal.getByLabel("Mula sa petsa");
+        await modal.getByRole("button", { name: "Itakda sa ngayon ang petsa ng pagsisimula" }).click();
+        const expectedToday = await page.evaluate(() => new Date().toLocaleDateString("sv-SE"));
+        assert.equal(await fromDate.inputValue(), expectedToday);
         await fromDate.fill("2027-01-17");
         await modal.getByText("Walang nakalistang pampublikong event sa petsang ito o pagkatapos nito.").waitFor();
         assert.equal(await filipinoLink.count(), 0);
