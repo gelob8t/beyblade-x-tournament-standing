@@ -1000,11 +1000,14 @@ try {
         const sendChat = modal.getByRole("button", { name: "Send message" });
         await chatMode.selectOption("announcements");
         await saveMode.click();
+        await chatMessage.fill("   ");
+        assert.equal(await sendChat.isDisabled(), true);
         await chatMessage.fill("Check in at the desk.");
         await modal.getByText("Characters remaining: 479", { exact: true }).waitFor();
         await sendChat.click();
         await modal.getByText("Check in at the desk.", { exact: true }).waitFor();
         await modal.getByText("Characters remaining: 500", { exact: true }).waitFor();
+        assert.equal(await sendChat.isDisabled(), true);
         await page.evaluate(() => {
           window.switchTestAccount("casey");
           window.openTestChat();

@@ -29,7 +29,7 @@ export function openEventChat(modal, code, name, host = false) {
     <form class="entry-form" data-composer hidden>
       <label class="field"><span>${localizedText("chatMessage")}</span><textarea name="message" rows="2" maxlength="500" aria-describedby="event-chat-character-count" required></textarea></label>
       <p class="muted small" id="event-chat-character-count"></p>
-      <div class="form-actions"><button class="btn btn-primary">${localizedText("chatSend")}</button></div>
+      <div class="form-actions"><button class="btn btn-primary" disabled>${localizedText("chatSend")}</button></div>
     </form>`;
   const controls = body.querySelector("[data-settings]");
   const status = body.querySelector("[data-chat-status]");
@@ -47,12 +47,14 @@ export function openEventChat(modal, code, name, host = false) {
   history.tabIndex = 0;
   const composer = body.querySelector("[data-composer]");
   const field = composer.elements.message;
+  const send = composer.querySelector("button");
   const characterCount = composer.querySelector("#event-chat-character-count");
-  function updateCharacterCount() {
+  function updateDraft() {
+    send.disabled = field.disabled || !field.value.trim();
     characterCount.textContent = localizedText("chatCharactersRemaining", field.maxLength - field.value.length);
   }
-  field.addEventListener("input", updateCharacterCount);
-  updateCharacterCount();
+  field.addEventListener("input", updateDraft);
+  updateDraft();
   let mode;
   let stopMessages;
   let active = true;
@@ -138,11 +140,10 @@ export function openEventChat(modal, code, name, host = false) {
 
   composer.onsubmit = async (e) => {
     e.preventDefault();
-    const button = composer.querySelector("button");
     const text = field.value.trim();
-    if (!text) return;
+    if (field.disabled || !text) return;
     if (!navigator.onLine) { action.textContent = localizedText("chatConnectToSend"); return; }
-    button.disabled = field.disabled = true;
+    send.disabled = field.disabled = true;
     action.textContent = "";
     try {
       await runTransaction(db, async (transaction) => {
@@ -157,11 +158,13 @@ export function openEventChat(modal, code, name, host = false) {
         transaction.set(doc(parent, "chatPostLimits", uid), { messageId: message.id, at: serverTimestamp() });
       });
       field.value = "";
-      updateCharacterCount();
     } catch (error) {
       action.textContent = error.code === "permission-denied" ? localizedText("chatSendDenied")
         : error.message || localizedText("chatSendFailed");
-    } finally { button.disabled = field.disabled = false; }
+    } finally {
+      field.disabled = false;
+      updateDraft();
+    }
   };
 
   let stopSettings;
