@@ -278,6 +278,7 @@ const labels = {
   viewEventLineup: ["View lineup", "Tingnan ang lineup"],
   checkInPass: ["Check-in pass", "Pass para sa check-in"],
   tournamentCheckInPass: ["Tournament check-in pass", "Pass para sa check-in sa torneo"],
+  playerCheckInRefresh: ["Refresh check-in status", "I-refresh ang status ng pag-check in"],
   loadingCheckInPass: ["Loading your check-in pass…", "Nilo-load ang iyong pass para sa check-in…"],
   playerCheckInQr: ["Your tournament check-in QR code", "Ang iyong QR code para sa check-in sa torneo"],
   copyCheckInCode: ["Copy check-in code", "Kopyahin ang check-in code"],
