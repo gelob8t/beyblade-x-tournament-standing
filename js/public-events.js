@@ -11,6 +11,7 @@ export function openPublicEvents(modal, onJoin) {
   body.innerHTML = `
     <label class="field"><span>${localizedText("searchEvents")}</span><input type="search" data-search></label>
     <label class="field"><span>${localizedText("publicEventsFromDate")}</span><input type="date" data-from-date max="9999-12-31"></label>
+    <div class="form-actions"><button type="button" class="btn btn-ghost btn-sm" data-from-today>${localizedText("publicEventsFromToday")}</button></div>
     <label class="field"><span>${localizedText("publicEventsThroughDate")}</span><input type="date" data-through-date max="9999-12-31"></label>
     <label class="field"><span>${localizedText("publicEventsFormat")}</span>
       <select data-format>
@@ -28,6 +29,7 @@ export function openPublicEvents(modal, onJoin) {
   const throughDateInput = body.querySelector("[data-through-date]");
   const formatInput = body.querySelector("[data-format]");
   const hidePaused = body.querySelector("[data-hide-paused]");
+  const fromToday = body.querySelector("[data-from-today]");
   const clearFilters = body.querySelector("[data-clear-filters]");
   const status = body.querySelector("[role=status]");
   const list = body.querySelector("[data-events]");
@@ -196,6 +198,14 @@ export function openPublicEvents(modal, onJoin) {
     else void load();
   }
   fromDateInput.onchange = throughDateInput.onchange = setDateRange;
+  fromToday.onclick = () => {
+    const today = new Date();
+    const year = String(today.getFullYear()).padStart(4, "0");
+    const month = String(today.getMonth() + 1).padStart(2, "0");
+    const day = String(today.getDate()).padStart(2, "0");
+    fromDateInput.value = `${year}-${month}-${day}`;
+    setDateRange();
+  };
   clearFilters.onclick = () => {
     search.value = formatInput.value = fromDateInput.value = throughDateInput.value = "";
     hidePaused.checked = false;
