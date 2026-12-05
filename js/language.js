@@ -208,6 +208,8 @@ const labels = {
   eventsLoadFailed: ["Could not load public events.", "Hindi ma-load ang mga pampublikong event."],
   publicEventsOneResult: ["Showing 1 public event.", "Ipinapakita ang 1 pampublikong event."],
   publicEventsResultCount: ["Showing {value} public events.", "Ipinapakita ang {value} pampublikong event."],
+  publicEventDirections: ["Find venue on map", "Hanapin ang venue sa mapa"],
+  publicEventDirectionsFor: ["Find the venue for {value} on a map", "Hanapin sa mapa ang venue ng {value}"],
   publicEventsHidePaused: ["Hide paused registrations and closed ballots", "Itago ang naka-pause na pagpaparehistro at mga saradong bunutan"],
   publicEventsClearFilters: ["Clear filters", "I-clear ang mga filter"],
   publicEventsThroughDate: ["Through date", "Hanggang sa petsa"],

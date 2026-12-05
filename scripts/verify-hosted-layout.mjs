@@ -1246,6 +1246,10 @@ try {
         });
         const filipinoLink = modal.getByRole("link", { name: "Mag-sign in para sumali sa Check-in test" });
         await filipinoLink.waitFor();
+        const venueMap = modal.getByRole("link", { name: "Hanapin sa mapa ang venue ng Check-in test" });
+        const venueUrl = new URL(await venueMap.getAttribute("href"));
+        assert.equal(venueUrl.origin, "https://www.google.com");
+        assert.deepEqual([...venueUrl.searchParams], [["api", "1"], ["query", "Bay Hall, Manila"]]);
         if (width === 390) {
           await page.evaluate(() => {
             Object.defineProperty(navigator, "clipboard", {

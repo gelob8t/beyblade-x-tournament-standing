@@ -63,6 +63,19 @@ export function openPublicEvents(modal, onJoin) {
       details.textContent = [formattedDay, venue, FORMATS[format]].filter(Boolean).join(" · ");
       text.append(heading, details);
       card.append(text);
+      if (venue?.trim()) {
+        const mapUrl = new URL("https://www.google.com/maps/search/");
+        mapUrl.searchParams.set("api", "1");
+        mapUrl.searchParams.set("query", venue);
+        const directions = document.createElement("a");
+        directions.className = "btn btn-ghost btn-sm";
+        directions.href = mapUrl.href;
+        directions.target = "_blank";
+        directions.rel = "noopener noreferrer";
+        directions.textContent = localizedText("publicEventDirections");
+        directions.setAttribute("aria-label", localizedText("publicEventDirectionsFor", name));
+        card.append(directions);
+      }
       const registrationLink = new URL(location.pathname, location.origin);
       registrationLink.searchParams.set("tournament", code);
       if (day) {
