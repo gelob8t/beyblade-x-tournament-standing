@@ -834,7 +834,10 @@ try {
         await modal.getByRole("heading", { name: "Previous event 20", exact: true }).waitFor();
         await recordSearch.fill("missing event");
         await modal.getByText("No loaded tournament records match.").waitFor();
-        await recordSearch.clear();
+        await titlesOnly.check();
+        await modal.getByRole("button", { name: "Clear history filters" }).click();
+        assert.equal(await recordSearch.inputValue(), "");
+        assert.equal(await titlesOnly.isChecked(), false);
         assert.equal(await modal.getByRole("article").count(), 21);
         const wins = initial.wins + 20;
         const losses = initial.losses + 20;

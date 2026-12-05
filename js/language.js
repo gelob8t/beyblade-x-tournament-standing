@@ -65,6 +65,7 @@ const labels = {
   hostRecordsDescription: ["Completed hosted tournaments linked to your account.", "Mga natapos na na-host na torneo na naka-link sa account mo."],
   hostRecordsSummary: ["Hosted record summary", "Buod ng mga rekord sa torneo"],
   hostRecordsTotals: ["Totals for all loaded records", "Mga kabuuan para sa lahat ng na-load na rekord"],
+  hostRecordsClearFilters: ["Clear history filters", "I-clear ang mga filter ng rekord"],
   hostRecordsSearch: ["Search loaded tournaments by name", "Maghanap ayon sa pangalan ng na-load na torneo"],
   hostRecordsNoMatches: ["No loaded tournament records match.", "Walang tugmang rekord sa mga na-load na torneo."],
   hostRecordsTitlesOnly: ["Show titles only", "Ipakita lang ang mga napanalunang titulo"],
