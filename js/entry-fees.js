@@ -19,6 +19,7 @@ export function openEntryFeeManager(modal, code) {
   const body = document.createElement("div");
   body.className = "entry-form";
   body.lang = currentLanguage();
+  const dateFormat = new Intl.DateTimeFormat(body.lang === "fil" ? "fil-PH" : undefined, { dateStyle: "medium", timeStyle: "short" });
   body.innerHTML = `
     <p class="muted">${localizedText("hostFeeInstructions")}</p>
     <form class="entry-form" hidden>
@@ -150,6 +151,14 @@ export function openEntryFeeManager(modal, code) {
         text.textContent = paid ? localizedText("hostPaymentRecorded", money(receipt))
           : receipt?.voidedAt ? localizedText("hostPaymentVoided") : settings.amount ? localizedText("hostPaymentPending") : localizedText("hostNoFeeSet");
         info.append(heading, text);
+        const timestamp = (receipt?.voidedAt ?? receipt?.paidAt)?.toDate?.();
+        if (timestamp instanceof Date && Number.isFinite(timestamp.getTime())) {
+          const when = document.createElement("time");
+          when.className = "muted small";
+          when.dateTime = timestamp.toISOString();
+          when.textContent = localizedText(paid ? "hostPaymentRecordedAt" : "hostPaymentVoidedAt", dateFormat.format(timestamp));
+          info.append(when);
+        }
         card.append(info);
         if (paid || settings.amount) {
           const button = document.createElement("button");

@@ -395,6 +395,8 @@ const labels = {
   hostPendingPayment: ["{value} roster payment pending", "{value} bayad ang nakabinbin sa roster"],
   hostPendingPayments: ["{value} roster payments pending", "{value} bayad ang nakabinbin sa roster"],
   hostFeePerPlayer: ["{value} per registered player · Pay at venue", "{value} bawat nakarehistrong player · Magbayad sa venue"],
+  hostPaymentRecordedAt: ["Recorded {value}", "Naitala noong {value}"],
+  hostPaymentVoidedAt: ["Voided {value}", "Kinansela noong {value}"],
   hostPaymentRecorded: ["Payment recorded · {value}", "Naitala ang bayad · {value}"],
   hostPaymentVoided: ["Payment record voided", "Kinansela ang tala ng bayad"],
   hostPaymentPending: ["Payment pending", "Nakabinbin ang bayad"],
