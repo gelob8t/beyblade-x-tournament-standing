@@ -1114,6 +1114,7 @@ try {
         await scan.click();
         const cameraUnavailable = page.getByText("Camera unavailable. Enter the check-in code below.");
         await cameraUnavailable.waitFor();
+        assert.equal(await field.evaluate((input) => document.activeElement === input), true);
         await page.evaluate(() => {
           navigator.mediaDevices.getUserMedia = async () => {
             const canvas = document.createElement("canvas");
@@ -1132,6 +1133,7 @@ try {
           window.testCameraTrack.dispatchEvent(new Event("ended"));
         });
         await cameraUnavailable.waitFor();
+        assert.equal(await field.evaluate((input) => document.activeElement === input), true);
         await scan.waitFor();
         await preview.waitFor({ state: "hidden" });
         await field.fill("ABCDEFGHJKLMNPQR" === passCode ? "BCDEFGHJKLMNPQRS" : "ABCDEFGHJKLMNPQR");

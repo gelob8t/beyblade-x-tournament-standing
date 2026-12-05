@@ -128,6 +128,12 @@ export function mountPassCheckIn(tools, code, submitPass = checkInWithPass) {
     setLocalizedText(camera, "scanCheckInPass");
   }
 
+  function showScanFallback(message) {
+    stopScan();
+    status.textContent = localizedText(message);
+    if (document.activeElement === camera) field.focus();
+  }
+
   async function checkIn(pass, returnToField = false) {
     if (busy) return;
     stopScan();
@@ -178,8 +184,7 @@ export function mountPassCheckIn(tools, code, submitPass = checkInWithPass) {
       const track = opened.getVideoTracks()[0];
       const cameraUnavailable = () => {
         if (current !== session) return;
-        stopScan();
-        status.textContent = localizedText("checkInCameraUnavailable");
+        showScanFallback("checkInCameraUnavailable");
       };
       stream = opened;
       if (track?.readyState !== "live") {
@@ -215,15 +220,13 @@ export function mountPassCheckIn(tools, code, submitPass = checkInWithPass) {
           }
           timer = setTimeout(scan, 150);
         } catch {
-          stopScan();
-          status.textContent = localizedText("checkInScanFailed");
+          showScanFallback("checkInScanFailed");
         }
       };
       scan();
     } catch {
       if (current !== session) return;
-      stopScan();
-      status.textContent = localizedText("checkInCameraUnavailable");
+      showScanFallback("checkInCameraUnavailable");
     }
   };
   tools.ontoggle = () => {
