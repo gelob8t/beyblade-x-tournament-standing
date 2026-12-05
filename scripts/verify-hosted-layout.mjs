@@ -270,7 +270,7 @@ const firebase = `
         if (ref.overlayToken) overlays.set(ref.overlayToken, value);
         if (ref.recordUid) hostedRecords.set(ref.recordUid, value);
         if (ref.gameLog !== undefined) gameLogs.set(ref.gameLog, value);
-        if (ref.auditEntry) auditLog.push(value);
+        if (ref.auditEntry) auditLog.push({ ...value, at: { toDate: () => new Date("2026-05-08T12:00:00Z") } });
         if (ref.chatMessage) chat.set(ref.chatMessage, value);
         if (ref.paymentUid) paymentReceipts.set(ref.paymentUid, { ...value, paidAt: paymentTime });
         if (ref.waitUid) waitlist.set(ref.waitUid, value);
@@ -745,6 +745,14 @@ try {
       assert.deepEqual(await Promise.all([auditFilter, auditMatchFilter, auditStadiumFilter].map((field) => field.inputValue())), ["", "", ""]);
       assert.ok(await audit.count() > 1);
       assert.equal(await auditFilter.evaluate((field) => document.activeElement === field), true);
+      const auditDay = modal.getByLabel("Date of loaded activity");
+      const completedDay = await audit.first().getAttribute("data-day");
+      await auditDay.fill(completedDay);
+      await audit.getByRole("heading", { name: /Tournament completed/ }).waitFor();
+      await auditDay.fill("2000-01-01");
+      await modal.getByText("No loaded activity matches this filter.").waitFor();
+      await clearAuditFilters.click();
+      assert.equal(await auditDay.inputValue(), "");
       const loadedAuditCount = await audit.count();
       await auditFilter.selectOption("judge-assigned");
       await modal.getByText(`Showing 1 of ${loadedAuditCount} loaded entries.`, { exact: true }).waitFor();
