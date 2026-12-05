@@ -875,6 +875,7 @@ try {
         assert.equal(await paymentSearch.evaluate((field) => field === document.activeElement), true);
         await paymentFilter.selectOption("pending");
         await paymentSearch.fill("  CASE  ");
+        await modal.getByText(/^Showing 1 of [0-9]+ roster players[.]$/).waitFor();
         await modal.getByRole("button", { name: "Record payment for Casey" }).waitFor();
         page.once("dialog", (dialog) => dialog.accept());
         await modal.getByRole("button", { name: "Record payment for Casey" }).click();
