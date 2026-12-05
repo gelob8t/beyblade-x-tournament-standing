@@ -606,18 +606,28 @@ export function openJoinTournament(modal, inviteCode = "") {
 }
 
 export function openMyWaitlists(modal) {
+  const uid = auth.currentUser?.uid;
+  if (!uid) return;
   const body = document.createElement("div");
   body.className = "entry-form";
   body.lang = currentLanguage();
+  body.innerHTML = `<div data-waitlist-results aria-live="polite"></div>
+    <div class="form-actions"><button type="button" class="btn btn-ghost">${localizedText("refreshWaitlists")}</button></div>`;
+  const results = body.querySelector("[data-waitlist-results]");
+  const refresh = body.querySelector("button");
+  let active = true;
+  const isCurrent = () => active && auth.currentUser?.uid === uid;
   async function load() {
-    body.textContent = localizedText("loadingWaitlists");
+    refresh.disabled = true;
+    results.textContent = localizedText("loadingWaitlists");
     try {
       const entries = await listMyWaitlists();
+      if (!isCurrent()) return;
       if (!entries.length) {
-        body.textContent = localizedText("emptyWaitlists");
+        results.textContent = localizedText("emptyWaitlists");
         return;
       }
-      body.innerHTML = `<div class="card-list">${entries.map(({ name, open, ballotPhase, hasOpenSpot }, index) => {
+      results.innerHTML = `<div class="card-list">${entries.map(({ name, open, ballotPhase, hasOpenSpot }, index) => {
         const status = !open ? "waitlistRegistrationClosed" : ballotPhase === "collecting" ? "ballotEntered"
           : ballotPhase === "closed" ? "eventBallotClosed"
           : ballotPhase === "drawn" ? (hasOpenSpot ? "ballotDrawAwaitingConfirmation" : "ballotReserve") : "waitlisted";
@@ -628,24 +638,30 @@ export function openMyWaitlists(modal) {
             aria-label="${esc(localizedText(ballot ? "withdrawBallotFor" : "leaveWaitlistFor", name))}">${localizedText(ballot ? "withdrawBallot" : "leaveWaitlist")}</button>`}
         </article>`;
       }).join("")}</div><p class="muted" role="status"></p>`;
-      const buttons = body.querySelectorAll("[data-leave-waitlist]");
+      const buttons = results.querySelectorAll("[data-leave-waitlist]");
       for (const button of buttons) {
         button.onclick = async () => {
+          refresh.disabled = true;
           buttons.forEach((action) => { action.disabled = true; });
           try {
             await leaveWaitlist(entries[Number(button.dataset.leaveWaitlist)].code);
-            await load();
+            if (isCurrent()) await load();
           } catch (error) {
-            body.querySelector("[role=status]").textContent = error.message || localizedText("leaveWaitlistFailed");
+            if (!isCurrent()) return;
+            refresh.disabled = false;
+            results.querySelector("[role=status]").textContent = error.message || localizedText("leaveWaitlistFailed");
             buttons.forEach((action) => { action.disabled = false; });
           }
         };
       }
     } catch {
-      body.textContent = localizedText("waitlistsLoadFailed");
+      if (isCurrent()) results.textContent = localizedText("waitlistsLoadFailed");
+    } finally {
+      refresh.disabled = false;
     }
   }
-  modal.open(localizedText("myWaitlists"), body);
+  refresh.onclick = () => load();
+  modal.open(localizedText("myWaitlists"), body, () => { active = false; });
   void load();
 }
 
