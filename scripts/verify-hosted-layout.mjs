@@ -1472,7 +1472,7 @@ try {
         page.once("dialog", (dialog) => dialog.accept());
         await page.getByRole("button", { name: "Remove Casey" }).click();
         await page.getByText("Open spots are reserved for the waitlist.", { exact: true }).waitFor();
-        await page.locator("[data-queue-open-spots]").getByText("1 open spot", { exact: true }).waitFor();
+        await page.locator("[data-queue-open-spots]").filter({ hasText: /^1 open spot$/ }).waitFor();
         await promote.click();
         await page.getByRole("checkbox", { name: "Check in Avery" }).waitFor();
         await page.getByText("No players are waiting.", { exact: true }).waitFor();
