@@ -727,6 +727,10 @@ try {
       await audit.getByRole("heading", { name: /Tournament completed/ }).waitFor();
       assert.match(await audit.first().innerText(), /Final result saved · Tournament completed/i);
       assert.match(await audit.first().innerText(), /Match \d+ · Stadium 1/);
+      const auditTime = audit.first().locator("time");
+      assert.equal(await auditTime.getAttribute("datetime"), "2026-05-08T12:00:00.000Z");
+      assert.equal(await auditTime.textContent(), await page.evaluate(() =>
+        new Date("2026-05-08T12:00:00Z").toLocaleString(undefined, { dateStyle: "medium", timeStyle: "long" })));
       await audit.getByRole("heading", { name: "Judge assigned", exact: true }).waitFor();
       await audit.getByRole("heading", { name: "Match returned to the queue", exact: true }).waitFor();
       await audit.getByRole("heading", { name: "Automatic match calls enabled", exact: true }).waitFor();
