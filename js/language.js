@@ -234,6 +234,7 @@ const labels = {
   publicEventDirections: ["Find venue on map", "Hanapin ang venue sa mapa"],
   publicEventDirectionsFor: ["Find the venue for {value} on a map", "Hanapin sa mapa ang venue ng {value}"],
   publicEventsHidePaused: ["Hide paused registrations and closed ballots", "Itago ang naka-pause na pagpaparehistro at mga saradong bunutan"],
+  publicEventsRefresh: ["Refresh events", "I-refresh ang mga event"],
   publicEventsClearFilters: ["Clear filters", "I-clear ang mga filter"],
   publicEventsFromToday: ["Set start date to today", "Itakda sa ngayon ang petsa ng pagsisimula"],
   publicEventsThroughDate: ["Through date", "Hanggang sa petsa"],
