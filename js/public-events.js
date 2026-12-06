@@ -17,6 +17,9 @@ export function openPublicEvents(modal, onJoin) {
   body.className = "entry-form";
   body.lang = currentLanguage();
   const dateLocale = body.lang === "fil" ? "fil-PH" : undefined;
+  const eventDateFormat = new Intl.DateTimeFormat(dateLocale, {
+    weekday: "short", year: "numeric", month: "short", day: "numeric", timeZone: "UTC",
+  });
   body.innerHTML = `
     <label class="field"><span>${localizedText("searchEvents")}</span><input type="search" data-search></label>
     <label class="field"><span>${localizedText("publicEventsFromDate")}</span><input type="date" data-from-date max="9999-12-31"></label>
@@ -72,8 +75,14 @@ export function openPublicEvents(modal, onJoin) {
       const details = document.createElement("p");
       details.className = "muted";
       const day = publicEventDate(date);
-      const formattedDay = day?.toLocaleDateString(dateLocale, { dateStyle: "medium", timeZone: "UTC" });
-      details.textContent = [formattedDay, venue, FORMATS[format]].filter(Boolean).join(" · ");
+      const locationAndFormat = [venue, FORMATS[format]].filter(Boolean).join(" · ");
+      if (day) {
+        const time = document.createElement("time");
+        time.dateTime = date;
+        time.textContent = eventDateFormat.format(day);
+        details.append(time);
+      }
+      if (locationAndFormat) details.append(day ? " · " + locationAndFormat : locationAndFormat);
       text.append(heading, details);
       card.append(text);
       if (venue?.trim()) {
