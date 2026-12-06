@@ -323,32 +323,51 @@ export function openCheckInAssignments(modal) {
   const body = document.createElement("div");
   body.className = "entry-form";
   body.lang = currentLanguage();
-  body.textContent = localizedText("checkInAssignmentsLoading");
+  body.innerHTML = `
+    <p class="muted" role="status"></p>
+    <div class="entry-form" data-assignments></div>
+    <div class="form-actions"><button type="button" class="btn btn-ghost">${localizedText("checkInRefreshAssignments")}</button></div>`;
+  const status = body.querySelector("[role=status]");
+  const list = body.querySelector("[data-assignments]");
+  const refresh = body.querySelector("button");
   modal.open(localizedText("checkInAssignments"), body, () => { active = false; });
-  listMyCheckInAssignments().then((assignments) => {
-    if (!active || auth.currentUser?.uid !== uid) return;
-    body.replaceChildren();
-    if (!assignments.length) body.textContent = localizedText("checkInAssignmentsEmpty");
-    for (const { name, code } of assignments) {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "btn btn-ghost";
-      button.textContent = name;
-      button.onclick = () => {
-        if (!active || auth.currentUser?.uid !== uid) return;
-        const desk = document.createElement("div");
-        desk.className = "entry-form";
-        desk.innerHTML = passCheckInFields;
-        const back = document.createElement("button");
-        back.type = "button";
-        back.className = "btn btn-ghost";
-        back.textContent = localizedText("checkInBackToAssignments");
-        back.onclick = () => openCheckInAssignments(modal);
-        desk.append(back);
-        const stop = mountPassCheckIn(desk, code, staffCheckInWithPass);
-        modal.open(localizedText("checkInDesk", name), desk, stop);
-      };
-      body.append(button);
+  const isCurrent = () => active && auth.currentUser?.uid === uid;
+  async function load() {
+    if (!isCurrent() || refresh.disabled) return;
+    refresh.disabled = true;
+    status.textContent = localizedText("checkInAssignmentsLoading");
+    list.replaceChildren();
+    try {
+      const assignments = await listMyCheckInAssignments();
+      if (!isCurrent()) return;
+      status.textContent = assignments.length ? "" : localizedText("checkInAssignmentsEmpty");
+      for (const { name, code } of assignments) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "btn btn-ghost";
+        button.textContent = name;
+        button.onclick = () => {
+          if (!active || auth.currentUser?.uid !== uid) return;
+          const desk = document.createElement("div");
+          desk.className = "entry-form";
+          desk.innerHTML = passCheckInFields;
+          const back = document.createElement("button");
+          back.type = "button";
+          back.className = "btn btn-ghost";
+          back.textContent = localizedText("checkInBackToAssignments");
+          back.onclick = () => openCheckInAssignments(modal);
+          desk.append(back);
+          const stop = mountPassCheckIn(desk, code, staffCheckInWithPass);
+          modal.open(localizedText("checkInDesk", name), desk, stop);
+        };
+        list.append(button);
+      }
+    } catch {
+      if (isCurrent()) status.textContent = localizedText("checkInAssignmentsFailed");
+    } finally {
+      refresh.disabled = false;
     }
-  }).catch(() => { body.textContent = localizedText("checkInAssignmentsFailed"); });
+  }
+  refresh.onclick = load;
+  void load();
 }
