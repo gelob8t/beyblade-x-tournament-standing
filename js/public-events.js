@@ -1,11 +1,8 @@
+import { normalizeEventSearch } from "./event-search.js";
 import { publicEventCalendar, publicEventDate } from "./event-calendar.js";
 import { currentLanguage, localizedText } from "./language.js";
 import { FORMATS } from "./tournament.js";
 import { getPublicEvent, listPublicEvents, removePublicEvent, savePublicEvent } from "./tournament-registration.js";
-
-function normalizeEventSearch(value) {
-  return value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-}
 
 function matchesEventSearch(terms, name, venue, format) {
   const searchable = normalizeEventSearch(`${name} ${venue} ${format}`);
