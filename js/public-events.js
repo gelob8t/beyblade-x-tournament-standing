@@ -4,11 +4,6 @@ import { currentLanguage, localizedText } from "./language.js";
 import { FORMATS } from "./tournament.js";
 import { getPublicEvent, listPublicEvents, removePublicEvent, savePublicEvent } from "./tournament-registration.js";
 
-function matchesEventSearch(terms, name, venue, format) {
-  const searchable = normalizeEventSearch(`${name} ${venue} ${format}`);
-  return terms.every((term) => searchable.includes(term));
-}
-
 export function openPublicEvents(modal, onJoin) {
   const body = document.createElement("div");
   body.className = "entry-form";
@@ -58,10 +53,17 @@ export function openPublicEvents(modal, onJoin) {
     const terms = normalizeEventSearch(search.value).match(/\S+/g) ?? [];
     const selectedFormat = formatInput.value;
     clearFilters.hidden = !(search.value || selectedFormat || fromDateInput.value || throughDateInput.value || hidePaused.checked);
-    const matches = [...events.values()].filter(({ name, venue, format, signupPaused, ballotPhase }) =>
-      (!hidePaused.checked || (!signupPaused && ballotPhase !== "closed")) &&
-      (!selectedFormat || selectedFormat === format) &&
-      (!terms.length || matchesEventSearch(terms, name, venue, FORMATS[format])));
+    const matchesSearch = ({ name, venue, format, date }) => {
+      if (!terms.length) return true;
+      const day = publicEventDate(date);
+      const formattedDate = day ? eventDateFormat.format(day) : "";
+      const searchable = normalizeEventSearch(`${name} ${venue} ${FORMATS[format]} ${formattedDate} ${date ?? ""}`);
+      return terms.every((term) => searchable.includes(term));
+    };
+    const matches = [...events.values()].filter((event) =>
+      (!hidePaused.checked || (!event.signupPaused && event.ballotPhase !== "closed")) &&
+      (!selectedFormat || selectedFormat === event.format) &&
+      matchesSearch(event));
     list.replaceChildren(...matches.map(({ code, name, venue, format, date, signupPaused, ballotPhase }) => {
       const card = document.createElement("article");
       card.className = "card public-event-card";
