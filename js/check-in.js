@@ -138,7 +138,7 @@ export function mountPassCheckIn(tools, code, submitPass = checkInWithPass) {
     if (busy) return;
     stopScan();
     busy = true;
-    submit.disabled = camera.disabled = true;
+    field.readOnly = submit.disabled = camera.disabled = true;
     status.textContent = localizedText("checkInPassChecking");
     try {
       const result = await submitPass(code, pass, localizedText);
@@ -148,7 +148,7 @@ export function mountPassCheckIn(tools, code, submitPass = checkInWithPass) {
       status.textContent = error.message || localizedText("staffCheckInFailed");
     } finally {
       busy = false;
-      submit.disabled = camera.disabled = false;
+      field.readOnly = submit.disabled = camera.disabled = false;
       if (returnToField && field.getClientRects().length &&
           [field, submit, document.body].includes(document.activeElement)) {
         field.focus();

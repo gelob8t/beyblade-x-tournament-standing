@@ -260,6 +260,9 @@ const firebase = `
     : ({ docs: source === "bladerDirectory" ? []
     : [{ id: "ABCDEFGHJKLM", data: () => ({ name: "Joined Open" }) }] });
   export async function runTransaction(_, callback) {
+    if (window.pauseCheckInTransaction) {
+      await new Promise((resolve) => { window.resumeCheckInTransaction = resolve; });
+    }
     const draft = structuredClone(event);
     const result = await callback({
       set(ref, value) {
@@ -1285,10 +1288,18 @@ try {
         assert.equal(await staffField.evaluate((field) => document.activeElement === field), true);
         assert.equal(await staffField.evaluate((field) => field.selectionEnd - field.selectionStart), 3);
         await staffField.fill(`BBX-CHECK-IN:${passCode}`);
+        await page.evaluate(() => { window.pauseCheckInTransaction = true; });
         await staffSubmit.click();
+        await page.waitForFunction(() => typeof window.resumeCheckInTransaction === "function");
+        assert.equal(await staffField.evaluate((field) => field.readOnly), true);
+        await page.evaluate(() => {
+          window.pauseCheckInTransaction = false;
+          window.resumeCheckInTransaction();
+        });
         await modal.getByText("Nakapag-check in na si Casey.", { exact: true }).waitFor();
         assert.equal(await staffField.evaluate((field) => document.activeElement === field), true);
         assert.equal(await staffField.inputValue(), "");
+        assert.equal(await staffField.isEditable(), true);
         await modal.getByRole("button", { name: "Bumalik sa mga nakaatas na check-in" }).click();
         await modal.getByRole("button", { name: "I-refresh ang mga nakaatas na check-in" }).click();
         await modal.getByRole("button", { name: "Check-in test" }).click();
