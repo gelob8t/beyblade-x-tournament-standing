@@ -1341,6 +1341,12 @@ try {
         });
         const filipinoLink = modal.getByRole("link", { name: "Mag-sign in para sumali sa Check-in test" });
         await filipinoLink.waitFor();
+        const publicDate = modal.getByRole("article").filter({ hasText: "Check-in test" }).locator("time");
+        assert.equal(await publicDate.getAttribute("datetime"), "2027-01-16");
+        assert.equal(await publicDate.textContent(), await page.evaluate(() =>
+          new Date("2027-01-16T00:00:00Z").toLocaleDateString("fil-PH", {
+            weekday: "short", year: "numeric", month: "short", day: "numeric", timeZone: "UTC",
+          })));
         const venueMap = modal.getByRole("link", { name: "Hanapin sa mapa ang venue ng Check-in test" });
         const venueUrl = new URL(await venueMap.getAttribute("href"));
         assert.equal(venueUrl.origin, "https://www.google.com");
