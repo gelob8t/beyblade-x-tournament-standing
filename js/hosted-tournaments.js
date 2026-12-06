@@ -725,11 +725,11 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
     </div>
     <div class="host-layout">
       ${event.inviteOnly ? `<section class="panel entry-form"><h2>Registration links</h2>
-        <label class="field"><span>Invite code</span><input data-code readonly value="${esc(event.registrationCode)}"></label>
-        <label class="field"><span>Invite link</span><input data-link readonly></label>
+        <label class="field"><span>${localizedText("hostInviteCode")}</span><input data-code readonly value="${esc(event.registrationCode)}"></label>
+        <label class="field"><span>${localizedText("hostInviteLink")}</span><input data-link readonly></label>
         <div class="head-actions">
-          <button type="button" class="btn btn-ghost" data-copy-code>Copy code</button>
-          <button type="button" class="btn btn-ghost" data-copy-link>Copy link</button>
+          <button type="button" class="btn btn-ghost" data-copy-code>${localizedText("hostInviteCopyCode")}</button>
+          <button type="button" class="btn btn-ghost" data-copy-link>${localizedText("hostInviteCopyLink")}</button>
           <button type="button" class="btn btn-ghost" data-public-listing data-i18n="listingTitle" lang="${currentLanguage()}">${localizedText("listingTitle")}</button>
           <button type="button" class="btn btn-ghost" data-ballot-action disabled>Open ballot entries</button>
         </div>
@@ -795,18 +795,22 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
     link.searchParams.set("tournament", code);
     main.querySelector("[data-link]").value = link.href;
     const bindCopy = (button, input, message) => {
-      main.querySelector(button).onclick = async () => {
+      const action = main.querySelector(button);
+      action.onclick = async () => {
         const field = main.querySelector(input);
         try {
           await navigator.clipboard.writeText(field.value);
-          toast(message);
+          if (action.isConnected) toast(localizedText(message));
         } catch {
-          field.select();
+          if (document.activeElement === action) {
+            field.focus();
+            field.select();
+          }
         }
       };
     };
-    bindCopy("[data-copy-code]", "[data-code]", "Invite code copied.");
-    bindCopy("[data-copy-link]", "[data-link]", "Invite link copied.");
+    bindCopy("[data-copy-code]", "[data-code]", "hostInviteCodeCopied");
+    bindCopy("[data-copy-link]", "[data-link]", "hostInviteLinkCopied");
     main.querySelector("[data-public-listing]").onclick = () => openPublicEventSettings(modal, event);
   }
 
