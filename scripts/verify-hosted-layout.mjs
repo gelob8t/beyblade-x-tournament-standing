@@ -635,6 +635,17 @@ try {
         overlayUrl = await modal.getByRole("textbox", { name: "Browser source URL" }).inputValue();
         overlayToken = new URL(overlayUrl).hash.slice(1);
         assert.match(overlayToken, /^[a-f0-9]{32}$/);
+        await page.evaluate(() => {
+          Object.defineProperty(navigator, "clipboard", { configurable: true, value: {
+            writeText: async () => { throw new Error("Clipboard unavailable"); },
+          } });
+        });
+        await modal.getByRole("button", { name: "Copy URL" }).click();
+        await modal.getByText("Copy the browser source URL manually.", { exact: true }).waitFor();
+        const sourceUrl = modal.getByRole("textbox", { name: "Browser source URL" });
+        assert.equal(await sourceUrl.evaluate((field) =>
+          document.activeElement === field && field.selectionEnd - field.selectionStart === field.value.length), true);
+        await page.evaluate(() => { delete navigator.clipboard; });
         const oldOverlayToken = overlayToken;
         page.once("dialog", (dialog) => dialog.accept());
         await modal.getByRole("button", { name: "Replace overlay URL" }).click();

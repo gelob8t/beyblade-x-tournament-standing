@@ -66,6 +66,7 @@ const labels = {
   streamSettingsReady: ["The browser source is ready.", "Handa na ang browser source."],
   streamSettingsDisabled: ["Overlay disabled. Its previous URL no longer works.", "Na-disable ang overlay. Hindi na gumagana ang dating URL nito."],
   streamSettingsFailed: ["Could not update the stream overlay.", "Hindi ma-update ang overlay ng stream."],
+  streamSettingsCopyManually: ["Copy the browser source URL manually.", "Kopyahin nang manu-mano ang URL ng browser source."],
   streamSettingsCopied: ["Browser source URL copied.", "Nakopya ang URL ng browser source."],
   publicEventCopyLink: ["Copy registration link", "Kopyahin ang link ng pagpaparehistro"],
   publicEventCopyLinkFor: ["Copy registration link for {value}", "Kopyahin ang link ng pagpaparehistro para sa {value}"],
