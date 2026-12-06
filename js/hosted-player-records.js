@@ -1,3 +1,4 @@
+import { normalizeEventSearch } from "./event-search.js";
 import { auth, db, collection, doc, getDocs, limit, orderBy, query, serverTimestamp, startAfter } from "./firebase.js";
 import { currentLanguage, localizedText } from "./language.js";
 import { FORMATS, hostedPlayerRecords } from "./tournament.js";
@@ -70,7 +71,7 @@ export function openHostedPlayerRecords(modal) {
   const clear = body.querySelector("[data-clear-records]");
   const noMatches = body.querySelector("[data-no-record-matches]");
   function filterRecords() {
-    const name = search.value.trim().toLowerCase();
+    const name = normalizeEventSearch(search.value.trim());
     const format = formatFilter.value;
     let visibleRecords = 0;
     for (const card of rows.children) {
@@ -116,7 +117,7 @@ export function openHostedPlayerRecords(modal) {
         const title = document.createElement("h3");
         title.textContent = name;
         card.dataset.format = format;
-        card.dataset.eventName = title.textContent.toLowerCase();
+        card.dataset.eventName = normalizeEventSearch(title.textContent);
         const details = document.createElement("p");
         details.className = "muted";
         details.textContent = `${FORMATS[format] ?? format} · ${t("hostRecordsWins", wins)} · ${t("hostRecordsLosses", losses)}`;

@@ -861,7 +861,7 @@ try {
         await titlesOnly.uncheck();
         assert.equal(await modal.getByRole("article").count(), 21);
         const recordSearch = modal.getByRole("searchbox", { name: "Search loaded tournaments by name" });
-        await recordSearch.fill("  EVENT 20  ");
+        await recordSearch.fill("  ÉVENT 20  ");
         await modal.getByText("1 matching loaded record.", { exact: true }).waitFor();
         assert.equal(await modal.getByRole("article").count(), 1);
         await modal.getByRole("heading", { name: "Previous event 20", exact: true }).waitFor();
