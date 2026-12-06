@@ -1019,6 +1019,10 @@ try {
         await modal.getByText("Characters remaining: 479", { exact: true }).waitFor();
         await sendChat.click();
         await modal.getByText("Check in at the desk.", { exact: true }).waitFor();
+        const messageTime = modal.getByRole("article").filter({ hasText: "Check in at the desk." }).locator("time");
+        assert.equal(await messageTime.getAttribute("datetime"), "1970-01-01T00:00:00.000Z");
+        assert.equal(await messageTime.getAttribute("title"), await page.evaluate(() =>
+          new Intl.DateTimeFormat(undefined, { dateStyle: "long", timeStyle: "long" }).format(new Date(0))));
         await modal.getByText("Characters remaining: 500", { exact: true }).waitFor();
         assert.equal(await sendChat.isDisabled(), true);
         await page.evaluate(() => {
