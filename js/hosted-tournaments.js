@@ -1910,9 +1910,9 @@ function openTournamentAnalytics(owner, event, modal) {
         <h3>${t("analyticsRounds")}</h3>
         <div class="table-wrap host-table-scroll" tabindex="0" role="region" aria-label="${t("analyticsRoundTotals")}">
           <table class="host-table"><thead><tr><th scope="col">${t("analyticsRound")}</th><th scope="col">${t("analyticsSchedule")}</th>
-            <th scope="col">${t("analyticsByes")}</th><th scope="col">${t("analyticsLogged")}</th><th scope="col">${t("analyticsPoints")}</th></tr></thead>
+            <th scope="col">${t("analyticsByes")}</th><th scope="col">${t("analyticsRoundLogCoverage")}</th><th scope="col">${t("analyticsLogged")}</th><th scope="col">${t("analyticsPoints")}</th></tr></thead>
             <tbody>${stages.map((stage) => `<tr><th scope="row">${esc(stage.lane)} · Round ${stage.round}</th>
-              <td>${stage.played} / ${stage.scheduled}</td><td>${stage.byes}</td><td>${stage.logged ? stage.games : "—"}</td><td>${stage.points}</td></tr>`).join("")}</tbody>
+              <td>${stage.played} / ${stage.scheduled}</td><td>${stage.byes}</td><td>${stage.played ? `${stage.logged} / ${stage.played}` : "—"}</td><td>${stage.logged ? stage.games : "—"}</td><td>${stage.points}</td></tr>`).join("")}</tbody>
           </table>
         </div>
       </section>
