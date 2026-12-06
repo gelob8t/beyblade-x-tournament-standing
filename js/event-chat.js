@@ -13,6 +13,8 @@ export function openEventChat(modal, code, name, host = false) {
   body.className = "entry-form";
   body.lang = currentLanguage();
   const dateLocale = body.lang === "fil" ? "fil-PH" : undefined;
+  const shortTime = new Intl.DateTimeFormat(dateLocale, { dateStyle: "short", timeStyle: "short" });
+  const fullTime = new Intl.DateTimeFormat(dateLocale, { dateStyle: "long", timeStyle: "long" });
   body.innerHTML = `
     ${host ? `<form class="entry-form" data-settings>
       <label class="field"><span>${localizedText("chatMode")}</span><select name="mode" disabled>
@@ -81,13 +83,19 @@ export function openEventChat(modal, code, name, host = false) {
       card.dataset.messageId = row.id;
       const author = document.createElement("strong");
       author.textContent = message.host ? localizedText("chatOrganizer") : message.author;
-      const time = message.createdAt?.toDate();
-      const meta = document.createElement("small");
-      meta.className = "muted";
-      meta.textContent = time?.toLocaleString(dateLocale, { dateStyle: "short", timeStyle: "short" }) ?? "";
+      card.append(author);
+      const date = message.createdAt?.toDate?.();
+      if (date instanceof Date && Number.isFinite(date.getTime())) {
+        const time = document.createElement("time");
+        time.className = "muted";
+        time.dateTime = date.toISOString();
+        time.textContent = shortTime.format(date);
+        time.title = fullTime.format(date);
+        card.append(time);
+      }
       const text = document.createElement("p");
       text.textContent = message.text;
-      card.append(author, meta, text);
+      card.append(text);
       if (host) {
         const remove = document.createElement("button");
         remove.type = "button";
