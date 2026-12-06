@@ -1408,12 +1408,18 @@ function openStreamSettings(owner, event, modal) {
     if (current && window.confirm(t("streamSettingsRotateConfirm"))) void save(false, true);
   };
   copy.onclick = async () => {
+    const url = link.value;
+    const isCurrent = () => copy.isConnected && !copy.hidden && link.value === url;
     try {
-      await navigator.clipboard.writeText(link.value);
-      status.textContent = t("streamSettingsCopied");
+      await navigator.clipboard.writeText(url);
+      if (isCurrent()) status.textContent = t("streamSettingsCopied");
     } catch {
-      link.focus();
-      link.select();
+      if (!isCurrent()) return;
+      status.textContent = t("streamSettingsCopyManually");
+      if (document.activeElement === copy) {
+        link.focus();
+        link.select();
+      }
     }
   };
   showSettings();
