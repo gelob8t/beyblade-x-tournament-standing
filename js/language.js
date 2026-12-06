@@ -170,6 +170,7 @@ const labels = {
   analyticsPlayed: ["Matches played", "Mga laban na nilaro"],
   analyticsByes: ["Byes", "Mga bye"],
   analyticsScored: ["Points scored", "Mga puntos na nakuha"],
+  analyticsRoundLogCoverage: ["Played matches with logs", "Mga nilarong laban na may log"],
   analyticsLogged: ["Games logged", "Mga naitalang game"],
   analyticsAverage: ["Games per logged match", "Mga game bawat naitalang laban"],
   analyticsFinishes: ["Finish breakdown", "Bilang ayon sa uri ng finish"],
