@@ -1891,6 +1891,7 @@ function openTournamentAnalytics(owner, event, modal) {
     if (!active || auth.currentUser?.uid !== owner) return;
     const report = tournamentAnalytics(event, snapshot.docs.map((row) => row.data()));
     const { summary, stages, stadiums, started, completed, duration } = report;
+    const trackedStadiumMatches = stadiums.reduce((total, [, matches]) => total + matches, 0);
     const games = summary.logged ? summary.games : "—";
     const average = summary.logged ? (summary.games / summary.logged).toFixed(1) : "—";
     body.innerHTML = `
@@ -1926,6 +1927,7 @@ function openTournamentAnalytics(owner, event, modal) {
       </section>
       <section class="panel">
         <h3>${t("analyticsUsage")}</h3>
+        <p class="muted">${t("analyticsStadiumCoverage", trackedStadiumMatches).replace("{played}", summary.played)}</p>
         ${stadiums.length ? `<dl class="tournament-metrics">${stadiums.map(([number, matches]) =>
           metric(`Stadium ${number}`, t(matches === 1 ? "analyticsMatch" : "analyticsMatches", matches))).join("")}</dl>`
           : '<p class="muted">${t("analyticsNoStadium")}</p>'}
