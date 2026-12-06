@@ -92,7 +92,7 @@ export const passCheckInFields = `
     <p class="muted" role="status"></p>
     <form class="entry-form">
       <label class="field"><span data-i18n="playerCheckInCode">Check-in code</span>
-        <input name="pass" maxlength="${QR_PREFIX.length + 16}" required autocomplete="off" autocapitalize="characters" spellcheck="false">
+        <input name="pass" maxlength="128" required autocomplete="off" autocapitalize="characters" spellcheck="false">
       </label>
       <p class="muted small" data-i18n="checkInScannerPaste">Enter the check-in code or paste the text from a QR scanner.</p>
       <div class="form-actions"><button class="btn btn-primary" data-i18n="checkInSubmit">Check in</button></div>

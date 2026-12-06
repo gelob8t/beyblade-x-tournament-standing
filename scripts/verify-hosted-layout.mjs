@@ -1305,7 +1305,10 @@ try {
         await modal.getByText("Ilagay ang 16-character na check-in code.", { exact: true }).waitFor();
         assert.equal(await staffField.evaluate((field) => document.activeElement === field), true);
         assert.equal(await staffField.evaluate((field) => field.selectionEnd - field.selectionStart), 3);
-        await staffField.fill(`BBX-CHECK-IN:${passCode}`);
+        await staffField.fill("");
+        await staffField.focus();
+        await page.keyboard.insertText(`  bbx-check-in:${passCode.toLowerCase()}  `);
+        assert.equal(await staffField.inputValue(), `  bbx-check-in:${passCode.toLowerCase()}  `);
         await page.evaluate(() => { window.pauseCheckInTransaction = true; });
         await staffSubmit.click();
         await page.waitForFunction(() => typeof window.resumeCheckInTransaction === "function");
