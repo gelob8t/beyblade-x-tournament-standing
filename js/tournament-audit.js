@@ -120,10 +120,16 @@ export function openTournamentAudit(modal, owner, eventId) {
         title.textContent = t(Object.hasOwn(labels, action) ? labels[action] : "auditUpdated");
         const details = document.createElement("p");
         details.className = "muted";
-        details.textContent = [
-          date?.toLocaleString(language === "fil" ? "fil-PH" : undefined, { dateStyle: "medium", timeStyle: "short" }),
-          match == null ? "" : t("auditMatch", match), stadium == null ? "" : t("auditStadium", stadium),
-        ].filter(Boolean).join(" · ");
+        const matchDetails = [match == null ? "" : t("auditMatch", match),
+          stadium == null ? "" : t("auditStadium", stadium)].filter(Boolean).join(" · ");
+        if (date && Number.isFinite(date.getTime())) {
+          const timestamp = document.createElement("time");
+          timestamp.dateTime = date.toISOString();
+          timestamp.textContent = date.toLocaleString(language === "fil" ? "fil-PH" : undefined,
+            { dateStyle: "medium", timeStyle: "long" });
+          details.append(timestamp);
+        }
+        if (matchDetails) details.append(details.childElementCount ? " · " + matchDetails : matchDetails);
         card.append(title, details);
         entries.append(card);
       }
