@@ -1772,6 +1772,9 @@ try {
       await showFullQueue.waitFor();
       const waitingMatches = board.locator(".venue-waiting li");
       assert.equal(await waitingMatches.count(), 8);
+      const firstWaitingNumber = queue(busyVenue)[0].id + 1;
+      const matchNumberLabel = venueFilipino ? "Laban" : "Match";
+      assert.ok((await waitingMatches.first().innerText()).includes(`${matchNumberLabel} ${firstWaitingNumber} ·`));
       await board.getByRole("heading", { name: `${waitingTitle} (${queue(busyVenue).length})`, exact: true }).waitFor();
       await showFullQueue.click();
       assert.equal(await waitingMatches.count(), queue(busyVenue).length);

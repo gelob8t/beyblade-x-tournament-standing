@@ -468,6 +468,7 @@ const labels = {
   venueDisplay: ["Venue display", "Display sa venue"],
   venueDisplayTitle: ["Venue display · Beyblade X Journey", "Display sa venue · Beyblade X Journey"],
   venueChampion: ["Champion", "Kampiyon"],
+  venueMatchNumber: ["Match {value}", "Laban {value}"],
   venueCalledCount: ["Called to play ({value})", "Tinawag na para maglaro ({value})"],
   venueStadium: ["Stadium {value}", "Stadium {value}"],
   venueSide: ["{value} side", "Side {value}"],

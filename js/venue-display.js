@@ -16,7 +16,7 @@ export function venueEventId(value) {
 }
 
 function matchDetails(event, match) {
-  return `${escapeHtml(match.lane)} · ${localizedText("venueRound", escapeHtml(match.round))} · ${localizedText("venueTarget", escapeHtml(matchTarget(event, match)))}`;
+  return `${localizedText("venueMatchNumber", match.id + 1)} · ${escapeHtml(match.lane)} · ${localizedText("venueRound", escapeHtml(match.round))} · ${localizedText("venueTarget", escapeHtml(matchTarget(event, match)))}`;
 }
 
 function renderMatches(event, waiting, showFullQueue) {
