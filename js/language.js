@@ -346,6 +346,7 @@ const labels = {
   checkInAssignmentsLoading: ["Loading assignments…", "Nilo-load ang mga nakaatas na check-in…"],
   checkInAssignmentsEmpty: ["No check-in assignments.", "Walang nakaatas na check-in."],
   checkInAssignmentsFailed: ["Could not load check-in assignments.", "Hindi ma-load ang mga nakaatas na check-in."],
+  checkInRefreshAssignments: ["Refresh assignments", "I-refresh ang mga nakaatas na check-in"],
   checkInBackToAssignments: ["Back to check-in assignments", "Bumalik sa mga nakaatas na check-in"],
   checkInDesk: ["Check in · {value}", "Check-in · {value}"],
   checkInWithPass: ["Check in with a pass", "Mag-check in gamit ang pass"],

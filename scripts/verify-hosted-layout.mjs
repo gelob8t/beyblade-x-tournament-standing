@@ -1271,6 +1271,7 @@ try {
         assert.equal(await staffField.evaluate((field) => document.activeElement === field), true);
         assert.equal(await staffField.inputValue(), "");
         await modal.getByRole("button", { name: "Bumalik sa mga nakaatas na check-in" }).click();
+        await modal.getByRole("button", { name: "I-refresh ang mga nakaatas na check-in" }).click();
         await modal.getByRole("button", { name: "Check-in test" }).click();
         await staffField.waitFor();
         await page.evaluate(() => {
