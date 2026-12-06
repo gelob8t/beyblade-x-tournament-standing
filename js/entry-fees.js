@@ -28,6 +28,7 @@ export function openEntryFeeManager(modal, code) {
       <div class="form-actions"><button class="btn btn-primary">${localizedText("hostFeeSave")}</button></div>
     </form>
     <p class="muted" role="status">${localizedText("hostFeeLoading")}</p>
+    <div class="form-actions"><button type="button" class="btn btn-ghost" data-refresh-payments>${localizedText("hostPaymentRefresh")}</button></div>
     <section class="panel" data-payment-summary aria-label="${localizedText("hostPaymentSummary")}" hidden>
       <h3>${localizedText("hostPaymentSummary")}</h3>
       <p data-confirmed-count></p>
@@ -60,6 +61,7 @@ export function openEntryFeeManager(modal, code) {
   const clear = body.querySelector("[data-payment-clear]");
   const results = body.querySelector("[data-payment-results]");
   const empty = body.querySelector("[data-payment-empty]");
+  const refresh = body.querySelector("[data-refresh-payments]");
   const summary = body.querySelector("[data-payment-summary]");
   const totalsList = summary.querySelector("[data-payment-totals]");
   const isConfirmed = (receipt) => Boolean(receipt?.paidAt && !receipt.voidedAt);
@@ -91,18 +93,19 @@ export function openEntryFeeManager(modal, code) {
     applyPaymentFilter();
   };
   async function save(work, success) {
-    if (busy) return;
+    if (busy || refresh.disabled) return;
     if (!navigator.onLine) { status.textContent = localizedText("hostFeeConnect"); return; }
-    busy = true;
+    busy = refresh.disabled = true;
     status.textContent = localizedText("hostFeeSaving");
     try {
       await work();
       await load(success);
     } catch (error) { status.textContent = error.message || localizedText("hostFeeSaveFailed"); }
-    finally { busy = false; }
+    finally { busy = refresh.disabled = false; }
   }
 
-  async function load(message = "") {
+  async function load(message = "", keepDraft = false) {
+    refresh.disabled = true;
     try {
       const parent = eventRef(code);
       const [event, fee, roster, receipts] = await Promise.all([
@@ -129,10 +132,12 @@ export function openEntryFeeManager(modal, code) {
       summary.querySelector("[data-removed-note]").hidden = !confirmed.some(([id]) => !rosterIds.has(id));
       summary.querySelector("[data-cached-note]").hidden =
         !(fee.metadata?.fromCache || roster.metadata?.fromCache || receipts.metadata?.fromCache);
+      if (!keepDraft || summary.hidden) {
+        form.elements.amount.value = settings.amount / 100;
+        form.elements.currency.value = settings.currency;
+      }
       summary.hidden = false;
       form.hidden = !event.data()?.open;
-      form.elements.amount.value = settings.amount / 100;
-      form.elements.currency.value = settings.currency;
       status.textContent = message || (settings.amount ? localizedText("hostFeePerPlayer", money(settings)) : localizedText("playerNoEntryFee"));
       payments.replaceChildren(...roster.docs.map((row) => {
         const receipt = recorded.get(row.id);
@@ -194,6 +199,7 @@ export function openEntryFeeManager(modal, code) {
       filter.closest("label").hidden = search.closest("label").hidden = !roster.docs.length;
       applyPaymentFilter();
     } catch { status.textContent = localizedText("hostFeeLoadFailed"); }
+    finally { refresh.disabled = busy; }
   }
 
   form.onsubmit = (e) => {
@@ -201,6 +207,10 @@ export function openEntryFeeManager(modal, code) {
     const amount = Math.round(form.elements.amount.valueAsNumber * 100);
     const currency = form.elements.currency.value;
     void save(() => setDoc(feeRef(code), { amount, currency }), localizedText("hostFeeSaved"));
+  };
+  refresh.onclick = () => {
+    status.textContent = localizedText("hostFeeLoading");
+    void load("", true);
   };
   modal.open(localizedText("hostEntryFees"), body, () => { active = false; });
   void load();

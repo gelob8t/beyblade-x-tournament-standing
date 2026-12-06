@@ -394,6 +394,7 @@ const labels = {
   hostFeeCurrency: ["Currency", "Pera"],
   hostFeeSave: ["Save entry fee", "I-save ang bayad sa pagsali"],
   hostFeeLoading: ["Loading entry fees…", "Nilo-load ang mga bayad sa pagsali…"],
+  hostPaymentRefresh: ["Refresh payments", "I-refresh ang mga bayad"],
   hostPaymentSummary: ["Payment summary", "Buod ng mga bayad"],
   hostPaymentFormerPlayers: ["Recorded totals include confirmed receipts for players removed from the roster.", "Kasama sa kabuuan ang mga kumpirmadong bayad ng mga player na inalis sa roster."],
   hostPaymentCached: ["Showing payment data saved on this device.", "Ipinapakita ang tala ng mga bayad na naka-save sa device na ito."],
