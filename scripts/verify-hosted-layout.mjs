@@ -809,6 +809,8 @@ try {
         const report = rows.find((row) => row[0] === "Tournament");
         assert.equal(report[8], "3");
         assert.equal(report[9], "7");
+        assert.equal(rows[0].at(-1), "Tournament duration (seconds)");
+        assert.equal(report.at(-1), "");
         assert.ok(rows.some((row) => row[0] === "Round" && row[1] === "Top Cut" && row[2] === "2"));
         assert.ok(rows.some((row) => row[0] === "Stadium" && row[3] === "1"));
         for (const name of names) assert.ok(!csv.includes(name));

@@ -27,6 +27,7 @@ test("analytics separate byes, pending matches, and game log coverage across rou
   assert.deepEqual(report.stages.map(({ lane, round, played }) => [lane, round, played]),
     [["Swiss", 1, 1], ["Swiss", 2, 1], ["Top Cut", 1, 0]]);
   assert.equal(report.duration, 120_000);
+  assert.match(tournamentAnalyticsCsv(report).split("\r\n")[1], /,120$/);
 });
 
 test("older or in-progress events leave overall duration unavailable", () => {
@@ -42,8 +43,9 @@ test("analytics CSV exports numeric totals and omits unrecognized lane text", ()
   ] }, []);
   const [header, tournament, round, stadium] = tournamentAnalyticsCsv(report).trimEnd().split("\r\n")
     .map((row) => row.split(","));
-  assert.equal(header.length, 14);
-  assert.deepEqual(tournament, ["Tournament", "", "", "", "1", "1", "0", "4", "0", "", "", "", "", ""]);
+  assert.equal(header.length, 15);
+  assert.equal(header.at(-1), "Tournament duration (seconds)");
+  assert.deepEqual(tournament, ["Tournament", "", "", "", "1", "1", "0", "4", "0", "", "", "", "", "", ""]);
   assert.deepEqual(round.slice(0, 5), ["Round", "Other", "1", "", "1"]);
   assert.deepEqual(stadium.slice(0, 7), ["Stadium", "", "", "2", "", "1", ""]);
   assert.equal(stadium.length, header.length);
