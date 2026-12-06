@@ -1499,6 +1499,10 @@ try {
           await modal.getByText("Nasa waitlist ka na para sa Check-in test.", { exact: true }).waitFor();
           await page.evaluate(() => window.openTestWaitlists());
           await modal.getByText("Nasa waitlist ka", { exact: true }).waitFor();
+          page.once("dialog", async (dialog) => {
+            assert.equal(dialog.message(), "Umalis sa waitlist para sa Check-in test?");
+            await dialog.accept();
+          });
           await modal.getByRole("button", { name: "Umalis sa waitlist para sa Check-in test" }).click();
           await modal.getByText("Wala kang entry sa waitlist o bunutan.", { exact: true }).waitFor();
           await page.evaluate(async () => {
@@ -1518,7 +1522,15 @@ try {
         await modal.getByText("Waitlisted", { exact: true }).waitFor();
         await modal.getByRole("button", { name: "Refresh waitlist status" }).click();
         await modal.getByText("Waitlisted", { exact: true }).waitFor();
-        await modal.getByRole("button", { name: "Leave waitlist" }).click();
+        const leave = modal.getByRole("button", { name: "Leave waitlist" });
+        page.once("dialog", async (dialog) => {
+          assert.equal(dialog.message(), "Leave the waitlist for Check-in test?");
+          await dialog.dismiss();
+        });
+        await leave.click();
+        await modal.getByText("Waitlisted", { exact: true }).waitFor();
+        page.once("dialog", (dialog) => dialog.accept());
+        await leave.click();
         await modal.getByText("You have no waitlist or ballot entries.").waitFor();
         await joinWaitlist();
         await page.evaluate(() => {
