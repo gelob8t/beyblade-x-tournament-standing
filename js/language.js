@@ -179,6 +179,7 @@ const labels = {
   analyticsRound: ["Round", "Round"],
   analyticsSchedule: ["Played / scheduled", "Nilaro / nakaiskedyul"],
   analyticsPoints: ["Points", "Mga puntos"],
+  analyticsStadiumCoverage: ["Stadiums recorded for {value} of {played} played matches.", "May naitalang stadium para sa {value} sa {played} na nilarong laban."],
   analyticsUsage: ["Stadium usage", "Paggamit ng stadium"],
   analyticsNoStadium: ["No completed stadium assignments recorded yet.", "Wala pang naitalang natapos na laban sa stadium."],
   analyticsFailed: ["Could not load tournament analytics.", "Hindi ma-load ang estadistika ng torneo."],

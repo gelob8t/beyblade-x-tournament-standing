@@ -801,6 +801,7 @@ try {
       await modal.getByRole("heading", { name: "Event summary" }).waitFor();
       await modal.getByRole("heading", { name: "Finish breakdown" }).waitFor();
       await modal.getByRole("heading", { name: "Stadium usage" }).waitFor();
+      await modal.getByText(/^Stadiums recorded for [1-9]\d* of [1-9]\d* played matches\.$/).waitFor();
       await modal.getByRole("region", { name: "Round totals" }).getByRole("rowheader", { name: "Top Cut · Round 2" }).waitFor();
       assert.match(await modal.innerText(), /Game logs cover 3 of \d+ played matches\./);
       assert.match(await modal.innerText(), /Games logged\n7/);
