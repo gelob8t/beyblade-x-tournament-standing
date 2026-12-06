@@ -30,6 +30,7 @@ export function openPublicEvents(modal, onJoin) {
     </label>
     <label class="field field--check"><input type="checkbox" data-hide-paused><span>${localizedText("publicEventsHidePaused")}</span></label>
     <div class="form-actions"><button type="button" class="btn btn-ghost btn-sm" data-clear-filters hidden>${localizedText("publicEventsClearFilters")}</button></div>
+    <div class="form-actions"><button type="button" class="btn btn-ghost btn-sm" data-refresh-events>${localizedText("publicEventsRefresh")}</button></div>
     <p class="muted" role="status"></p>
     <div class="card-list" data-events></div>
     <button type="button" class="btn btn-ghost" data-more>${localizedText("loadMoreEvents")}</button>`;
@@ -43,6 +44,7 @@ export function openPublicEvents(modal, onJoin) {
   const status = body.querySelector("[role=status]");
   const list = body.querySelector("[data-events]");
   const more = body.querySelector("[data-more]");
+  const refresh = body.querySelector("[data-refresh-events]");
   const events = new Map();
   let next;
   let fromDate = "";
@@ -169,6 +171,7 @@ export function openPublicEvents(modal, onJoin) {
       : localizedText(matches.length === 1 ? "publicEventsOneResult" : "publicEventsResultCount", matches.length);
     more.hidden = !loading && !loadError && !next;
     more.disabled = loading;
+    refresh.disabled = loading || Boolean(reversedDates);
     more.textContent = localizedText(loadError ? "retryEvents" : "loadMoreEvents");
   }
 
@@ -201,6 +204,9 @@ export function openPublicEvents(modal, onJoin) {
     if (start === fromDate && end === throughDate) return;
     fromDate = start;
     throughDate = end;
+    restart();
+  }
+  function restart() {
     queryVersion++;
     events.clear();
     next = undefined;
@@ -225,6 +231,7 @@ export function openPublicEvents(modal, onJoin) {
     else draw();
   };
   more.onclick = load;
+  refresh.onclick = restart;
   modal.open(localizedText("findEvents"), body, () => { active = false; });
   void load();
 }
