@@ -329,6 +329,7 @@ export function openCheckInAssignments(modal) {
     <div class="form-actions"><button type="button" class="btn btn-ghost">${localizedText("checkInRefreshAssignments")}</button></div>`;
   const status = body.querySelector("[role=status]");
   const list = body.querySelector("[data-assignments]");
+  const collator = new Intl.Collator(body.lang === "fil" ? "fil-PH" : undefined, { numeric: true, sensitivity: "base" });
   const refresh = body.querySelector("button");
   modal.open(localizedText("checkInAssignments"), body, () => { active = false; });
   const isCurrent = () => active && auth.currentUser?.uid === uid;
@@ -341,6 +342,7 @@ export function openCheckInAssignments(modal) {
       const assignments = await listMyCheckInAssignments();
       if (!isCurrent()) return;
       status.textContent = assignments.length ? "" : localizedText("checkInAssignmentsEmpty");
+      assignments.sort((a, b) => collator.compare(a.name, b.name) || a.code.localeCompare(b.code));
       for (const { name, code } of assignments) {
         const button = document.createElement("button");
         button.type = "button";

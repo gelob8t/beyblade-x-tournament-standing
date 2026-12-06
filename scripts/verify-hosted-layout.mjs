@@ -241,7 +241,8 @@ const firebase = `
     ? { docs: [...paymentReceipts].map(([id, value]) => ({ id, data: () => value })) }
     : source?.staffInboxFor
     ? { docs: staffInbox.has(source.staffInboxFor)
-        ? [{ id: checkInCode, data: () => staffInbox.get(source.staffInboxFor) }] : [] }
+        ? [{ id: checkInCode, data: () => staffInbox.get(source.staffInboxFor) },
+          { id: "BCDEFGHJKLMN", data: () => ({ eventName: "Arena test" }) }] : [] }
     : source?.recordsFor
     ? { docs: recordDocs(source) }
     : source === "gameLogs"
@@ -1291,6 +1292,9 @@ try {
           window.switchTestAccount("judge-account");
         });
         await page.getByRole("button", { name: "Mga nakaatas sa akin na check-in" }).click();
+        const assignmentButtons = modal.locator("[data-assignments]").getByRole("button");
+        await assignmentButtons.first().waitFor();
+        assert.deepEqual(await assignmentButtons.allTextContents(), ["Arena test", "Check-in test"]);
         await modal.getByRole("button", { name: "Check-in test" }).click();
         await modal.getByRole("button", { name: "I-scan ang QR pass" }).click();
         await modal.getByText("Na-check in na si Casey.", { exact: true }).waitFor();
