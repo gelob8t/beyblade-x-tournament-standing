@@ -1,3 +1,4 @@
+import { normalizeEventSearch } from "./event-search.js";
 import { currentLanguage, localizedText, setLocalizedText } from "./language.js";
 import {
   auth, db, collection, doc, getDoc, getDocs, onSnapshot, orderBy, query, runTransaction, serverTimestamp,
@@ -827,10 +828,10 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
   const noRosterResults = main.querySelector("[data-roster-no-results]");
 
   function filterRoster() {
-    const name = rosterSearch.value.trim().toLowerCase();
+    const name = normalizeEventSearch(rosterSearch.value.trim());
     let visible = 0;
     for (const row of roster.children) {
-      const matchesName = row.dataset.rosterName.toLowerCase().includes(name);
+      const matchesName = normalizeEventSearch(row.dataset.rosterName).includes(name);
       const matchesStatus = !attendance.value || row.dataset.attendance === attendance.value;
       row.hidden = !matchesName || !matchesStatus;
       if (!row.hidden) visible++;
