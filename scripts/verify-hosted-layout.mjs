@@ -1518,7 +1518,15 @@ try {
         await modal.getByText("Waitlisted", { exact: true }).waitFor();
         await modal.getByRole("button", { name: "Refresh waitlist status" }).click();
         await modal.getByText("Waitlisted", { exact: true }).waitFor();
-        await modal.getByRole("button", { name: "Leave waitlist" }).click();
+        const leave = modal.getByRole("button", { name: "Leave waitlist" });
+        page.once("dialog", async (dialog) => {
+          assert.equal(dialog.message(), "Leave the waitlist for Check-in test?");
+          await dialog.dismiss();
+        });
+        await leave.click();
+        await modal.getByText("Waitlisted", { exact: true }).waitFor();
+        page.once("dialog", (dialog) => dialog.accept());
+        await leave.click();
         await modal.getByText("You have no waitlist or ballot entries.").waitFor();
         await joinWaitlist();
         await page.evaluate(() => {

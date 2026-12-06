@@ -643,10 +643,14 @@ export function openMyWaitlists(modal) {
       const buttons = results.querySelectorAll("[data-leave-waitlist]");
       for (const button of buttons) {
         button.onclick = async () => {
+          if (!isCurrent()) return;
+          const { code, name, ballotPhase } = entries[Number(button.dataset.leaveWaitlist)];
+          const confirmKey = ballotPhase === "collecting" ? "confirmWithdrawBallot" : "confirmLeaveWaitlist";
+          if (!window.confirm(localizedText(confirmKey, name))) return;
           refresh.disabled = true;
           buttons.forEach((action) => { action.disabled = true; });
           try {
-            await leaveWaitlist(entries[Number(button.dataset.leaveWaitlist)].code);
+            await leaveWaitlist(code);
             if (isCurrent()) await load();
           } catch (error) {
             if (!isCurrent()) return;

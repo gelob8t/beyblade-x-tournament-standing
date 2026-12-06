@@ -309,6 +309,8 @@ const labels = {
   ballotReserve: ["Ballot reserve", "Reserba sa bunutan"],
   waitlisted: ["Waitlisted", "Nasa waitlist ka"],
   withdrawBallot: ["Withdraw ballot entry", "Bawiin ang entry sa bunutan"],
+  confirmWithdrawBallot: ["Withdraw your ballot entry for {value}?", "Bawiin ang entry mo sa bunutan para sa {value}?"],
+  confirmLeaveWaitlist: ["Leave the waitlist for {value}?", "Umalis sa waitlist para sa {value}?"],
   withdrawBallotFor: ["Withdraw ballot entry for {value}", "Bawiin ang entry sa bunutan para sa {value}"],
   leaveWaitlist: ["Leave waitlist", "Umalis sa waitlist"],
   leaveWaitlistFor: ["Leave waitlist for {value}", "Umalis sa waitlist para sa {value}"],
