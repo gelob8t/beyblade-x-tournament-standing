@@ -8,7 +8,11 @@ export function mountStreamOverlay(root, token, locale = "en") {
   document.documentElement.lang = locale;
   document.title = label("streamOverlayTitle");
   root.setAttribute("aria-label", label("streamScoreboard"));
-  const clear = () => { root.hidden = true; };
+  const fields = root.querySelectorAll("[data-stadium], [data-b-name], [data-x-name], [data-b-score], [data-x-score]");
+  const clear = () => {
+    root.hidden = true;
+    for (const field of fields) field.textContent = "";
+  };
   onSnapshot(doc(db, "streamOverlays", token), { includeMetadataChanges: true }, (snapshot) => {
     const data = snapshot.data();
     if (snapshot.metadata.fromCache || !data || data.state === "idle") {
