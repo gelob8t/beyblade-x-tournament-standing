@@ -317,12 +317,16 @@ export function openCheckInStaff(modal, event, getFriendCards) {
 }
 
 export function openCheckInAssignments(modal) {
+  const uid = auth.currentUser?.uid;
+  if (!uid) return;
+  let active = true;
   const body = document.createElement("div");
   body.className = "entry-form";
   body.lang = currentLanguage();
   body.textContent = localizedText("checkInAssignmentsLoading");
-  modal.open(localizedText("checkInAssignments"), body);
+  modal.open(localizedText("checkInAssignments"), body, () => { active = false; });
   listMyCheckInAssignments().then((assignments) => {
+    if (!active || auth.currentUser?.uid !== uid) return;
     body.replaceChildren();
     if (!assignments.length) body.textContent = localizedText("checkInAssignmentsEmpty");
     for (const { name, code } of assignments) {
@@ -331,8 +335,16 @@ export function openCheckInAssignments(modal) {
       button.className = "btn btn-ghost";
       button.textContent = name;
       button.onclick = () => {
+        if (!active || auth.currentUser?.uid !== uid) return;
         const desk = document.createElement("div");
+        desk.className = "entry-form";
         desk.innerHTML = passCheckInFields;
+        const back = document.createElement("button");
+        back.type = "button";
+        back.className = "btn btn-ghost";
+        back.textContent = localizedText("checkInBackToAssignments");
+        back.onclick = () => openCheckInAssignments(modal);
+        desk.append(back);
         const stop = mountPassCheckIn(desk, code, staffCheckInWithPass);
         modal.open(localizedText("checkInDesk", name), desk, stop);
       };
