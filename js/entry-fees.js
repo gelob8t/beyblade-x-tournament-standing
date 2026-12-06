@@ -1,3 +1,4 @@
+import { normalizeEventSearch } from "./event-search.js";
 import { currentLanguage, localizedText } from "./language.js";
 import { auth, collection, db, doc, getDoc, getDocFromServer, getDocs, runTransaction, serverTimestamp, setDoc } from "./firebase.js";
 
@@ -69,7 +70,7 @@ export function openEntryFeeManager(modal, code) {
   let busy = false;
 
   function applyPaymentFilter() {
-    const name = search.value.trim().toLowerCase();
+    const name = normalizeEventSearch(search.value.trim());
     let visible = 0;
     for (const card of payments.children) {
       const matchesStatus = filter.value === "voided" ? card.dataset.voided === "true"
@@ -150,7 +151,7 @@ export function openEntryFeeManager(modal, code) {
         info.className = "card-main";
         const heading = document.createElement("h3");
         heading.textContent = row.data().name;
-        card.dataset.playerName = heading.textContent.toLowerCase();
+        card.dataset.playerName = normalizeEventSearch(heading.textContent);
         const text = document.createElement("p");
         text.className = "muted";
         text.textContent = paid ? localizedText("hostPaymentRecorded", money(receipt))
