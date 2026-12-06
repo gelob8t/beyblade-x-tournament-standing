@@ -854,6 +854,10 @@ try {
         await modal.getByText("1 matching loaded record.", { exact: true }).waitFor();
         assert.equal(await modal.getByRole("article").count(), 1);
         await modal.getByRole("heading", { name: "Previous event 20", exact: true }).waitFor();
+        const recordFormat = modal.locator("[data-record-format] select");
+        await recordFormat.selectOption("double");
+        await modal.getByText("No loaded tournament records match.", { exact: true }).waitFor();
+        await recordFormat.selectOption("");
         await recordSearch.fill("missing event");
         await modal.getByText("No loaded tournament records match.").waitFor();
         await titlesOnly.check();

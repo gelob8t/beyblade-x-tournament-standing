@@ -40,6 +40,12 @@ export function openHostedPlayerRecords(modal) {
     <label class="field" data-record-search hidden>
       <span>${t("hostRecordsSearch")}</span><input type="search">
     </label>
+    <label class="field" data-record-format hidden>
+      <span>${t("publicEventsFormat")}</span><select>
+        <option value="">${t("publicEventsAllFormats")}</option>
+        ${Object.entries(FORMATS).map(([key, label]) => `<option value="${key}">${label}</option>`).join("")}
+      </select>
+    </label>
     <label class="field field--check" data-title-filter hidden>
       <input type="checkbox"><span>${t("hostRecordsTitlesOnly")}</span>
     </label>
@@ -59,25 +65,29 @@ export function openHostedPlayerRecords(modal) {
   const titlesOnly = filterLabel.querySelector("input");
   const searchLabel = body.querySelector("[data-record-search]");
   const search = searchLabel.querySelector("input");
+  const formatLabel = body.querySelector("[data-record-format]");
+  const formatFilter = formatLabel.querySelector("select");
   const clear = body.querySelector("[data-clear-records]");
   const noMatches = body.querySelector("[data-no-record-matches]");
   function filterRecords() {
     const name = search.value.trim().toLowerCase();
+    const format = formatFilter.value;
     let visibleRecords = 0;
     for (const card of rows.children) {
       card.hidden = !card.dataset.eventName.includes(name)
+        || (Boolean(format) && card.dataset.format !== format)
         || (titlesOnly.checked && card.dataset.champion !== "true");
       if (!card.hidden) visibleRecords++;
     }
-    clear.hidden = !search.value && !titlesOnly.checked;
-    noMatches.hidden = !name && !titlesOnly.checked;
+    clear.hidden = !search.value && !format && !titlesOnly.checked;
+    noMatches.hidden = !name && !format && !titlesOnly.checked;
     noMatches.textContent = noMatches.hidden ? "" : visibleRecords
       ? t(visibleRecords === 1 ? "hostRecordsOneMatch" : "hostRecordsMatchCount", visibleRecords)
-      : t(name ? "hostRecordsNoMatches" : "hostRecordsNoLoadedTitles");
+      : t(name || format ? "hostRecordsNoMatches" : "hostRecordsNoLoadedTitles");
   }
-  titlesOnly.onchange = search.oninput = filterRecords;
+  formatFilter.onchange = titlesOnly.onchange = search.oninput = filterRecords;
   clear.querySelector("button").onclick = () => {
-    search.value = "";
+    search.value = formatFilter.value = "";
     titlesOnly.checked = false;
     search.focus();
     filterRecords();
@@ -105,6 +115,7 @@ export function openHostedPlayerRecords(modal) {
         content.className = "card-main";
         const title = document.createElement("h3");
         title.textContent = name;
+        card.dataset.format = format;
         card.dataset.eventName = title.textContent.toLowerCase();
         const details = document.createElement("p");
         details.className = "muted";
@@ -127,7 +138,7 @@ export function openHostedPlayerRecords(modal) {
         }
         rows.append(card);
       }
-      filterLabel.hidden = searchLabel.hidden = !rows.childElementCount;
+      filterLabel.hidden = searchLabel.hidden = formatLabel.hidden = !rows.childElementCount;
       filterRecords();
       const played = totals.wins + totals.losses;
       summary.hidden = !totals.tournaments;
