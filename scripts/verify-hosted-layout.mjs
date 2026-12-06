@@ -1218,7 +1218,7 @@ try {
         const attendanceFilter = page.getByRole("combobox", { name: "Check-in status" });
         await rosterSearch.fill("unknown blader");
         await page.getByText("No players match these filters.").waitFor();
-        await rosterSearch.fill("cAs");
+        await rosterSearch.fill("cÁs");
         await attendanceFilter.selectOption("present");
         await page.getByText(/^Showing 1 of [0-9]+ roster players\.$/).waitFor();
         assert.equal(await row.isChecked(), true);
