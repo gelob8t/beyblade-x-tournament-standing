@@ -1266,15 +1266,6 @@ try {
         }, value);
         await setDeskLanguage("fil");
         await page.evaluate(() => window.switchTestAccount("host", "registration"));
-        await page.evaluate(() => {
-          Object.defineProperty(navigator, "clipboard", { configurable: true, value: {
-            writeText: async () => { throw new Error("Clipboard unavailable"); },
-          } });
-        });
-        await page.getByRole("button", { name: "Kopyahin ang code", exact: true }).click();
-        const inviteCodeField = page.getByRole("textbox", { name: "Code ng imbitasyon", exact: true });
-        assert.equal(await inviteCodeField.evaluate((field) => document.activeElement === field && field.selectionEnd === field.value.length), true);
-        await page.evaluate(() => { delete navigator.clipboard; });
         const filipinoRow = page.getByRole("checkbox", { name: "I-check in si Casey" });
         await filipinoRow.uncheck();
         await page.getByRole("button", { name: "Pamahalaan ang check-in staff" }).click();
@@ -1338,6 +1329,15 @@ try {
           window.enableTestPublicListing();
           window.switchTestAccount("host", "registration");
         });
+        await page.evaluate(() => {
+          Object.defineProperty(navigator, "clipboard", { configurable: true, value: {
+            writeText: async () => { throw new Error("Clipboard unavailable"); },
+          } });
+        });
+        await page.getByRole("button", { name: "Copy code", exact: true }).click();
+        const inviteCodeField = page.getByRole("textbox", { name: "Invite code", exact: true });
+        assert.equal(await inviteCodeField.evaluate((field) => document.activeElement === field && field.selectionEnd === field.value.length), true);
+        await page.evaluate(() => { delete navigator.clipboard; });
         await page.getByRole("button", { name: "Public event listing" }).click();
         await modal.getByText("The event is unlisted.", { exact: true }).waitFor();
         await modal.getByRole("textbox", { name: "Venue" }).fill("Bay Hall, Manila");
