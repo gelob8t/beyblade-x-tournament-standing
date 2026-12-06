@@ -1858,6 +1858,8 @@ try {
         assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), "rgba(0, 0, 0, 0)");
         await page.evaluate(() => window.publishTestOverlay(undefined));
         await overlay.waitFor({ state: "hidden" });
+        assert.deepEqual(await page.locator("main [data-b-name], main [data-x-name], main [data-b-score], main [data-x-score]").allTextContents(),
+          ["", "", "", ""]);
         await page.goto(filipinoOverlayUrl);
         await page.waitForFunction(() => typeof window.publishTestOverlay === "function");
         await page.evaluate((data) => window.publishTestOverlay(data), finalOverlay);
