@@ -31,7 +31,7 @@ export function openEventChat(modal, code, name, host = false) {
     <form class="entry-form" data-composer hidden>
       <label class="field"><span>${localizedText("chatMessage")}</span><textarea name="message" rows="2" maxlength="500" aria-describedby="event-chat-character-count" required></textarea></label>
       <p class="muted small" id="event-chat-character-count"></p>
-      <div class="form-actions"><button class="btn btn-primary" disabled>${localizedText("chatSend")}</button></div>
+      <div class="form-actions"><button class="btn btn-primary" aria-keyshortcuts="Control+Enter Meta+Enter" title="${localizedText("chatSendShortcut")}" disabled>${localizedText("chatSend")}</button></div>
     </form>`;
   const controls = body.querySelector("[data-settings]");
   const status = body.querySelector("[data-chat-status]");
@@ -56,6 +56,11 @@ export function openEventChat(modal, code, name, host = false) {
     characterCount.textContent = localizedText("chatCharactersRemaining", field.maxLength - field.value.length);
   }
   field.addEventListener("input", updateDraft);
+  field.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" || event.isComposing || !(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;
+    event.preventDefault();
+    if (!send.disabled && !composer.hidden) composer.requestSubmit(send);
+  });
   updateDraft();
   let mode;
   let stopMessages;
