@@ -797,7 +797,7 @@ try {
       await modal.getByRole("region", { name: "Round totals" }).getByRole("rowheader", { name: "Top Cut · Round 2" }).waitFor();
       assert.match(await modal.innerText(), /Game logs cover 3 of \d+ played matches\./);
       assert.match(await modal.innerText(), /Games logged\n7/);
-      const roundTotals = modal.getByRole("table").filter({ has: modal.getByRole("columnheader", { name: "Played matches with logs" }) });
+      const roundTotals = modal.getByRole("table").filter({ has: page.getByRole("columnheader", { name: "Played matches with logs" }) });
       await roundTotals.getByRole("columnheader", { name: "Played matches with logs" }).waitFor();
       assert.ok((await roundTotals.locator("tbody tr td:nth-child(4)").allTextContents()).some((value) => /^[1-9]\d* \/ [1-9]\d*$/.test(value)));
       assert.match(await modal.innerText(), /Duration\nUnavailable/);
