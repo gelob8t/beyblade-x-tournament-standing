@@ -295,6 +295,7 @@ const labels = {
   checkInCodeCopied: ["Check-in code copied.", "Nakopya na ang check-in code."],
   checkInCodeSelected: ["Check-in code selected. Copy it to your clipboard.", "Napili na ang check-in code. Kopyahin ito sa clipboard."],
   playerCheckInCode: ["Check-in code", "Code para sa check-in"],
+  playerCheckedInTime: ["Checked in at {value}", "Oras ng check-in: {value}"],
   playerCheckedIn: ["You’re checked in.", "Nakapag-check in ka na."],
   showCheckInPass: ["Show this pass at the check-in desk.", "Ipakita ang pass na ito sa check-in desk."],
   showCheckInCode: ["Show the check-in code at the desk.", "Ipakita ang code para sa check-in sa desk."],

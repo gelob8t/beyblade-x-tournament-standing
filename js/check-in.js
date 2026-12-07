@@ -17,6 +17,7 @@ export function openPlayerCheckInPass(modal, code, eventName) {
   body.lang = currentLanguage();
   body.innerHTML = `
     <p class="muted" data-status role="status">${localizedText("loadingCheckInPass")}</p>
+    <time class="muted small" data-check-in-time hidden></time>
     <img class="check-in-qr" data-qr alt="${localizedText("playerCheckInQr")}" hidden>
     <label class="field" hidden><span>${localizedText("playerCheckInCode")}</span><input data-pass readonly></label>
     <div class="form-actions" data-copy-actions hidden>
@@ -27,6 +28,7 @@ export function openPlayerCheckInPass(modal, code, eventName) {
   const status = body.querySelector("[data-status]");
   const field = body.querySelector("[data-pass]");
   const image = body.querySelector("[data-qr]");
+  const time = body.querySelector("[data-check-in-time]");
   const actions = body.querySelector("[data-copy-actions]");
   const copyStatus = body.querySelector("[data-copy-status]");
   const refresh = body.querySelector("[data-refresh-pass]");
@@ -52,12 +54,22 @@ export function openPlayerCheckInPass(modal, code, eventName) {
     field.value = "";
     field.closest("label").hidden = image.hidden = actions.hidden = copyStatus.hidden = true;
     image.removeAttribute("src");
+    time.hidden = true;
+    time.removeAttribute("datetime");
+    time.textContent = "";
     status.textContent = localizedText("loadingCheckInPass");
     try {
-      const { pass, checkedIn } = await getMyCheckInPass(code, localizedText);
+      const { pass, checkedIn, checkedInAt } = await getMyCheckInPass(code, localizedText);
       if (!isCurrent()) return;
       if (checkedIn) {
         status.textContent = localizedText("playerCheckedIn");
+        const date = checkedInAt?.toDate?.();
+        if (date instanceof Date && Number.isFinite(date.getTime())) {
+          time.dateTime = date.toISOString();
+          time.textContent = localizedText("playerCheckedInTime", date.toLocaleString(
+            body.lang === "fil" ? "fil-PH" : undefined, { dateStyle: "medium", timeStyle: "short" }));
+          time.hidden = false;
+        }
         return;
       }
       field.value = pass;
