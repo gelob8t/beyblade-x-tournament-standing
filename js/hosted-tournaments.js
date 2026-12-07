@@ -997,12 +997,18 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
   const stop = watchRegistrations(code, (players) => {
     const names = [...event.names, ...players.map((player) => player.name)];
     roster.innerHTML = event.names.map((name) => `<li data-roster-name="${esc(name)}">${esc(name)} <span class="muted">${localizedText("manualRosterGuest")}</span></li>`).join("")
-      + players.map((player, i) => `<li class="host-check-in-row" data-roster-name="${esc(player.name)}" data-attendance="${player.checkedInAt ? "present" : "pending"}">
-        <span>${esc(player.name)}</span>
+      + players.map((player, i) => {
+        const date = player.checkedInAt?.toDate?.();
+        const validDate = date instanceof Date && Number.isFinite(date.getTime());
+        const time = validDate ? ` <time class="muted small" datetime="${date.toISOString()}">${esc(localizedText("playerCheckedInTime",
+          date.toLocaleString(currentLanguage() === "fil" ? "fil-PH" : undefined, { dateStyle: "medium", timeStyle: "short" })))}</time>` : "";
+        return `<li class="host-check-in-row" data-roster-name="${esc(player.name)}" data-attendance="${player.checkedInAt ? "present" : "pending"}">
+        <span>${esc(player.name)}${time}</span>
         <label class="field field--check"><input type="checkbox" aria-label="${esc(localizedText("manualRosterAction", player.name))}" data-check-in="${i}" ${player.checkedInAt ? "checked" : ""}>
           <span>${localizedText("manualRosterPresent")}</span></label>
         <button type="button" class="btn btn-ghost btn-sm" data-remove-player="${i}" aria-label="Remove ${esc(player.name)}">Remove</button>
-      </li>`).join("");
+        </li>`;
+      }).join("");
     main.querySelector("[data-check-in-count]").textContent =
       localizedText("manualRosterCount", players.filter(({ checkedInAt }) => checkedInAt).length)
         .replace("{total}", players.length);
