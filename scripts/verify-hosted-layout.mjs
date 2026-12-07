@@ -361,6 +361,11 @@ const firebase = `
   });
   export function onSnapshot(source, callback, venueCallback, onError) {
     if (source?.chatSettings) {
+      if (window.failNextChatConnection) {
+        window.failNextChatConnection = false;
+        queueMicrotask(() => onError());
+        return () => {};
+      }
       if (!["host", "casey"].includes(auth.currentUser.uid)) {
         onError();
         return () => {};
@@ -1076,8 +1081,10 @@ try {
         assert.equal(await sendChat.isDisabled(), true);
         await page.evaluate(() => {
           window.switchTestAccount("casey");
+          window.failNextChatConnection = true;
           window.openTestChat();
         });
+        await modal.getByRole("button", { name: "Retry chat connection" }).click();
         await modal.getByText("Check in at the desk.", { exact: true }).waitFor();
         assert.equal(await modal.getAttribute("data-title"), "Event chat · Check-in test");
         assert.equal(await sendChat.isVisible(), false);

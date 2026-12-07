@@ -358,6 +358,7 @@ const labels = {
   chatSendFailed: ["Could not send the message.", "Hindi maipadala ang mensahe."],
   chatIsOff: ["Event chat is off.", "Naka-off ang chat ng event."],
   chatLoading: ["Loading recent messages…", "Nilo-load ang kamakailang mga mensahe…"],
+  chatRetryConnection: ["Retry chat connection", "Ikonekta muli ang chat"],
   chatUnavailable: ["Event chat is unavailable.", "Hindi magamit ang chat ng event."],
   checkInAssignments: ["My check-in assignments", "Mga nakaatas sa akin na check-in"],
   checkInAssignmentsLoading: ["Loading assignments…", "Nilo-load ang mga nakaatas na check-in…"],
