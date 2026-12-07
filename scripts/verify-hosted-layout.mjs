@@ -1340,6 +1340,12 @@ try {
         const assignmentButtons = modal.locator("[data-assignments]").getByRole("button");
         await assignmentButtons.first().waitFor();
         assert.deepEqual(await assignmentButtons.allTextContents(), ["Arena test", "Check-in test"]);
+        const assignmentSearch = modal.getByRole("searchbox", { name: "Hanapin ang nakaatas na torneo" });
+        await assignmentSearch.fill("ÁRENA");
+        assert.deepEqual(await assignmentButtons.allTextContents(), ["Arena test"]);
+        await assignmentSearch.fill("no such event");
+        await modal.getByText("Walang nakaatas na torneo na tumutugma.", { exact: true }).waitFor();
+        await assignmentSearch.fill("");
         await modal.getByRole("button", { name: "Check-in test" }).click();
         await modal.getByRole("button", { name: "I-scan ang QR pass" }).click();
         await modal.getByText("Na-check in na si Casey.", { exact: true }).waitFor();

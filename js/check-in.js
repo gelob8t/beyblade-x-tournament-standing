@@ -1,3 +1,4 @@
+import { normalizeEventSearch } from "./event-search.js";
 import { auth } from "./firebase.js";
 import { currentLanguage, localizeLabels, localizedText, setLocalizedText } from "./language.js";
 import {
@@ -338,10 +339,27 @@ export function openCheckInAssignments(modal) {
   body.lang = currentLanguage();
   body.innerHTML = `
     <p class="muted" role="status"></p>
+    <label class="field" data-assignment-search hidden>
+      <span>${localizedText("checkInSearchAssignments")}</span><input type="search">
+    </label>
+    <p class="muted" data-assignment-no-results role="status" hidden>${localizedText("checkInNoMatchingAssignments")}</p>
     <div class="entry-form" data-assignments></div>
     <div class="form-actions"><button type="button" class="btn btn-ghost">${localizedText("checkInRefreshAssignments")}</button></div>`;
   const status = body.querySelector("[role=status]");
   const list = body.querySelector("[data-assignments]");
+  const searchLabel = body.querySelector("[data-assignment-search]");
+  const search = searchLabel.querySelector("input");
+  const noResults = body.querySelector("[data-assignment-no-results]");
+  function filterAssignments() {
+    const term = normalizeEventSearch(search.value.trim());
+    let found = false;
+    for (const button of list.children) {
+      button.hidden = !normalizeEventSearch(button.textContent).includes(term);
+      if (!button.hidden) found = true;
+    }
+    noResults.hidden = searchLabel.hidden || found;
+  }
+  search.oninput = filterAssignments;
   const collator = new Intl.Collator(body.lang === "fil" ? "fil-PH" : undefined, { numeric: true, sensitivity: "base" });
   const refresh = body.querySelector("button");
   modal.open(localizedText("checkInAssignments"), body, () => { active = false; });
@@ -351,9 +369,12 @@ export function openCheckInAssignments(modal) {
     refresh.disabled = true;
     status.textContent = localizedText("checkInAssignmentsLoading");
     list.replaceChildren();
+    search.disabled = true;
+    noResults.hidden = true;
     try {
       const assignments = await listMyCheckInAssignments();
       if (!isCurrent()) return;
+      searchLabel.hidden = !assignments.length;
       status.textContent = assignments.length ? "" : localizedText("checkInAssignmentsEmpty");
       assignments.sort((a, b) => collator.compare(a.name, b.name) || a.code.localeCompare(b.code));
       for (const { name, code } of assignments) {
@@ -377,10 +398,14 @@ export function openCheckInAssignments(modal) {
         };
         list.append(button);
       }
+      filterAssignments();
     } catch {
-      if (isCurrent()) status.textContent = localizedText("checkInAssignmentsFailed");
+      if (isCurrent()) {
+        searchLabel.hidden = true;
+        status.textContent = localizedText("checkInAssignmentsFailed");
+      }
     } finally {
-      refresh.disabled = false;
+      refresh.disabled = search.disabled = false;
     }
   }
   refresh.onclick = load;
