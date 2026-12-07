@@ -1228,6 +1228,9 @@ try {
         await page.getByText("Casey checked in.", { exact: true }).waitFor();
         assert.equal(await page.evaluate(() => window.testCameraTrack.readyState), "ended");
         const row = page.getByRole("checkbox", { name: "Check in Casey" });
+        const rosterTime = page.locator('[data-roster-name="Casey"] time');
+        await rosterTime.waitFor();
+        assert.equal(await rosterTime.getAttribute("datetime"), "1970-01-01T00:00:00.000Z");
         assert.equal(await row.isChecked(), true);
         await field.fill(passCode.toLowerCase());
         await checkIn.click();
