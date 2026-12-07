@@ -1564,7 +1564,7 @@ function renderEvent(main, event, { back, editStadiums, editGuests, showStats, s
         <div class="host-section-head"><h2>Deck rules and stats</h2>
           <div class="head-actions host-queue-actions">
             ${event.deckRules && event.players.some((_, index) => !event.playerUids?.[index])
-              ? '<button type="button" class="btn btn-ghost" data-guest-lineups>Guest lineups</button>' : ""}
+              ? `<button type="button" class="btn btn-ghost" data-guest-lineups data-i18n="guestLineupTitle" lang="${currentLanguage()}">${localizedText("guestLineupTitle")}</button>` : ""}
             <button type="button" class="btn btn-ghost" data-tournament-stats>Player and Bey stats</button>
             <button type="button" class="btn btn-ghost" data-tournament-analytics data-i18n="analyticsTitle" lang="${currentLanguage()}">${localizedText("analyticsTitle")}</button>
             <button type="button" class="btn btn-ghost" data-audit-log data-i18n="auditTitle" lang="${currentLanguage()}">${localizedText("auditTitle")}</button>
@@ -1765,18 +1765,20 @@ function deckRulesText(rules, locale = "en") {
 function openGuestLineups(event, modal, mutate) {
   const form = document.createElement("form");
   form.className = "entry-form";
+  form.lang = currentLanguage();
+  const t = (key) => localizedText(key, undefined, form.lang);
   const guests = event.players.flatMap((name, index) => event.playerUids?.[index] ? [] : [{ name, index }]);
   const locked = (latest, index) => latest.phase === "cut" || latest.champion !== null ||
     (latest.phase === "elimination" && latest.matches.some((match) =>
       (match.a === index || match.b === index) && match.b !== null && (match.assignment > 0 || match.winner !== null)));
   form.innerHTML = `
-    <label class="field"><span>Guest player</span><select name="player">
+    <label class="field"><span>${t("guestLineupPlayer")}</span><select name="player">
       ${guests.map(({ name, index }) => `<option value="${index}">${esc(name)}</option>`).join("")}
     </select></label>
-    <label class="field"><span>Combos (one per line)</span><textarea name="combos" rows="5" required></textarea></label>
-    <p class="muted">${esc(deckRulesText(event.deckRules))}</p>
+    <label class="field"><span>${t("playerLineupCombos")}</span><textarea name="combos" rows="5" required></textarea></label>
+    <p class="muted">${esc(deckRulesText(event.deckRules, form.lang))}</p>
     <p role="status" data-status></p>
-    <div class="form-actions"><button class="btn btn-primary">Save guest lineup</button></div>`;
+    <div class="form-actions"><button class="btn btn-primary">${t("guestLineupSave")}</button></div>`;
   const { player, combos } = form.elements;
   const button = form.querySelector("button");
   const status = form.querySelector("[data-status]");
@@ -1785,7 +1787,7 @@ function openGuestLineups(event, modal, mutate) {
     combos.value = (saved[player.value] ?? []).join("\n");
     combos.readOnly = locked(event, Number(player.value));
     button.disabled = combos.readOnly;
-    status.textContent = combos.readOnly ? "This lineup is locked." : "";
+    status.textContent = combos.readOnly ? t("guestLineupLocked") : "";
   }
   player.onchange = show;
   form.onsubmit = async (e) => {
@@ -1795,13 +1797,13 @@ function openGuestLineups(event, modal, mutate) {
     button.disabled = player.disabled = true;
     try {
       await mutate(event.id, (latest) => {
-        if (locked(latest, index)) throw new Error("This lineup is locked.");
-        if (lineup.some((combo) => combo.length > 160)) throw new Error("Each combo can have up to 160 characters.");
-        validateTournamentLineup(lineup, latest.deckRules);
+        if (locked(latest, index)) throw new Error(t("guestLineupLocked"));
+        if (lineup.some((combo) => combo.length > 160)) throw new Error(t("guestLineupComboLength"));
+        validateTournamentLineup(lineup, latest.deckRules, form.lang);
         latest.guestLineups = { ...latest.guestLineups, [index]: lineup };
       });
       saved[index] = lineup;
-      status.textContent = "Guest lineup saved. Changes apply to future match calls.";
+      status.textContent = t("guestLineupSaved");
     } catch (error) {
       status.textContent = error.message;
     } finally {
@@ -1809,7 +1811,7 @@ function openGuestLineups(event, modal, mutate) {
     }
   };
   show();
-  modal.open("Guest lineups", form);
+  modal.open(t("guestLineupTitle"), form);
 }
 
 function openChallongeHandoff(modal, owner, event) {

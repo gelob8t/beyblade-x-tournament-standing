@@ -76,6 +76,10 @@ const html = `<!doctype html><meta name="viewport" content="width=device-width, 
   </script>`;
 const firebase = `
   const event = ${JSON.stringify(event)};
+  window.setTestGuestDeckRules = (rules) => {
+    event.deckRules = rules;
+    window.refreshTournament();
+  };
   const assignments = new Map();
   const staff = new Map();
   const staffInbox = new Map();
@@ -587,6 +591,13 @@ try {
           initLanguage();
         }, value);
         await setHandoffLanguage("fil");
+        await page.evaluate(() => window.setTestGuestDeckRules({ size: 3, repeats: true, allowed: [] }));
+        await page.getByRole("button", { name: "Mga lineup ng bisita" }).click();
+        assert.equal(await modal.getAttribute("data-title"), "Mga lineup ng bisita");
+        await modal.getByRole("combobox", { name: "Bisita" }).waitFor();
+        await modal.getByText("Naka-lock na ang lineup na ito.", { exact: true }).waitFor();
+        assert.equal(await modal.getByRole("button", { name: "I-save ang lineup ng bisita" }).isDisabled(), true);
+        await page.evaluate(() => window.setTestGuestDeckRules(undefined));
         const venueLink = page.getByRole("link", { name: "Buksan ang display ng venue" });
         assert.equal(await venueLink.getAttribute("href"), "?venue=open");
         await page.getByRole("button", { name: "Ihanda para sa Challonge" }).click();
