@@ -1789,6 +1789,16 @@ try {
       await calledStadium.getByText((venueFilipino ? "Unang maka-4" : "First to 4"), { exact: false }).waitFor();
       assert.equal(await board.locator(".venue-waiting li").count(), queue(venueEvent).length - 1);
       await board.getByRole("heading", { name: venueFilipino ? "Tinawag na para maglaro (1)" : "Called to play (1)", exact: true }).waitFor();
+      if (!venueFilipino) {
+        const fullscreen = board.locator("[data-fullscreen]");
+        await fullscreen.evaluate((button) => {
+          button.hidden = false;
+          button.closest("main").requestFullscreen = async () => { throw new Error("Full screen blocked"); };
+        });
+        await fullscreen.click();
+        await board.getByText("Could not change full-screen mode. Try again.", { exact: true }).waitFor();
+        assert.equal(await fullscreen.isEnabled(), true);
+      }
       const waitingTitle = venueFilipino ? "Susunod na mga laban" : "Up next";
       await board.getByRole("heading", { name: `${waitingTitle} (${queue(venueEvent).length - 1})`, exact: true }).waitFor();
       assert.doesNotMatch(await board.innerText(), /PRIVATE/);
