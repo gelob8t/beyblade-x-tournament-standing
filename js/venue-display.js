@@ -77,14 +77,14 @@ export function mountVenueDisplay(root, owner, eventId) {
       <div><p class="muted">${localizedText("venueDisplay")}</p><h1 data-event-title>Beyblade X Journey</h1>
         <p class="muted" role="status">${localizedText("venueConnecting")}</p></div>
       <div class="head-actions">
-        <button type="button" class="btn btn-ghost" data-standings aria-pressed="false" hidden>${localizedText("venueShowStandings")}</button>
+        <button type="button" class="btn btn-ghost" data-standings aria-controls="venue-board" hidden>${localizedText("venueShowStandings")}</button>
         <button type="button" class="btn btn-ghost" data-full-queue aria-expanded="false" hidden>${localizedText("venueShowFullQueue")}</button>
         <button type="button" class="btn btn-ghost" data-fullscreen hidden>${localizedText("venueFullScreen")}</button>
         <a class="btn btn-ghost" data-exit>${localizedText("venueExit")}</a>
       </div>
     </header>
     <p class="muted" data-fullscreen-status role="status" hidden></p>
-    <div data-board></div>`;
+    <div id="venue-board" data-board></div>`;
   const title = root.querySelector("[data-event-title]");
   const status = root.querySelector("[role=status]");
   const board = root.querySelector("[data-board]");
@@ -128,8 +128,8 @@ export function mountVenueDisplay(root, owner, eventId) {
   } catch {
     // The display still works when browser storage is unavailable.
   }
-  toggle.setAttribute("aria-pressed", String(showStandings));
   const renderBoard = () => {
+    toggle.textContent = localizedText(showStandings ? "venueShowMatchBoard" : "venueShowStandings");
     const waiting = confirmed.champion == null && !showStandings
       ? queue(confirmed).filter((match) => match.table == null) : [];
     fullQueue.hidden = waiting.length <= MAX_WAITING_MATCHES;
@@ -157,7 +157,6 @@ export function mountVenueDisplay(root, owner, eventId) {
     } catch {
       // Apply the view for this mount even if the preference cannot be saved.
     }
-    toggle.setAttribute("aria-pressed", String(showStandings));
     renderBoard();
   };
   const unavailable = () => {
