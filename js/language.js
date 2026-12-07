@@ -449,6 +449,7 @@ const labels = {
   hostFeeSaved: ["Entry fee saved.", "Na-save na ang bayad sa pagsali."],
   playerEntryFee: ["Entry fee", "Bayad sa pagsali"],
   playerEntryFeeTitle: ["Entry fee · {value}", "Bayad sa pagsali · {value}"],
+  playerPaymentCached: ["Showing saved payment status. Refresh to verify it.", "Ipinapakita ang naka-save na status ng bayad. I-refresh para makumpirma ito."],
   playerPaymentLoading: ["Loading entry fee and payment…", "Nilo-load ang bayad sa pagsali at tala ng bayad…"],
   playerPaymentRefresh: ["Refresh payment status", "I-refresh ang status ng bayad"],
   playerPaymentRefreshed: ["Payment status refreshed.", "Na-refresh ang status ng bayad."],

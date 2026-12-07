@@ -227,6 +227,7 @@ export function openOwnPayment(modal, code, eventName) {
   const dateLocale = body.lang === "fil" ? "fil-PH" : undefined;
   body.innerHTML = `
     <p role="status" data-payment>${localizedText("playerPaymentLoading")}</p>
+    <p class="muted" data-player-payment-cached role="status" hidden>${localizedText("playerPaymentCached")}</p>
     <time class="muted small" data-payment-void-date hidden></time>
     <div class="form-actions">
       <button type="button" class="btn btn-ghost" data-payment-download hidden>${localizedText("playerPaymentDownload")}</button>
@@ -234,6 +235,7 @@ export function openOwnPayment(modal, code, eventName) {
     </div>
     <p class="muted" role="status" data-download-status></p>`;
   const payment = body.querySelector("[data-payment]");
+  const cached = body.querySelector("[data-player-payment-cached]");
   const voidDate = body.querySelector("[data-payment-void-date]");
   const download = body.querySelector("[data-payment-download]");
   const refresh = body.querySelector("[data-payment-refresh]");
@@ -277,6 +279,7 @@ export function openOwnPayment(modal, code, eventName) {
       const receipt = latest.data();
       const previous = shownReceipt;
       showPayment(receipt);
+      cached.hidden = true;
       status.textContent = "";
       if (download.hidden) return;
       if (!receipt.paidAt.isEqual(previous.paidAt) || receipt.amount !== previous.amount || receipt.currency !== previous.currency) {
@@ -317,6 +320,7 @@ export function openOwnPayment(modal, code, eventName) {
       if (verify && record.metadata.hasPendingWrites) throw new Error("Payment update is pending.");
       settings = fee.data();
       showPayment(record.data());
+      cached.hidden = !(record.metadata?.fromCache || record.metadata?.hasPendingWrites);
       status.textContent = verify ? localizedText("playerPaymentRefreshed") : "";
     } catch {
       if (!isCurrent()) return;
