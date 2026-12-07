@@ -25,6 +25,7 @@ export function openEventChat(modal, code, name, host = false) {
       <div class="form-actions"><button class="btn btn-ghost" disabled>${localizedText("chatSaveMode")}</button></div>
     </form>` : ""}
     <p class="muted" data-chat-status role="status">${localizedText("chatConnecting")}</p>
+    <div class="form-actions" data-reconnect hidden><button type="button" class="btn btn-ghost">${localizedText("chatRetryConnection")}</button></div>
     <p class="muted" data-action-status role="status"></p>
     <div class="event-chat-history card-list" role="log" aria-label="${localizedText("chatRecentMessages")}"></div>
     <div class="form-actions"><button type="button" class="btn btn-ghost" data-chat-latest hidden>${localizedText("chatJumpLatest")}</button></div>
@@ -35,6 +36,7 @@ export function openEventChat(modal, code, name, host = false) {
     </form>`;
   const controls = body.querySelector("[data-settings]");
   const status = body.querySelector("[data-chat-status]");
+  const reconnect = body.querySelector("[data-reconnect]");
   const action = body.querySelector("[data-action-status]");
   const history = body.querySelector("[role=log]");
   const latestButton = body.querySelector("[data-chat-latest]");
@@ -186,28 +188,43 @@ export function openEventChat(modal, code, name, host = false) {
     stopSettings?.();
     stopMessages?.();
   });
-  stopSettings = onSnapshot(settings, { includeMetadataChanges: true }, (snapshot) => {
+  function connectionFailed() {
     if (!active || auth.currentUser?.uid !== uid) return;
-    if (snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites) {
-      unavailable(localizedText("chatWaiting"));
-      return;
-    }
-    const next = snapshot.data()?.mode ?? "off";
-    if (next === mode) return;
-    stopMessages?.();
-    stopMessages = undefined;
-    history.replaceChildren();
-    updateLatestButton();
-    mode = next;
-    if (controls) {
-      controls.elements.mode.value = mode;
-      for (const field of controls.elements) field.disabled = false;
-    }
-    composer.hidden = mode !== "conversation" && !(mode === "announcements" && host);
-    status.textContent = mode === "off" ? localizedText("chatIsOff") : localizedText("chatLoading");
-    if (mode !== "off") {
-      stopMessages = onSnapshot(query(messages, orderBy("createdAt", "desc"), limit(40)),
-        { includeMetadataChanges: true }, drawMessages, () => unavailable(localizedText("chatUnavailable")));
-    }
-  }, () => unavailable(localizedText("chatUnavailable")));
+    unavailable(localizedText("chatUnavailable"));
+    reconnect.hidden = false;
+  }
+
+  function connect() {
+    if (!active || auth.currentUser?.uid !== uid) return;
+    reconnect.hidden = true;
+    stopSettings?.();
+    unavailable(localizedText("chatConnecting"));
+    stopSettings = onSnapshot(settings, { includeMetadataChanges: true }, (snapshot) => {
+      if (!active || auth.currentUser?.uid !== uid) return;
+      if (snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites) {
+        unavailable(localizedText("chatWaiting"));
+        return;
+      }
+      reconnect.hidden = true;
+      const next = snapshot.data()?.mode ?? "off";
+      if (next === mode) return;
+      stopMessages?.();
+      stopMessages = undefined;
+      history.replaceChildren();
+      updateLatestButton();
+      mode = next;
+      if (controls) {
+        controls.elements.mode.value = mode;
+        for (const field of controls.elements) field.disabled = false;
+      }
+      composer.hidden = mode !== "conversation" && !(mode === "announcements" && host);
+      status.textContent = mode === "off" ? localizedText("chatIsOff") : localizedText("chatLoading");
+      if (mode !== "off") {
+        stopMessages = onSnapshot(query(messages, orderBy("createdAt", "desc"), limit(40)),
+          { includeMetadataChanges: true }, drawMessages, connectionFailed);
+      }
+    }, connectionFailed);
+  }
+  reconnect.querySelector("button").onclick = connect;
+  connect();
 }
