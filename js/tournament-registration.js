@@ -654,7 +654,7 @@ export async function saveMyLineup(code, lineup, locale = "en") {
     if (!lobby || (!lobby.open && lobby.lineupPhase !== "qualifying")) {
       throw new Error(localizedText("playerLineupSaveLocked", undefined, locale));
     }
-    validateTournamentLineup(lineup, lobby.deckRules);
+    validateTournamentLineup(lineup, lobby.deckRules, locale);
     transaction.update(doc(rosterRef(code), uid), { lineup });
   });
 }

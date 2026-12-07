@@ -541,6 +541,8 @@ try {
       await saveLineup.click();
       await modal.getByText("Maglagay ng isa hanggang limang combo na may hanggang 160 character bawat isa.").waitFor();
       await combos.fill("Dran Sword 3-60 Ball");
+      await saveLineup.click();
+      await modal.getByText("Maglagay ng eksaktong 3 Bey sa bawat deck.").waitFor();
       await page.evaluate(() => window.lockTestLineup());
       await saveLineup.click();
       await modal.getByText("Naka-lock na ang deck at mga combo para sa torneyong ito.").waitFor();
