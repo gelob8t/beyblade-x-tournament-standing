@@ -395,7 +395,7 @@ export function openPlayerLineup(modal, decks, selectedCode) {
       const data = await getMyLineup(code);
       if (current !== request) return;
       lineup.value = data.lineup.join("\n");
-      form.querySelector("[data-deck-rules]").textContent = deckRulesText(data.deckRules);
+      form.querySelector("[data-deck-rules]").textContent = deckRulesText(data.deckRules, form.lang);
       lineup.readOnly = !data.editable;
       deck.value = "";
       deck.closest("label").hidden = !data.editable || deck.options.length < 2;
@@ -1748,10 +1748,18 @@ function openScorer(event, match, modal, lineups, { initialGames, submit, judgeM
   modal.open("Score tournament match", body);
 }
 
-function deckRulesText(rules) {
-  if (!rules) return "This tournament uses flexible lineups. Use one combo per line.";
-  const allowed = rules.allowed.length ? `Allowed parts: ${rules.allowed.join(", ")}.` : "All parts allowed.";
-  return `${rules.size} Beys per player. Repeated parts ${rules.repeats ? "allowed" : "prohibited"}. ${allowed} Separate parts with ·.`;
+function deckRulesText(rules, locale = "en") {
+  const t = (key, value) => localizedText(key, value, locale);
+  if (!rules) return t("playerLineupFlexible");
+  const allowed = rules.allowed.length
+    ? t("playerLineupAllowedParts", rules.allowed.join(", "))
+    : t("playerLineupAllParts");
+  return [
+    t("playerLineupBeyCount", rules.size),
+    t(rules.repeats ? "playerLineupRepeatsAllowed" : "playerLineupRepeatsProhibited"),
+    allowed,
+    t("playerLineupSeparator"),
+  ].join(" ");
 }
 
 function openGuestLineups(event, modal, mutate) {

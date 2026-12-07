@@ -195,6 +195,7 @@ const firebase = `
   };
   const lobby = { open: false, lineupPhase: "qualifying" };
   const player = { lineup: [] };
+  window.setTestLineupRules = (rules) => { lobby.deckRules = rules; };
   window.lockTestLineup = () => { lobby.lineupPhase = "locked"; };
   export const getDoc = async (ref) => ({
     metadata: { fromCache: ref.paymentUid === "casey" && Boolean(cachedCaseyReceipt), hasPendingWrites: false },
@@ -517,10 +518,25 @@ try {
       await modal.getByText("Lineup saved.").waitFor();
       await page.evaluate(() => window.lockTestLineup());
       await openLineups.click();
+      await modal.getByText("This tournament uses flexible lineups. Use one combo per line.").waitFor();
       await modal.getByText("This lineup is locked for the rest of the tournament.").waitFor();
       assert.equal(await modal.getByRole("textbox", { name: /Combos/ }).inputValue(), "Dran Sword 3-60 Flat");
       assert.equal(await modal.getByRole("button", { name: "Save lineup" }).count(), 0);
       assert.equal(await modal.getAttribute("data-title"), "My tournament lineups");
+      await page.evaluate(async () => {
+        const { initLanguage } = await import("/js/language.js");
+        localStorage.setItem("bbx-language", "fil");
+        initLanguage();
+        window.setTestLineupRules({ size: 3, repeats: false, allowed: ["Dran Sword", "Ball"] });
+      });
+      await openLineups.click();
+      await modal.getByText("3 Bey bawat manlalaro. Bawal ulitin ang mga part. Mga puwedeng gamitin na part: Dran Sword, Ball. Paghiwalayin ang mga part gamit ang ·.").waitFor();
+      await page.evaluate(async () => {
+        const { initLanguage } = await import("/js/language.js");
+        localStorage.setItem("bbx-language", "en");
+        initLanguage();
+        window.setTestLineupRules(undefined);
+      });
       await page.getByRole("button", { name: "+ Create tournament", exact: true }).click();
       await modal.getByLabel("Tournament name").fill("Test Open");
       assert.equal(await modal.getByLabel("Top Cut points to win").isVisible(), false);
