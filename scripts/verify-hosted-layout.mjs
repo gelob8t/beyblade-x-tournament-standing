@@ -1833,7 +1833,7 @@ try {
       await page.evaluate((data) => window.publishTestVenue(data), venueEvent);
       const firstStanding = standingsTable.getByRole("row").nth(1);
       assert.equal(await firstStanding.getByRole("rowheader").textContent(), venueEvent.players[called.winner]);
-      assert.deepEqual(await firstStanding.getByRole("cell").allTextContents(), ["1", "1", "0", "4"]);
+      assert.deepEqual(await firstStanding.getByRole("cell").allTextContents(), ["1", "1", "0", "4", "0", "4"]);
       assert.equal(await standingsTable.getByRole("rowheader").count(), names.length);
       assert.doesNotMatch(await board.innerText(), /PRIVATE/);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth === document.documentElement.clientWidth), true);
