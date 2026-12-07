@@ -61,7 +61,7 @@ function renderStandings(event) {
           <th scope="col">${localizedText("venueLost")}</th><th scope="col">${localizedText("venuePointDiff")}</th></tr></thead>
         <tbody>${standings(event, event.phase).map((row, i) => `<tr><td>${i + 1}</td>
           <th scope="row">${escapeHtml(event.players[row.id])}</th><td>${row.wins}</td><td>${row.losses}</td>
-          <td>${row.scored - row.conceded}</td></tr>`).join("")}</tbody>
+          <td>${row.scored}</td><td>${row.conceded}</td><td>${row.scored - row.conceded}</td></tr>`).join("")}</tbody>
       </table>
     </div>
   </section>`;
