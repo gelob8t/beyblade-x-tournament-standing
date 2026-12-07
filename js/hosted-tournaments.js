@@ -783,6 +783,10 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
         <p class="muted" data-waitlist-status role="status">${localizedText("hostQueueLoading")}</p>
         <p class="muted" data-queue-open-spots></p>
         <ol data-waitlist-players></ol>
+        <div data-order-retry hidden>
+          <p class="muted" role="status">${localizedText("hostQueueOrderFailed")}</p>
+          <button type="button" class="btn btn-ghost">${localizedText("hostQueueRetryOrder")}</button>
+        </div>
         <div class="form-actions"><button type="button" class="btn btn-ghost" data-promote disabled>${localizedText("hostQueuePromote")}</button></div>
       </section>` : ""}
     </div>`;
@@ -872,7 +876,9 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
   let currentRegistration;
   let waiting;
   let ballotOrder;
+  const orderRetry = waitlistPanel?.querySelector("[data-order-retry]");
   let loadingOrder = false;
+  let orderFailed = false;
   let ballotWorking = false;
   let promoting = false;
   let starting = false;
@@ -900,12 +906,17 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
       localizedText(openSpots === 1 ? "hostQueueOneOpenSpot" : "hostQueueOpenSpots", openSpots);
     const heading = drawn ? "hostQueueReserves" : ballotPhase ? "hostQueueEntries" : "hostQueueWaitlist";
     waitlistPanel.querySelector("[data-waitlist-heading]").textContent = `${localizedText(heading)} (${waitlistCount})`;
-    if (drawn && !ballotOrder && !loadingOrder) {
+    orderRetry.hidden = !drawn || !orderFailed;
+    if (drawn && !ballotOrder && !loadingOrder && !orderFailed) {
       loadingOrder = true;
       getBallotOrder(code).then((order) => {
         ballotOrder = order;
+      }).catch(() => {
+        orderFailed = true;
+      }).finally(() => {
+        loadingOrder = false;
         renderWaitlist();
-      }).catch(() => { waitlistStatus.textContent = localizedText("hostQueueOrderFailed"); });
+      });
     }
     const entries = new Map((waiting ?? []).map((row) => [row.uid, row]));
     const ordered = drawn ? (ballotOrder ?? []).map((uid) => entries.get(uid)).filter(Boolean) : [...entries.values()];
@@ -914,6 +925,10 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
     promote.textContent = drawn ? localizedText("hostQueueConfirmSpots") : localizedText("hostQueuePromote");
     promote.disabled = !open || signupPaused || count >= capacity || !waitlistCount || !waiting?.length || promoting || ballotWorking;
   }
+  if (orderRetry) orderRetry.querySelector("button").onclick = () => {
+    orderFailed = false;
+    renderWaitlist();
+  };
   const stopRegistration = watchTournamentRegistration(code, (registration) => {
     currentRegistration = registration;
     const unavailable = registrationUnavailable(registration, localizedText);
