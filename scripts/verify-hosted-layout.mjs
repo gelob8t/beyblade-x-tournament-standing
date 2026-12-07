@@ -1806,7 +1806,10 @@ try {
       await page.evaluate((data) => window.publishTestVenue(data, true), venueEvent);
       await board.getByText((venueFilipino ? "Naghihintay na mag-sync · Ipinapakita ang huling kumpirmadong update." : "Waiting for sync · Showing the last confirmed update.")).waitFor();
       await calledStadium.getByRole("heading", { name: "Stadium 2" }).waitFor();
-      const showStandings = board.getByRole("button", { name: (venueFilipino ? "Ipakita ang ranggo" : "Show standings") });
+      const showStandings = board.locator("[data-standings]");
+      const standingsLabel = venueFilipino ? "Ipakita ang ranggo" : "Show standings";
+      const matchBoardLabel = venueFilipino ? "Ipakita ang board ng mga laban" : "Show match board";
+      assert.equal(await showStandings.textContent(), standingsLabel);
       await showStandings.click();
       const standingsTable = board.getByRole("table");
       await standingsTable.waitFor();
@@ -1814,7 +1817,7 @@ try {
         assert.equal(await board.getAttribute("lang"), "fil");
         await standingsTable.getByRole("columnheader", { name: "Agwat sa puntos" }).waitFor();
       }
-      assert.equal(await showStandings.getAttribute("aria-pressed"), "true");
+      assert.equal(await showStandings.textContent(), matchBoardLabel);
       recordResult(venueEvent, called.id, called.assignment, [{ side: 0, finish: "burst" }, { side: 0, finish: "over" }]);
       await page.evaluate((data) => window.publishTestVenue(data), venueEvent);
       const firstStanding = standingsTable.getByRole("row").nth(1);
@@ -1832,7 +1835,7 @@ try {
         window.publishTestVenue(data);
       }, venueEvent);
       await standingsTable.waitFor();
-      assert.equal(await showStandings.getAttribute("aria-pressed"), "true");
+      assert.equal(await showStandings.textContent(), matchBoardLabel);
       await showStandings.click();
       await board.getByText((venueFilipino ? "Wala pang laban na tinawag sa stadium." : "No matches are called to a stadium.")).waitFor();
       await page.evaluate((data) => {
@@ -1840,11 +1843,11 @@ try {
         window.publishTestVenue(data);
       }, venueEvent);
       await board.getByText((venueFilipino ? "Wala pang laban na tinawag sa stadium." : "No matches are called to a stadium.")).waitFor();
-      assert.equal(await showStandings.getAttribute("aria-pressed"), "false");
+      assert.equal(await showStandings.textContent(), standingsLabel);
       await page.evaluate(() => window.publishTestVenue(undefined));
       await board.getByText((venueFilipino ? "Hindi ma-access ang torneo." : "Tournament unavailable."), { exact: false }).waitFor();
       assert.equal(await standingsTable.count(), 0);
-      assert.equal(await showStandings.count(), 0);
+      assert.equal(await showStandings.isVisible(), false);
       await page.evaluate((data) => {
         window.openTestVenue("different-account");
         window.publishTestVenue(data);
