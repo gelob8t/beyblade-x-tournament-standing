@@ -1816,10 +1816,10 @@ try {
       const matchBoardLabel = venueFilipino ? "Ipakita ang board ng mga laban" : "Show match board";
       assert.equal(await showStandings.textContent(), standingsLabel);
       await showStandings.click();
-      const standingsTable = board.locator(".venue-standings");
-      await standingsTable.getByRole("columnheader", { name: venueFilipino ? "Puntos na nakuha" : "Points scored" }).waitFor();
-      await standingsTable.getByRole("columnheader", { name: venueFilipino ? "Puntos ng kalaban" : "Points conceded" }).waitFor();
-      const pointCells = await standingsTable.locator("tbody tr").first().getByRole("cell").allTextContents();
+      const pointsTable = board.locator(".venue-standings");
+      await pointsTable.getByRole("columnheader", { name: venueFilipino ? "Puntos na nakuha" : "Points scored" }).waitFor();
+      await pointsTable.getByRole("columnheader", { name: venueFilipino ? "Puntos ng kalaban" : "Points conceded" }).waitFor();
+      const pointCells = await pointsTable.locator("tbody tr").first().getByRole("cell").allTextContents();
       const [scored, conceded, diff] = pointCells.slice(-3).map(Number);
       assert.equal(scored - conceded, diff);
       const standingsTable = board.getByRole("table");
