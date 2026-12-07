@@ -1813,6 +1813,7 @@ function openChallongeHandoff(modal, owner, event) {
       <div class="form-actions">
         <button class="btn btn-primary">${localizedText("challongeSaveLink")}</button>
         <a class="btn btn-ghost" data-bracket target="_blank" rel="noopener noreferrer" hidden>${localizedText("challongeOpenBracket")}</a>
+        <button type="button" class="btn btn-ghost" data-copy-bracket hidden>${localizedText("challongeCopyLink")}</button>
       </div>
       <p class="muted" role="status"></p>
     </form>
@@ -1824,6 +1825,7 @@ function openChallongeHandoff(modal, owner, event) {
   const form = body.querySelector("form");
   const field = form.elements.link;
   const link = body.querySelector("[data-bracket]");
+  const copyBracket = body.querySelector("[data-copy-bracket]");
   const status = form.querySelector("[role=status]");
   const roster = body.querySelector("textarea");
   const rosterStatus = body.querySelector("[data-roster-status]");
@@ -1833,12 +1835,24 @@ function openChallongeHandoff(modal, owner, event) {
   function showLink() {
     try {
       link.href = challongeBracketLink(saved);
-      link.hidden = false;
+      link.hidden = copyBracket.hidden = false;
     } catch {
       link.removeAttribute("href");
-      link.hidden = true;
+      link.hidden = copyBracket.hidden = true;
     }
   }
+  copyBracket.onclick = async () => {
+    if (auth.currentUser?.uid !== owner) return;
+    const url = link.href;
+    const isCurrent = () => copyBracket.isConnected && !copyBracket.hidden &&
+      auth.currentUser?.uid === owner && link.href === url;
+    try {
+      await navigator.clipboard.writeText(url);
+      if (isCurrent()) status.textContent = localizedText("challongeLinkCopied");
+    } catch {
+      if (isCurrent()) status.textContent = localizedText("challongeLinkCopyFailed");
+    }
+  };
   field.value = saved ?? "";
   showLink();
   form.onsubmit = async (e) => {

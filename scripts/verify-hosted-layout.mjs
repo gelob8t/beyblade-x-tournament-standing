@@ -579,6 +579,15 @@ try {
         await modal.getByText("Na-save na ang link ng bracket.").waitFor();
         const bracketLink = modal.getByRole("link", { name: "Buksan ang bracket sa Challonge" });
         assert.equal(await bracketLink.getAttribute("href"), "https://arcade.challonge.com/spring_open");
+        await page.evaluate(() => {
+          Object.defineProperty(navigator, "clipboard", { configurable: true, value: {
+            writeText: async (url) => { window.copiedBracketUrl = url; },
+          } });
+        });
+        await modal.getByRole("button", { name: "Kopyahin ang link ng bracket", exact: true }).click();
+        await modal.getByText("Nakopya ang link ng bracket.", { exact: true }).waitFor();
+        assert.equal(await page.evaluate(() => window.copiedBracketUrl), "https://arcade.challonge.com/spring_open");
+        await page.evaluate(() => { delete navigator.clipboard; });
         await page.evaluate(() => window.closeTestModal());
         await page.getByRole("button", { name: "Ihanda para sa Challonge" }).click();
         assert.equal(await link.inputValue(), "https://arcade.challonge.com/spring_open");
