@@ -1006,7 +1006,7 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
         <span>${esc(player.name)}${time}</span>
         <label class="field field--check"><input type="checkbox" aria-label="${esc(localizedText("manualRosterAction", player.name))}" data-check-in="${i}" ${player.checkedInAt ? "checked" : ""}>
           <span>${localizedText("manualRosterPresent")}</span></label>
-        <button type="button" class="btn btn-ghost btn-sm" data-remove-player="${i}" aria-label="Remove ${esc(player.name)}">Remove</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-remove-player="${i}" aria-label="${esc(localizedText("manualRosterRemovePlayer", player.name))}">${localizedText("manualRosterRemove")}</button>
         </li>`;
       }).join("");
     main.querySelector("[data-check-in-count]").textContent =
@@ -1031,14 +1031,14 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
     for (const button of roster.querySelectorAll("[data-remove-player]")) {
       button.onclick = async () => {
         const player = players[Number(button.dataset.removePlayer)];
-        if (!window.confirm(`Remove ${player.name} from the roster and release their spot?`)) return;
+        if (!window.confirm(localizedText("manualRosterConfirmRemove", player.name))) return;
         button.disabled = true;
         error.hidden = true;
         try {
           await removeRegisteredPlayer(code, player.uid);
-          toast(`${player.name} removed from the roster.`);
+          toast(localizedText("manualRosterRemoved", player.name));
         } catch (err) {
-          error.textContent = err.message || "Could not remove the player.";
+          error.textContent = err.message || localizedText("manualRosterRemoveFailed");
           error.hidden = false;
         } finally {
           button.disabled = false;
