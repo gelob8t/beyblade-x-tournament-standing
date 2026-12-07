@@ -392,7 +392,7 @@ export function openPlayerLineup(modal, decks, selectedCode) {
     editor.hidden = true;
     status.textContent = t("playerLineupLoading");
     try {
-      const data = await getMyLineup(code);
+      const data = await getMyLineup(code, form.lang);
       if (current !== request) return;
       lineup.value = data.lineup.join("\n");
       form.querySelector("[data-deck-rules]").textContent = deckRulesText(data.deckRules, form.lang);
@@ -417,7 +417,7 @@ export function openPlayerLineup(modal, decks, selectedCode) {
     button.disabled = true;
     entry.disabled = true;
     try {
-      await saveMyLineup(code, lineup.value.split("\n").map((combo) => combo.trim()).filter(Boolean));
+      await saveMyLineup(code, lineup.value.split("\n").map((combo) => combo.trim()).filter(Boolean), form.lang);
       status.textContent = t("playerLineupSaved");
     } catch (error) {
       status.textContent = error.message;

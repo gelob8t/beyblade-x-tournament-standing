@@ -1,4 +1,4 @@
-import { englishText } from "./language.js";
+import { englishText, localizedText } from "./language.js";
 import {
   auth, db, collection, doc, getDoc, getDocs, onSnapshot, orderBy, query, where, limit, startAfter,
   deleteDoc, runTransaction, serverTimestamp, writeBatch,
@@ -633,10 +633,10 @@ export async function staffCheckInWithPass(code, value, text = englishText) {
   }
 }
 
-export async function getMyLineup(code) {
+export async function getMyLineup(code, locale = "en") {
   const { uid } = signedInUser();
   const [lobby, player] = await Promise.all([getDoc(inviteRef(code)), getDoc(doc(rosterRef(code), uid))]);
-  if (!lobby.exists() || !player.exists()) throw new Error("Tournament registration unavailable.");
+  if (!lobby.exists() || !player.exists()) throw new Error(localizedText("playerLineupUnavailable", undefined, locale));
   return {
     lineup: player.data().lineup ?? [],
     deckRules: lobby.data().deckRules,
@@ -644,15 +644,15 @@ export async function getMyLineup(code) {
   };
 }
 
-export async function saveMyLineup(code, lineup) {
+export async function saveMyLineup(code, lineup, locale = "en") {
   const { uid } = signedInUser();
   if (lineup.length < 1 || lineup.length > 5 || lineup.some((combo) => !combo || combo.length > 160)) {
-    throw new Error("Enter one to five combos, each up to 160 characters.");
+    throw new Error(localizedText("playerLineupComboLimit", undefined, locale));
   }
   await runTransaction(db, async (transaction) => {
     const lobby = (await transaction.get(inviteRef(code))).data();
     if (!lobby || (!lobby.open && lobby.lineupPhase !== "qualifying")) {
-      throw new Error("Deck and combos are locked for this tournament.");
+      throw new Error(localizedText("playerLineupSaveLocked", undefined, locale));
     }
     validateTournamentLineup(lineup, lobby.deckRules);
     transaction.update(doc(rosterRef(code), uid), { lineup });
