@@ -959,6 +959,7 @@ try {
         page.on("download", () => { downloads++; });
         const [receipt] = await Promise.all([page.waitForEvent("download"), downloadPayment.click()]);
         assert.equal(receipt.suggestedFilename(), "bbx-payment-confirmation.txt");
+        assert.equal(await modal.getByRole("heading", { name: "Entry fee · Check-in test" }).count(), 1);
         const receiptText = await readFile(await receipt.path(), "utf8");
         assert.match(receiptText, /^Beyblade X Journey · Payment confirmation\nEvent: Check-in test\nAmount received: PHP\s+150\.50\nRecorded at \(UTC\): 1970-01-01T00:00:00\.000Z\nThe tournament host confirmed payment received at the venue\.\n$/u);
         await page.evaluate(() => { window.testReceiptServerUnavailable = true; });
