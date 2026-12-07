@@ -78,7 +78,7 @@ export function mountVenueDisplay(root, owner, eventId) {
         <p class="muted" role="status">${localizedText("venueConnecting")}</p></div>
       <div class="head-actions">
         <button type="button" class="btn btn-ghost" data-standings aria-pressed="false" hidden>${localizedText("venueShowStandings")}</button>
-        <button type="button" class="btn btn-ghost" data-full-queue aria-pressed="false" hidden>${localizedText("venueShowFullQueue")}</button>
+        <button type="button" class="btn btn-ghost" data-full-queue aria-expanded="false" hidden>${localizedText("venueShowFullQueue")}</button>
         <button type="button" class="btn btn-ghost" data-fullscreen hidden>${localizedText("venueFullScreen")}</button>
         <a class="btn btn-ghost" data-exit>${localizedText("venueExit")}</a>
       </div>
@@ -128,12 +128,13 @@ export function mountVenueDisplay(root, owner, eventId) {
   } catch {
     // The display still works when browser storage is unavailable.
   }
-  fullQueue.setAttribute("aria-pressed", String(showFullQueue));
   toggle.setAttribute("aria-pressed", String(showStandings));
   const renderBoard = () => {
     const waiting = confirmed.champion == null && !showStandings
       ? queue(confirmed).filter((match) => match.table == null) : [];
     fullQueue.hidden = waiting.length <= MAX_WAITING_MATCHES;
+    fullQueue.setAttribute("aria-expanded", String(showFullQueue));
+    fullQueue.textContent = localizedText(showFullQueue ? "venueShowFewerMatches" : "venueShowFullQueue");
     board.innerHTML = showStandings ? renderStandings(confirmed) : renderMatches(confirmed, waiting, showFullQueue);
   };
   fullQueue.onclick = () => {
@@ -145,7 +146,6 @@ export function mountVenueDisplay(root, owner, eventId) {
     } catch {
       // Apply the queue view even when browser storage is unavailable.
     }
-    fullQueue.setAttribute("aria-pressed", String(showFullQueue));
     renderBoard();
   };
   toggle.onclick = () => {

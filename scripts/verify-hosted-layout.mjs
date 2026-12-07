@@ -1862,7 +1862,7 @@ try {
         window.openTestVenue("host");
         window.publishTestVenue(data);
       }, busyVenue);
-      const showFullQueue = board.getByRole("button", { name: venueFilipino ? "Ipakita ang buong pila" : "Show full queue" });
+      const showFullQueue = board.locator("[data-full-queue]");
       await showFullQueue.waitFor();
       const waitingMatches = board.locator(".venue-waiting li");
       assert.equal(await waitingMatches.count(), 8);
@@ -1872,7 +1872,7 @@ try {
       await board.getByRole("heading", { name: `${waitingTitle} (${queue(busyVenue).length})`, exact: true }).waitFor();
       await showFullQueue.click();
       assert.equal(await waitingMatches.count(), queue(busyVenue).length);
-      assert.equal(await showFullQueue.getAttribute("aria-pressed"), "true");
+      assert.equal(await showFullQueue.getAttribute("aria-expanded"), "true");
       await page.evaluate((data) => {
         window.closeTestVenue();
         window.openTestVenue("host");
@@ -1880,9 +1880,11 @@ try {
       }, busyVenue);
       await showFullQueue.waitFor();
       assert.equal(await waitingMatches.count(), queue(busyVenue).length);
-      assert.equal(await showFullQueue.getAttribute("aria-pressed"), "true");
+      assert.equal(await showFullQueue.getAttribute("aria-expanded"), "true");
+      assert.equal(await showFullQueue.textContent(), venueFilipino ? "Magpakita ng mas kaunting laban" : "Show fewer matches");
       await showFullQueue.click();
       assert.equal(await waitingMatches.count(), 8);
+      assert.equal(await showFullQueue.textContent(), venueFilipino ? "Ipakita ang buong pila" : "Show full queue");
       await page.evaluate(() => window.closeTestVenue());
       if (venueFilipino) await setVenueLanguage("en");
       console.log(`Private venue display, live updates, and layout passed at ${width}px.`);
