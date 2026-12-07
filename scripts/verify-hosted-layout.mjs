@@ -520,6 +520,7 @@ try {
       await modal.getByText("This lineup is locked for the rest of the tournament.").waitFor();
       assert.equal(await modal.getByRole("textbox", { name: /Combos/ }).inputValue(), "Dran Sword 3-60 Flat");
       assert.equal(await modal.getByRole("button", { name: "Save lineup" }).count(), 0);
+      assert.equal(await modal.getAttribute("data-title"), "My tournament lineups");
       await page.getByRole("button", { name: "+ Create tournament", exact: true }).click();
       await modal.getByLabel("Tournament name").fill("Test Open");
       assert.equal(await modal.getByLabel("Top Cut points to win").isVisible(), false);
