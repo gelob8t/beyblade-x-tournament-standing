@@ -196,6 +196,7 @@ const firebase = `
   const lobby = { open: false, lineupPhase: "qualifying" };
   const player = { lineup: [] };
   window.setTestLineupRules = (rules) => { lobby.deckRules = rules; };
+  window.unlockTestLineup = () => { lobby.lineupPhase = "qualifying"; };
   window.lockTestLineup = () => { lobby.lineupPhase = "locked"; };
   export const getDoc = async (ref) => ({
     metadata: { fromCache: ref.paymentUid === "casey" && Boolean(cachedCaseyReceipt), hasPendingWrites: false },
@@ -527,12 +528,22 @@ try {
         const { initLanguage } = await import("/js/language.js");
         localStorage.setItem("bbx-language", "fil");
         initLanguage();
+        window.unlockTestLineup();
         window.setTestLineupRules({ size: 3, repeats: false, allowed: ["Dran Sword", "Ball"] });
       });
       const filipinoLineupButton = page.getByRole("button", { name: "Mga lineup ko sa torneo" });
       assert.equal(await filipinoLineupButton.getAttribute("lang"), "fil");
       await filipinoLineupButton.click();
       await modal.getByText("3 Bey bawat manlalaro. Bawal ulitin ang mga part. Mga puwedeng gamitin na part: Dran Sword, Ball. Paghiwalayin ang mga part gamit ang ·.").waitFor();
+      const combos = modal.getByRole("textbox", { name: /Mga combo/ });
+      const saveLineup = modal.getByRole("button", { name: "I-save ang lineup" });
+      await combos.fill("A\nB\nC\nD\nE\nF");
+      await saveLineup.click();
+      await modal.getByText("Maglagay ng isa hanggang limang combo na may hanggang 160 character bawat isa.").waitFor();
+      await combos.fill("Dran Sword 3-60 Ball");
+      await page.evaluate(() => window.lockTestLineup());
+      await saveLineup.click();
+      await modal.getByText("Naka-lock na ang deck at mga combo para sa torneyong ito.").waitFor();
       await page.evaluate(async () => {
         const { initLanguage } = await import("/js/language.js");
         localStorage.setItem("bbx-language", "en");
