@@ -83,11 +83,13 @@ export function mountVenueDisplay(root, owner, eventId) {
         <a class="btn btn-ghost" data-exit>${localizedText("venueExit")}</a>
       </div>
     </header>
+    <p class="muted" data-fullscreen-status role="status" hidden></p>
     <div data-board></div>`;
   const title = root.querySelector("[data-event-title]");
   const status = root.querySelector("[role=status]");
   const board = root.querySelector("[data-board]");
   const fullscreen = root.querySelector("[data-fullscreen]");
+  const fullscreenStatus = root.querySelector("[data-fullscreen-status]");
   const exit = new URL(location.href);
   exit.search = "";
   exit.hash = "";
@@ -95,15 +97,21 @@ export function mountVenueDisplay(root, owner, eventId) {
 
   fullscreen.hidden = !document.fullscreenEnabled || !root.requestFullscreen;
   function updateFullscreen() {
+    fullscreenStatus.hidden = true;
     fullscreen.textContent = document.fullscreenElement === root ? localizedText("venueExitFullScreen") : localizedText("venueFullScreen");
   }
   document.addEventListener("fullscreenchange", updateFullscreen);
   fullscreen.onclick = async () => {
+    fullscreen.disabled = true;
+    fullscreenStatus.hidden = true;
     try {
       if (document.fullscreenElement === root) await document.exitFullscreen();
       else await root.requestFullscreen();
     } catch {
-      fullscreen.hidden = true;
+      fullscreenStatus.textContent = localizedText("venueFullScreenFailed");
+      fullscreenStatus.hidden = false;
+    } finally {
+      fullscreen.disabled = false;
     }
   };
 

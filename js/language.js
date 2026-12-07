@@ -505,6 +505,7 @@ const labels = {
   venueConnecting: ["Connecting to the tournament…", "Kumokonekta sa torneo…"],
   venueShowFullQueue: ["Show full queue", "Ipakita ang buong pila"],
   venueShowStandings: ["Show standings", "Ipakita ang ranggo"],
+  venueFullScreenFailed: ["Could not change full-screen mode. Try again.", "Hindi mapalitan ang full-screen mode. Subukan muli."],
   venueFullScreen: ["Full screen", "Buong screen"],
   venueExitFullScreen: ["Exit full screen", "Lumabas sa buong screen"],
   venueExit: ["Exit display", "Lumabas sa display"],
