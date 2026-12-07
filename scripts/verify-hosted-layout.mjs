@@ -30,7 +30,9 @@ const html = `<!doctype html><meta name="viewport" content="width=device-width, 
     const options = { modal: {
       open(title, body, cleanup) {
         this.close();
-        document.querySelector("#modal").replaceChildren(body);
+        const dialog = document.querySelector("#modal");
+        dialog.dataset.title = title;
+        dialog.replaceChildren(body);
         modalCleanup = cleanup;
       },
       close() { modalCleanup?.(); modalCleanup = null; document.querySelector("#modal").replaceChildren(); },
@@ -959,7 +961,7 @@ try {
         page.on("download", () => { downloads++; });
         const [receipt] = await Promise.all([page.waitForEvent("download"), downloadPayment.click()]);
         assert.equal(receipt.suggestedFilename(), "bbx-payment-confirmation.txt");
-        assert.equal(await modal.getByRole("heading", { name: "Entry fee · Check-in test" }).count(), 1);
+        assert.equal(await modal.getAttribute("data-title"), "Entry fee · Check-in test");
         const receiptText = await readFile(await receipt.path(), "utf8");
         assert.match(receiptText, /^Beyblade X Journey · Payment confirmation\nEvent: Check-in test\nAmount received: PHP\s+150\.50\nRecorded at \(UTC\): 1970-01-01T00:00:00\.000Z\nThe tournament host confirmed payment received at the venue\.\n$/u);
         await page.evaluate(() => { window.testReceiptServerUnavailable = true; });
