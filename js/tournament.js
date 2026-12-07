@@ -1,3 +1,4 @@
+import { localizedText } from "./language.js";
 export const FORMATS = {
   swiss: "Swiss",
   "swiss-cut": "Swiss + Top Cut",
@@ -375,10 +376,10 @@ export function buildRegisteredTournament(draft, registrations) {
   };
 }
 
-export function validateTournamentLineup(lineup, rules) {
+export function validateTournamentLineup(lineup, rules, locale = "en") {
   if (!rules) return;
   if (lineup.length !== rules.size) {
-    throw new Error(`Enter exactly ${rules.size} Beys per deck.`);
+    throw new Error(localizedText("playerDeckCount", rules.size, locale));
   }
   const normalize = (part) => part.trim().toLowerCase().replace(/\s+/g, " ");
   const allowed = new Set(rules.allowed.map(normalize));
@@ -386,12 +387,12 @@ export function validateTournamentLineup(lineup, rules) {
   for (const combo of lineup) {
     const parts = combo.split("·").map(normalize);
     if (parts.length < 3 || parts.some((part) => !part)) {
-      throw new Error("Separate each combo’s parts with · (Blade · Ratchet · Bit). Use Integrated for a built-in ratchet.");
+      throw new Error(localizedText("playerDeckFormat", undefined, locale));
     }
     for (const [i, name] of parts.entries()) {
       if (i === parts.length - 2 && name === "integrated") continue;
-      if (allowed.size && !allowed.has(name)) throw new Error(`Part is outside the allowlist: ${name}.`);
-      if (!rules.repeats && used.has(name)) throw new Error(`Part repeats in the deck: ${name}.`);
+      if (allowed.size && !allowed.has(name)) throw new Error(localizedText("playerDeckPartUnavailable", name, locale));
+      if (!rules.repeats && used.has(name)) throw new Error(localizedText("playerDeckPartRepeated", name, locale));
       used.add(name);
     }
   }
