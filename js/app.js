@@ -1096,14 +1096,14 @@ function mountDashboardEvents(panel) {
       <article class="card check-in-event"><div class="card-main"><h3>${esc(name)}</h3><p class="muted" data-i18n="${signupPaused ? "eventRegistrationPaused" : "eventRegistrationOpen"}"></p></div>
         <div class="head-actions check-in-actions">
           <button type="button" class="btn btn-ghost btn-sm" data-event-lineup="${esc(code)}" data-i18n="viewEventLineup"></button>
-          <button type="button" class="btn btn-ghost btn-sm" data-event-pass="${esc(code)}" data-i18n="checkInPass"></button>
+          <button type="button" class="btn btn-ghost btn-sm" data-event-pass="${esc(code)}" data-event-name="${esc(name ?? "")}" data-i18n="checkInPass"></button>
           <button type="button" class="btn btn-ghost btn-sm" data-event-payment="${esc(code)}" data-event-name="${esc(name)}" data-i18n="playerEntryFee"></button>
           <button type="button" class="btn btn-ghost btn-sm" data-event-chat="${esc(code)}" data-event-name="${esc(name)}" data-i18n="eventChat"></button>
         </div></article>
     `).join("")}</div>` : '<p class="muted" data-i18n="noUpcomingJoinedEvents"></p>';
     localizeLabels(panel);
     for (const button of panel.querySelectorAll("[data-event-pass]")) {
-      button.onclick = () => openPlayerCheckInPass(modal, button.dataset.eventPass);
+      button.onclick = () => openPlayerCheckInPass(modal, button.dataset.eventPass, button.dataset.eventName);
     }
     for (const button of panel.querySelectorAll("[data-event-chat]")) {
       button.onclick = () => openEventChat(modal, button.dataset.eventChat, button.dataset.eventName);

@@ -43,7 +43,7 @@ const html = `<!doctype html><meta name="viewport" content="width=device-width, 
       auth.currentUser = { uid, displayName: { avery: "Avery", baker: "Baker", drew: "Drew" }[uid] };
       renderHostedTournaments(main, { ...options, eventId });
     };
-    window.openTestPass = () => openPlayerCheckInPass(options.modal, "BCDEFGHJKLMN");
+    window.openTestPass = () => openPlayerCheckInPass(options.modal, "BCDEFGHJKLMN", "Check-in test");
     let stopVenue;
     window.openTestVenue = (owner) => {
       stopVenue?.();
@@ -1124,6 +1124,7 @@ try {
         console.log("Private event chat modes, plain text messages, and moderation passed.");
         await page.evaluate(() => window.switchTestAccount("casey", "registration"));
         await page.evaluate(() => window.openTestPass());
+        assert.match(await modal.getAttribute("data-title"), / · Check-in test$/);
         const image = modal.getByRole("img", { name: "Your tournament check-in QR code" });
         await image.waitFor();
         const passCode = await modal.getByRole("textbox", { name: "Check-in code" }).inputValue();
