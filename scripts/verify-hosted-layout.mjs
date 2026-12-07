@@ -1816,6 +1816,12 @@ try {
       const matchBoardLabel = venueFilipino ? "Ipakita ang board ng mga laban" : "Show match board";
       assert.equal(await showStandings.textContent(), standingsLabel);
       await showStandings.click();
+      const pointsTable = board.locator(".venue-standings");
+      await pointsTable.getByRole("columnheader", { name: venueFilipino ? "Puntos na nakuha" : "Points scored" }).waitFor();
+      await pointsTable.getByRole("columnheader", { name: venueFilipino ? "Puntos ng kalaban" : "Points conceded" }).waitFor();
+      const pointCells = await pointsTable.locator("tbody tr").first().getByRole("cell").allTextContents();
+      const [scored, conceded, diff] = pointCells.slice(-3).map(Number);
+      assert.equal(scored - conceded, diff);
       const standingsTable = board.getByRole("table");
       await standingsTable.waitFor();
       if (venueFilipino) {
@@ -1827,7 +1833,7 @@ try {
       await page.evaluate((data) => window.publishTestVenue(data), venueEvent);
       const firstStanding = standingsTable.getByRole("row").nth(1);
       assert.equal(await firstStanding.getByRole("rowheader").textContent(), venueEvent.players[called.winner]);
-      assert.deepEqual(await firstStanding.getByRole("cell").allTextContents(), ["1", "1", "0", "4"]);
+      assert.deepEqual(await firstStanding.getByRole("cell").allTextContents(), ["1", "1", "0", "4", "0", "4"]);
       assert.equal(await standingsTable.getByRole("rowheader").count(), names.length);
       assert.doesNotMatch(await board.innerText(), /PRIVATE/);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth === document.documentElement.clientWidth), true);

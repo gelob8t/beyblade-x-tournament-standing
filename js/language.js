@@ -503,6 +503,8 @@ const labels = {
   venuePlayer: ["Player", "Player"],
   venueWon: ["W", "Panalo"],
   venueLost: ["L", "Talo"],
+  venuePointsScored: ["Points scored", "Puntos na nakuha"],
+  venuePointsConceded: ["Points conceded", "Puntos ng kalaban"],
   venuePointDiff: ["Point diff.", "Agwat sa puntos"],
   venueConnecting: ["Connecting to the tournament…", "Kumokonekta sa torneo…"],
   venueShowFewerMatches: ["Show fewer matches", "Magpakita ng mas kaunting laban"],
