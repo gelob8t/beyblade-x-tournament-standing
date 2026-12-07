@@ -1294,6 +1294,12 @@ try {
         await page.evaluate(() => window.switchTestAccount("host", "registration"));
         const filipinoRow = page.getByRole("checkbox", { name: "I-check in si Casey" });
         await filipinoRow.uncheck();
+        page.once("dialog", async (dialog) => {
+          assert.equal(dialog.message(), "Alisin si Casey sa roster at bakantehin ang puwesto niya?");
+          await dialog.dismiss();
+        });
+        await page.getByRole("button", { name: "Alisin si Casey", exact: true }).click();
+        await filipinoRow.waitFor();
         await page.getByRole("button", { name: "Pamahalaan ang check-in staff" }).click();
         await modal.getByRole("textbox", { name: "Pangalan ng blader na itatalagang staff" }).fill("Judge");
         await modal.getByRole("button", { name: "Maghanap ng staff" }).click();
