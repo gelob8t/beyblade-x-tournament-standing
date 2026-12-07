@@ -1,5 +1,5 @@
 {
-  "updated": "2026-11-30",
+  "updated": "2026-12-07",
   "note": "Combo tiers come from community votes, refreshed weekly. Blade, Ratchet and Bit rankings are BBX Weekly's top 15 (or fewer), based on podium finishes at official WBO events.",
   "partsSource": {
     "name": "BBX Weekly",
@@ -389,6 +389,6 @@
       "note": "Anti-attack, disrupts the aggressor's path."
     }
   ],
-  "refreshedAt": "2026-11-30T18:44:40.518Z",
+  "refreshedAt": "2026-12-07T18:49:13.029Z",
   "communityVotes": 2
 }
