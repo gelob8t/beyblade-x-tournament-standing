@@ -537,7 +537,8 @@ export async function getMyCheckInPass(code, text = englishText) {
     const [lobby, player] = await Promise.all([transaction.get(inviteRef(code)), transaction.get(ref)]);
     if (!player.exists()) throw new Error(text("checkInRegistrationUnavailable"));
     if (!lobby.data()?.open) throw new Error(text("checkInClosed"));
-    if (player.data().checkedInAt) return { checkedIn: true };
+    const { checkedInAt } = player.data();
+    if (checkedInAt) return { checkedIn: true, checkedInAt };
 
     const { checkInPass: existing, name } = player.data();
     const pass = existing || makeCode(16);

@@ -298,6 +298,7 @@ const firebase = `
           Object.assign(paymentReceipts.get(ref.paymentUid), updated, { voidedAt: paymentTime });
         } else if (ref.checkInPlayer) {
           Object.assign(checkInPlayer, updated);
+          if (updated.checkedInAt) checkInPlayer.checkedInAt = paymentTime;
           rosterListener?.({ docs: rosterDocs() });
         } else if (ref.pass) {
           Object.assign(passes.get(ref.pass), updated);
@@ -1264,6 +1265,10 @@ try {
           window.openTestPass();
         });
         await modal.getByText("Nakapag-check in ka na.", { exact: true }).waitFor();
+        const checkedInTime = modal.locator("time[data-check-in-time]");
+        await checkedInTime.waitFor();
+        assert.equal(await checkedInTime.getAttribute("datetime"), "1970-01-01T00:00:00.000Z");
+        assert.match(await checkedInTime.textContent(), /^Oras ng check-in:/);
         assert.equal(await filipinoQr.count(), 0);
         assert.equal(await filipinoCode.count(), 0);
         await page.evaluate(async () => {
