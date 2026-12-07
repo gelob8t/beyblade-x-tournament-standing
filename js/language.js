@@ -286,6 +286,7 @@ const labels = {
   eventRegistrationOpen: ["Registration open", "Bukas ang pagpaparehistro"],
   viewEventLineup: ["View lineup", "Tingnan ang lineup"],
   checkInPass: ["Check-in pass", "Pass para sa check-in"],
+  eventCheckInPassTitle: ["Check-in pass · {value}", "Pass para sa check-in · {value}"],
   tournamentCheckInPass: ["Tournament check-in pass", "Pass para sa check-in sa torneo"],
   playerCheckInRefresh: ["Refresh check-in status", "I-refresh ang status ng pag-check in"],
   loadingCheckInPass: ["Loading your check-in pass…", "Nilo-load ang iyong pass para sa check-in…"],

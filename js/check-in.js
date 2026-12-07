@@ -7,7 +7,7 @@ import {
 
 const QR_PREFIX = "BBX-CHECK-IN:";
 
-export function openPlayerCheckInPass(modal, code) {
+export function openPlayerCheckInPass(modal, code, eventName) {
   const uid = auth.currentUser?.uid;
   if (!uid) return;
   let active = true;
@@ -81,7 +81,8 @@ export function openPlayerCheckInPass(modal, code) {
     }
   }
   refresh.onclick = load;
-  modal.open(localizedText("tournamentCheckInPass"), body, () => { active = false; });
+  const title = eventName ? localizedText("eventCheckInPassTitle", eventName) : localizedText("tournamentCheckInPass");
+  modal.open(title, body, () => { active = false; });
   void load();
 }
 
