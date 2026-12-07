@@ -364,6 +364,8 @@ const labels = {
   checkInAssignmentsLoading: ["Loading assignments…", "Nilo-load ang mga nakaatas na check-in…"],
   checkInAssignmentsEmpty: ["No check-in assignments.", "Walang nakaatas na check-in."],
   checkInAssignmentsFailed: ["Could not load check-in assignments.", "Hindi ma-load ang mga nakaatas na check-in."],
+  checkInSearchAssignments: ["Find assigned tournament", "Hanapin ang nakaatas na torneo"],
+  checkInNoMatchingAssignments: ["No assignments match your search.", "Walang nakaatas na torneo na tumutugma."],
   checkInRefreshAssignments: ["Refresh assignments", "I-refresh ang mga nakaatas na check-in"],
   checkInBackToAssignments: ["Back to check-in assignments", "Bumalik sa mga nakaatas na check-in"],
   checkInDesk: ["Check in · {value}", "Check-in · {value}"],
