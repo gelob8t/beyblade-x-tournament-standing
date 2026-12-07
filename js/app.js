@@ -1098,11 +1098,15 @@ function mountDashboardEvents(panel) {
           <button type="button" class="btn btn-ghost btn-sm" data-event-lineup="${esc(code)}" data-i18n="viewEventLineup"></button>
           <button type="button" class="btn btn-ghost btn-sm" data-event-pass="${esc(code)}" data-i18n="checkInPass"></button>
           <button type="button" class="btn btn-ghost btn-sm" data-event-payment="${esc(code)}" data-event-name="${esc(name)}" data-i18n="playerEntryFee"></button>
+          <button type="button" class="btn btn-ghost btn-sm" data-event-chat="${esc(code)}" data-event-name="${esc(name)}" data-i18n="eventChat"></button>
         </div></article>
     `).join("")}</div>` : '<p class="muted" data-i18n="noUpcomingJoinedEvents"></p>';
     localizeLabels(panel);
     for (const button of panel.querySelectorAll("[data-event-pass]")) {
       button.onclick = () => openPlayerCheckInPass(modal, button.dataset.eventPass);
+    }
+    for (const button of panel.querySelectorAll("[data-event-chat]")) {
+      button.onclick = () => openEventChat(modal, button.dataset.eventChat, button.dataset.eventName);
     }
     for (const button of panel.querySelectorAll("[data-event-payment]")) {
       button.onclick = () => openOwnPayment(modal, button.dataset.eventPayment, button.dataset.eventName);

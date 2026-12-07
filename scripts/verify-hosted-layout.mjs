@@ -1072,6 +1072,7 @@ try {
           window.openTestChat();
         });
         await modal.getByText("Check in at the desk.", { exact: true }).waitFor();
+        assert.equal(await modal.getAttribute("data-title"), "Event chat · Check-in test");
         assert.equal(await sendChat.isVisible(), false);
         await page.evaluate(() => window.switchTestAccount("host", "registration"));
         await openChat.click();
