@@ -197,6 +197,7 @@ const firebase = `
   const player = { lineup: [] };
   window.lockTestLineup = () => { lobby.lineupPhase = "locked"; };
   export const getDoc = async (ref) => ({
+    metadata: { fromCache: ref.paymentUid === "casey" && Boolean(cachedCaseyReceipt), hasPendingWrites: false },
     exists: () => {
       if (ref.publicCode) return Boolean(publicEvent);
       if (ref.ballotDraw) return Boolean(ballotDraw);
@@ -1027,8 +1028,11 @@ try {
           window.openTestPayment();
         });
         await modal.getByText(/Host confirmed PHP\s+150\.50 received at the venue/).waitFor();
+        const cachedNote = modal.getByText("Showing saved payment status. Refresh to verify it.", { exact: true });
+        await cachedNote.waitFor();
         await downloadPayment.click();
         await modal.getByText(/The host voided this payment record/).waitFor();
+        await cachedNote.waitFor({ state: "hidden" });
         const voidDate = modal.locator("time[data-payment-void-date]");
         await voidDate.waitFor();
         assert.equal(await voidDate.getAttribute("datetime"), "1970-01-01T00:00:00.000Z");
