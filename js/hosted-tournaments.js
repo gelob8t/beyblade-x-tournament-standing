@@ -364,20 +364,22 @@ export function renderHostedTournaments(main, { modal, toast, decks = [], eventI
 export function openPlayerLineup(modal, decks, selectedCode) {
   const form = document.createElement("form");
   form.className = "entry-form";
+  form.lang = currentLanguage();
+  const t = (key) => localizedText(key, undefined, form.lang);
   form.innerHTML = `
-    <label class="field"><span>Tournament</span><select name="entry" disabled></select></label>
+    <label class="field"><span>${t("playerLineupTournament")}</span><select name="entry" disabled></select></label>
     <div data-editor hidden>
-      <label class="field"><span>Copy from a saved deck</span><select name="deck">
-        <option value="">Choose a deck</option>
-        ${decks.map((deck, i) => deck.combos.length ? `<option value="${i}">${esc(deck.name || "Untitled deck")}</option>` : "").join("")}
+      <label class="field"><span>${t("playerLineupCopyDeck")}</span><select name="deck">
+        <option value="">${t("playerLineupChooseDeck")}</option>
+        ${decks.map((deck, i) => deck.combos.length ? `<option value="${i}">${esc(deck.name || t("playerLineupUntitledDeck"))}</option>` : "").join("")}
       </select></label>
-      <label class="field"><span>Combos (one per line)</span>
+      <label class="field"><span>${t("playerLineupCombos")}</span>
         <textarea name="lineup" rows="5" placeholder="Blade · Ratchet · Bit" required></textarea>
       </label>
       <p class="muted" data-deck-rules></p>
-      <div class="form-actions"><button class="btn btn-primary">Save lineup</button></div>
+      <div class="form-actions"><button class="btn btn-primary">${t("playerLineupSave")}</button></div>
     </div>
-    <p class="muted" role="status" data-status>Loading your tournaments…</p>`;
+    <p class="muted" role="status" data-status>${t("playerLineupLoadingEvents")}</p>`;
   const { entry, deck, lineup } = form.elements;
   const editor = form.querySelector("[data-editor]");
   const status = form.querySelector("[data-status]");
@@ -388,7 +390,7 @@ export function openPlayerLineup(modal, decks, selectedCode) {
     const code = entry.value;
     const current = ++request;
     editor.hidden = true;
-    status.textContent = "Loading lineup…";
+    status.textContent = t("playerLineupLoading");
     try {
       const data = await getMyLineup(code);
       if (current !== request) return;
@@ -398,7 +400,7 @@ export function openPlayerLineup(modal, decks, selectedCode) {
       deck.value = "";
       deck.closest("label").hidden = !data.editable || deck.options.length < 2;
       button.hidden = !data.editable;
-      status.textContent = data.editable ? "" : "This lineup is locked for the rest of the tournament.";
+      status.textContent = data.editable ? "" : t("playerLineupLocked");
       editor.hidden = false;
     } catch (error) {
       if (current === request) status.textContent = error.message;
@@ -416,7 +418,7 @@ export function openPlayerLineup(modal, decks, selectedCode) {
     entry.disabled = true;
     try {
       await saveMyLineup(code, lineup.value.split("\n").map((combo) => combo.trim()).filter(Boolean));
-      status.textContent = "Lineup saved.";
+      status.textContent = t("playerLineupSaved");
     } catch (error) {
       status.textContent = error.message;
     } finally {
@@ -425,10 +427,10 @@ export function openPlayerLineup(modal, decks, selectedCode) {
     }
   };
 
-  modal.open("My tournament lineups", form);
+  modal.open(t("playerLineupTitle"), form);
   listMyTournamentEntries().then((entries) => {
     if (!entries.length) {
-      status.textContent = "Join a tournament with your account to submit a lineup.";
+      status.textContent = t("playerLineupEmpty");
       return;
     }
     entry.replaceChildren(...entries.map(({ name, code }) => new Option(name, code)));
