@@ -1583,6 +1583,7 @@ try {
         page.once("dialog", (dialog) => dialog.accept());
         await leave.click();
         await modal.getByText("You have no waitlist or ballot entries.").waitFor();
+        await modal.getByText("You left the waitlist for Check-in test.", { exact: true }).waitFor();
         await joinWaitlist();
         await page.evaluate(() => {
           window.closeTestModal();
