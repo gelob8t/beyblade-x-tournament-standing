@@ -222,7 +222,13 @@ const firebase = `
       if (ref.waitUid) return waitlist.get(ref.waitUid);
       if (ref.playerCard) return undefined;
       if (ref.publicCode) return publicEvent;
-      if (ref.ballotDraw) return ballotDraw;
+      if (ref.ballotDraw) {
+        if (ballotDraw && window.failNextBallotOrderRead) {
+          window.failNextBallotOrderRead = false;
+          throw new Error("Draw order unavailable");
+        }
+        return ballotDraw;
+      }
       return ref.judgePath ? assignments.get(ref.judgePath) : ref.id === "ABCDEFGHJKLM" ? lobby : player;
     },
   });
@@ -1666,10 +1672,14 @@ try {
           await modal.getByText("Ballot closed. Draw pending.", { exact: true }).waitFor();
           await page.evaluate(() => window.closeTestModal());
           page.once("dialog", (dialog) => dialog.accept());
+          await page.evaluate(() => { window.failNextBallotOrderRead = true; });
           await page.getByRole("button", { name: "Draw ballot and fill spots" }).click();
           await page.getByText("Draw recorded. 1 player confirmed.", { exact: true }).waitFor();
           assert.equal(await page.getByRole("button", { name: "Draw ballot and fill spots" }).count(), 0);
           assert.equal(await page.getByRole("checkbox", { name: /Check in (Baker|Drew)/ }).count(), 1);
+          await page.getByText("Could not load the draw order.", { exact: true }).waitFor();
+          await page.getByRole("button", { name: "Retry loading draw order" }).click();
+          await page.locator("[data-waitlist-players] > li").waitFor();
           assert.equal(await page.locator("[data-waitlist-players] > li").count(), 1);
           const reserve = (await page.locator("[data-waitlist-players] > li").textContent()).toLowerCase();
           await page.evaluate((uid) => {
