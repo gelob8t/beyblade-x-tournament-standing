@@ -234,7 +234,7 @@ export function renderHostedTournaments(main, { modal, toast, decks = [], eventI
         <div class="head-actions host-queue-actions">
           <button type="button" class="btn btn-ghost" data-judge-assignments>My judging assignments</button>
           <button type="button" class="btn btn-ghost" data-check-in-assignments>My check-in assignments</button>
-          <button type="button" class="btn btn-ghost" data-my-lineup>My tournament lineups</button>
+          <button type="button" class="btn btn-ghost" data-my-lineup data-i18n="playerLineupTitle" lang="${currentLanguage()}">${localizedText("playerLineupTitle")}</button>
           <button type="button" class="btn btn-ghost" data-join>Join tournament</button>
           <button type="button" class="btn btn-primary" data-create>+ Create tournament</button>
         </div>

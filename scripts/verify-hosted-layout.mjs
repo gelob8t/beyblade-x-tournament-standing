@@ -529,7 +529,7 @@ try {
         initLanguage();
         window.setTestLineupRules({ size: 3, repeats: false, allowed: ["Dran Sword", "Ball"] });
       });
-      await openLineups.click();
+      await page.getByRole("button", { name: "Mga lineup ko sa torneo" }).click();
       await modal.getByText("3 Bey bawat manlalaro. Bawal ulitin ang mga part. Mga puwedeng gamitin na part: Dran Sword, Ball. Paghiwalayin ang mga part gamit ang ·.").waitFor();
       await page.evaluate(async () => {
         const { initLanguage } = await import("/js/language.js");
