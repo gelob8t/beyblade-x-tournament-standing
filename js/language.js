@@ -226,7 +226,7 @@ const labels = {
   haveAccount: ["I have an account", "May account na ako"],
   getStarted: ["Get started — free", "Magsimula nang libre"],
   findEvents: ["Find public events", "Maghanap ng mga pampublikong event"],
-  searchEvents: ["Search by name, venue or format", "Maghanap ayon sa pangalan, lugar, o format"],
+  searchEvents: ["Search by name, venue, date or format", "Maghanap ayon sa pangalan, lugar, petsa, o format"],
   downloadEventCalendar: ["Download calendar event", "I-download para sa kalendaryo"],
   downloadEventCalendarFor: ["Download calendar event for {value}", "I-download ang {value} para sa kalendaryo"],
   loadMoreEvents: ["Load more events", "Mag-load ng iba pang event"],

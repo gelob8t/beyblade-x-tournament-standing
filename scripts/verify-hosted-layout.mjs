@@ -1463,7 +1463,7 @@ try {
           assert.equal(repeatFile.match(/^UID:[a-f0-9]{32}$/m)?.[0], uid);
         }
         assert.equal(new URL(await filipinoLink.getAttribute("href")).searchParams.get("tournament"), "BCDEFGHJKLMN");
-        const filipinoSearch = modal.getByRole("searchbox", { name: "Maghanap ayon sa pangalan, lugar, o format" });
+        const filipinoSearch = modal.getByRole("searchbox", { name: "Maghanap ayon sa pangalan, lugar, petsa, o format" });
         await filipinoSearch.fill("quezon");
         await modal.getByText("Walang pampublikong event na tugma sa iyong paghahanap.").waitFor();
         await filipinoSearch.fill("manila");
@@ -1486,9 +1486,9 @@ try {
         assert.equal(new URL(await eventLink.getAttribute("href")).searchParams.get("tournament"), "BCDEFGHJKLMN");
         await modal.getByRole("searchbox").fill("quezon");
         await modal.getByText("No public events match your search.", { exact: true }).waitFor();
-        await modal.getByRole("searchbox").fill("Mánilá   check-in 2027-01-16");
+        await modal.getByRole("searchbox").fill("Mánilá   check-in Saturday 2027-01-16");
         await modal.getByRole("button", { name: "Refresh events", exact: true }).click();
-        assert.equal(await modal.getByRole("searchbox").inputValue(), "Mánilá   check-in 2027-01-16");
+        assert.equal(await modal.getByRole("searchbox").inputValue(), "Mánilá   check-in Saturday 2027-01-16");
         await eventLink.waitFor();
         await page.evaluate(() => window.openTestPublicEvents(true));
         await modal.getByRole("button", { name: "Join Check-in test" }).click();
