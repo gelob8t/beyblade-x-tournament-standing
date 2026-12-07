@@ -12,6 +12,7 @@ export function openPublicEvents(modal, onJoin) {
   const eventDateFormat = new Intl.DateTimeFormat(dateLocale, {
     weekday: "short", year: "numeric", month: "short", day: "numeric", timeZone: "UTC",
   });
+  const weekdayFormat = new Intl.DateTimeFormat(dateLocale, { weekday: "long", timeZone: "UTC" });
   body.innerHTML = `
     <label class="field"><span>${localizedText("searchEvents")}</span><input type="search" data-search></label>
     <label class="field"><span>${localizedText("publicEventsFromDate")}</span><input type="date" data-from-date max="9999-12-31"></label>
@@ -57,7 +58,8 @@ export function openPublicEvents(modal, onJoin) {
       if (!terms.length) return true;
       const day = publicEventDate(date);
       const formattedDate = day ? eventDateFormat.format(day) : "";
-      const searchable = normalizeEventSearch(`${name} ${venue} ${FORMATS[format]} ${formattedDate} ${date ?? ""}`);
+      const weekday = day ? weekdayFormat.format(day) : "";
+      const searchable = normalizeEventSearch(`${name} ${venue} ${FORMATS[format]} ${formattedDate} ${weekday} ${date ?? ""}`);
       return terms.every((term) => searchable.includes(term));
     };
     const matches = [...events.values()].filter((event) =>
