@@ -2032,6 +2032,7 @@ function openTournamentStats(owner, event, modal) {
     body.textContent = t("hostBeyStatsLoading");
     getDocs(collection(db, "users", owner, HOSTED_COLLECTION, event.id, "gameLogs")).then((snapshot) => {
       const players = tournamentGameStats(event, snapshot.docs.map((row) => row.data()));
+      const cached = snapshot.metadata?.fromCache;
       body.innerHTML = `<label class="field"><span>${t("hostBeyStatsSearch")}</span><input type="search"></label>
         <label class="field"><span>${t("hostBeyStatsSort")}</span><select>
           <option value="roster">${t("hostBeyStatsRosterOrder")}</option>
@@ -2039,6 +2040,7 @@ function openTournamentStats(owner, event, modal) {
           <option value="wins">${t("hostBeyStatsWinsOrder")}</option>
         </select></label>
         <p class="muted">${t("hostBeyStatsGuide")}</p>
+        ${cached ? `<p class="muted">${t("hostBeyStatsCached")}</p>` : ""}
         <div data-stats-list>
         ${players.map((player, i) => `
           <section class="panel" data-player-stats>
@@ -2047,7 +2049,7 @@ function openTournamentStats(owner, event, modal) {
             ${Object.keys(player.finishes).length ? `<p class="muted">${finishes(player.finishes)}</p>` : ""}
             ${player.combos.size ? `<ul aria-label="${t("hostBeyStatsRecords")}">${[...player.combos.values()].map((combo) =>
               `<li><strong>${esc(combo.name)}</strong> · ${record(combo)} <small class="muted">${finishes(combo.finishes)}</small></li>`).join("")}</ul>`
-              : `<p class="muted">${t("hostBeyStatsEmpty")}</p>`}
+              : `<p class="muted">${t(cached ? "hostBeyStatsEmptyCached" : "hostBeyStatsEmpty")}</p>`}
           </section>`).join("")}
         </div>
         <p class="muted" role="status" data-stats-count></p>`;

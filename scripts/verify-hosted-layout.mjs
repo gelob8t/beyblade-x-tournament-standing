@@ -263,7 +263,7 @@ const firebase = `
     : source === "gameLogs"
     ? window.failNextStatsLoad
       ? (window.failNextStatsLoad = false, Promise.reject(new Error("Stats unavailable")))
-      : { docs: [...gameLogs.values()].map((value) => ({ data: () => value })) }
+      : { metadata: { fromCache: Boolean(window.testStatsFromCache) }, docs: [...gameLogs.values()].map((value) => ({ data: () => value })) }
     : source === "entries"
     ? { docs: auditLog.toReversed().map((value) => ({ data: () => value })) }
     : source?.waitlistInboxFor
@@ -629,6 +629,11 @@ try {
         await statsSearch.clear();
         await modal.getByRole("status").getByText("Ipinapakita ang 8 sa 8 manlalaro.").waitFor();
         assert.equal(await modal.getByRole("heading", { name: "Bea", exact: true }).isVisible(), true);
+        await page.evaluate(() => { window.testStatsFromCache = true; });
+        await page.getByRole("button", { name: "Estadistika ng mga manlalaro at Bey" }).click();
+        await modal.getByText("Mula sa device na ito ang mga rekord ng game at Beyblade at maaaring kulang ang mga ito.").waitFor();
+        await modal.getByText("Walang resulta ng Beyblade na naka-save sa device na ito.").first().waitFor();
+        await page.evaluate(() => { window.testStatsFromCache = false; });
         const venueLink = page.getByRole("link", { name: "Buksan ang display ng venue" });
         assert.equal(await venueLink.getAttribute("href"), "?venue=open");
         await page.getByRole("button", { name: "Ihanda para sa Challonge" }).click();
