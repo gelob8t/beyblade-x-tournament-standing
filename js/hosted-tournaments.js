@@ -2055,6 +2055,7 @@ function openTournamentStats(owner, event, modal) {
           <option value="roster">${t("hostBeyStatsRosterOrder")}</option>
           <option value="name">${t("hostBeyStatsNameOrder")}</option>
           <option value="wins">${t("hostBeyStatsWinsOrder")}</option>
+            <option value="games">${t("hostBeyStatsGamesOrder")}</option>
         </select></label>
         <label class="field-check"><input type="checkbox" data-tracked-only> ${t("hostBeyStatsTrackedOnly")}</label>
         <button type="button" class="btn btn-ghost" data-stats-clear disabled>${t("hostBeyStatsClearFilters")}</button>
@@ -2121,6 +2122,10 @@ function openTournamentStats(owner, event, modal) {
           indexes.sort((a, b) => compareNames(players[a].name, players[b].name));
         } else if (sort.value === "wins") {
           indexes.sort((a, b) => rows.get(b).wins - rows.get(a).wins || compareNames(players[a].name, players[b].name));
+        } else if (sort.value === "games") {
+          const recordedGames = ({ wins, losses }) => wins + losses;
+          indexes.sort((a, b) => recordedGames(players[b]) - recordedGames(players[a])
+            || compareNames(players[a].name, players[b].name));
         }
         list.append(...indexes.map((index) => playerPanels[index]));
       };

@@ -317,6 +317,7 @@ const labels = {
   hostBeyStatsSort: ["Sort players", "Ayusin ang listahan ng manlalaro"],
   hostBeyStatsRosterOrder: ["Roster order", "Ayos sa roster"],
   hostBeyStatsNameOrder: ["Name (A–Z)", "Pangalan (A–Z)"],
+  hostBeyStatsGamesOrder: ["Most recorded games", "Pinakamaraming naitalang game"],
   hostBeyStatsWinsOrder: ["Most match wins", "Pinakamaraming panalo sa laban"],
   hostBeyStatsClearFilters: ["Clear stats filters", "I-clear ang mga filter ng estadistika"],
   hostBeyStatsCoverage: ["Recorded combos for {value} of {total} players in the loaded game logs.", "May naitalang combo para sa {value} sa {total} manlalaro sa mga na-load na rekord ng game."],
