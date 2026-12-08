@@ -332,6 +332,8 @@ const labels = {
   hostBeyStatsMatches: ["Matches", "Mga laban"],
   hostBeyStatsGames: ["Games", "Mga game"],
   hostBeyStatsPoints: ["Points", "Mga puntos"],
+  hostBeyStatsComboOneGame: ["1 recorded game", "1 naitalang game"],
+  hostBeyStatsComboGames: ["{value} recorded games", "{value} naitalang game"],
   hostBeyStatsRecords: ["Beyblade records", "Mga rekord ng Beyblade"],
   hostBeyStatsEmpty: ["No Beyblade results recorded yet.", "Wala pang naitalang resulta ng Beyblade."],
   hostBeyStatsRefreshFailed: ["Could not refresh game records. Showing saved results.", "Hindi ma-refresh ang mga rekord ng game. Ipinapakita ang mga naka-save na resulta."],
