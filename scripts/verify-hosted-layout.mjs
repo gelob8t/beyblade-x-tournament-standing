@@ -669,8 +669,8 @@ try {
         await beyRecords.waitFor();
         assert.deepEqual(await beyRecords.locator("strong").allTextContents(),
           ["Wizard Rod · 5-60 · Ball", "Dran Sword · 3-60 · Flat"]);
-        assert.match(await beyRecords.getByRole("listitem").filter({ hasText: "Wizard Rod" }).textContent(), /2 naitalang game/);
-        assert.match(await beyRecords.getByRole("listitem").filter({ hasText: "Dran Sword" }).textContent(), /1 naitalang game/);
+        assert.match(await beyRecords.getByRole("listitem").filter({ hasText: "Wizard Rod" }).textContent(), /2 naitalang game · 50% panalo/);
+        assert.match(await beyRecords.getByRole("listitem").filter({ hasText: "Dran Sword" }).textContent(), /1 naitalang game · 100% panalo/);
         await modal.getByText("May naitalang combo para sa 1 sa 8 manlalaro sa mga na-load na rekord ng game.").waitFor();
         await trackedOnly.check();
         await modal.getByRole("status").getByText("Ipinapakita ang 1 sa 8 manlalaro.").waitFor();
