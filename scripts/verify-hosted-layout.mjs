@@ -100,6 +100,11 @@ const firebase = `
     return { wins: current.wins, losses: current.losses };
   };
   const gameLogs = new Map();
+  window.seedStatsCombo = () => {
+    const matchId = event.matches.findIndex((match) => match.b !== null && match.winner !== null);
+    gameLogs.set("test-combo", { matchId, games: [{ side: 0, finish: "spin", combos: ["Wizard Rod · 5-60 · Ball"] }] });
+  };
+  window.clearStatsCombo = () => gameLogs.delete("test-combo");
   const auditLog = [];
   const chat = new Map();
   let chatMode;
@@ -611,7 +616,7 @@ try {
         await modal.getByRole("button", { name: "Subukan muli", exact: true }).click();
         await modal.getByText("Wala pang naitalang resulta ng Beyblade.", { exact: true }).first().waitFor();
         await modal.getByText(/Mga laban .*Mga game .*Mga puntos/).first().waitFor();
-        const statsSearch = modal.getByRole("searchbox", { name: "Maghanap ng manlalaro" });
+        const statsSearch = modal.getByRole("searchbox", { name: "Maghanap ng manlalaro o combo" });
         await modal.getByRole("status").getByText("Ipinapakita ang 8 sa 8 manlalaro.").waitFor();
         const statsSort = modal.getByRole("combobox", { name: "Ayusin ang listahan ng manlalaro" });
         await statsSort.selectOption("wins");
@@ -631,7 +636,7 @@ try {
         assert.equal(await modal.getByRole("heading", { name: "Alice", exact: true }).isVisible(), true);
         assert.equal(await modal.getByRole("heading", { name: "Bea", exact: true }).isVisible(), false);
         await statsSearch.fill("missing player");
-        await modal.getByText("Walang manlalarong tumugma sa paghahanap.").waitFor();
+        await modal.getByText("Walang manlalaro o naitalang combo na tumugma sa paghahanap.").waitFor();
         await statsSearch.clear();
         await modal.getByRole("status").getByText("Ipinapakita ang 8 sa 8 manlalaro.").waitFor();
         assert.equal(await modal.getByRole("heading", { name: "Bea", exact: true }).isVisible(), true);
@@ -652,6 +657,14 @@ try {
         assert.equal(await statsSearch.inputValue(), "Alice");
         assert.equal(await statsSort.inputValue(), "wins");
         await modal.getByRole("status").getByText("Ipinapakita ang 1 sa 8 manlalaro.").waitFor();
+        await page.evaluate(() => window.seedStatsCombo());
+        await page.getByRole("button", { name: "Estadistika ng mga manlalaro at Bey" }).click();
+        await statsSearch.fill("  WIZARD ROD  ");
+        await modal.getByRole("status").getByText("Ipinapakita ang 1 sa 8 manlalaro.").waitFor();
+        await modal.getByText("Wizard Rod · 5-60 · Ball", { exact: true }).waitFor();
+        await trackedOnly.check();
+        await modal.getByRole("status").getByText("Ipinapakita ang 1 sa 8 manlalaro.").waitFor();
+        await page.evaluate(() => window.clearStatsCombo());
         const venueLink = page.getByRole("link", { name: "Buksan ang display ng venue" });
         assert.equal(await venueLink.getAttribute("href"), "?venue=open");
         await page.getByRole("button", { name: "Ihanda para sa Challonge" }).click();

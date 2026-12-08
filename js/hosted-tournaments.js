@@ -2066,7 +2066,10 @@ function openTournamentStats(owner, event, modal) {
         </div>
         <p class="muted" role="status" data-stats-count></p>`;
       const playerPanels = [...body.querySelectorAll("[data-player-stats]")];
-      const playerNames = players.map(({ name }) => normalizeEventSearch(name));
+      const searchValues = players.map(({ name, combos }) => [
+        normalizeEventSearch(name),
+        ...[...combos.values()].map((combo) => normalizeEventSearch(combo.name)),
+      ]);
       const count = body.querySelector("[data-stats-count]");
       const search = body.querySelector('input[type="search"]');
       const tracked = body.querySelector("[data-tracked-only]");
@@ -2078,7 +2081,8 @@ function openTournamentStats(owner, event, modal) {
         const term = normalizeEventSearch(search.value.trim());
         let matches = 0;
         playerPanels.forEach((panel, i) => {
-          panel.hidden = !playerNames[i].includes(term) || (trackedOnly && !players[i].combos.size);
+          const matchesSearch = searchValues[i].some((value) => value.includes(term));
+          panel.hidden = !matchesSearch || (trackedOnly && !players[i].combos.size);
           if (!panel.hidden) matches++;
         });
         count.textContent = matches
