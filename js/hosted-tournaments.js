@@ -2032,7 +2032,13 @@ function openTournamentStats(owner, event, modal) {
   getDocs(collection(db, "users", owner, HOSTED_COLLECTION, event.id, "gameLogs")).then((snapshot) => {
     const players = tournamentGameStats(event, snapshot.docs.map((row) => row.data()));
     body.innerHTML = `<label class="field"><span>${t("hostBeyStatsSearch")}</span><input type="search"></label>
+      <label class="field"><span>${t("hostBeyStatsSort")}</span><select>
+        <option value="roster">${t("hostBeyStatsRosterOrder")}</option>
+        <option value="name">${t("hostBeyStatsNameOrder")}</option>
+        <option value="wins">${t("hostBeyStatsWinsOrder")}</option>
+      </select></label>
       <p class="muted">${t("hostBeyStatsGuide")}</p>
+      <div data-stats-list>
       ${players.map((player, i) => `
         <section class="panel" data-player-stats>
           <h3>${esc(player.name)}</h3>
@@ -2042,6 +2048,7 @@ function openTournamentStats(owner, event, modal) {
             `<li><strong>${esc(combo.name)}</strong> · ${record(combo)} <small class="muted">${finishes(combo.finishes)}</small></li>`).join("")}</ul>`
             : `<p class="muted">${t("hostBeyStatsEmpty")}</p>`}
         </section>`).join("")}
+      </div>
       <p class="muted" role="status" data-stats-count></p>`;
     const playerPanels = [...body.querySelectorAll("[data-player-stats]")];
     const playerNames = players.map(({ name }) => normalizeEventSearch(name));
@@ -2059,6 +2066,18 @@ function openTournamentStats(owner, event, modal) {
         : t("hostBeyStatsNoMatches");
     };
     search.oninput();
+    const sort = body.querySelector("select");
+    const list = body.querySelector("[data-stats-list]");
+    const compareNames = new Intl.Collator(body.lang, { sensitivity: "base", numeric: true }).compare;
+    sort.onchange = () => {
+      const indexes = players.map((_, index) => index);
+      if (sort.value === "name") {
+        indexes.sort((a, b) => compareNames(players[a].name, players[b].name));
+      } else if (sort.value === "wins") {
+        indexes.sort((a, b) => rows.get(b).wins - rows.get(a).wins || compareNames(players[a].name, players[b].name));
+      }
+      list.append(...indexes.map((index) => playerPanels[index]));
+    };
   }).catch(() => { body.textContent = t("hostBeyStatsFailed"); });
 }
 
