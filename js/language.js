@@ -328,6 +328,7 @@ const labels = {
   hostBeyStatsPoints: ["Points", "Mga puntos"],
   hostBeyStatsRecords: ["Beyblade records", "Mga rekord ng Beyblade"],
   hostBeyStatsEmpty: ["No Beyblade results recorded yet.", "Wala pang naitalang resulta ng Beyblade."],
+  hostBeyStatsRetry: ["Try again", "Subukan muli"],
   hostBeyStatsFailed: ["Could not load tournament stats.", "Hindi ma-load ang estadistika ng torneo."],
   hostDeckRulesTitle: ["Deck rules and stats", "Mga tuntunin sa deck at estadistika"],
   guestLineupTitle: ["Guest lineups", "Mga lineup ng bisita"],
