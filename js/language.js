@@ -333,6 +333,7 @@ const labels = {
   hostBeyStatsGames: ["Games", "Mga game"],
   hostBeyStatsPoints: ["Points", "Mga puntos"],
   hostBeyStatsComboOneGame: ["1 recorded game", "1 naitalang game"],
+  hostBeyStatsComboWinRate: ["{value} wins", "{value} panalo"],
   hostBeyStatsComboGames: ["{value} recorded games", "{value} naitalang game"],
   hostBeyStatsRecords: ["Beyblade records", "Mga rekord ng Beyblade"],
   hostBeyStatsEmpty: ["No Beyblade results recorded yet.", "Wala pang naitalang resulta ng Beyblade."],
