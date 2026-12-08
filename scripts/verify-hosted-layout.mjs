@@ -607,7 +607,7 @@ try {
         await modal.getByText("Wala pang naitalang resulta ng Beyblade.", { exact: true }).first().waitFor();
         await modal.getByText(/Mga laban .*Mga game .*Mga puntos/).first().waitFor();
         const statsSearch = modal.getByRole("searchbox", { name: "Maghanap ng manlalaro" });
-        await statsSearch.fill(" ALICE ");
+        await statsSearch.fill(" ÁLICE ");
         assert.equal(await modal.getByRole("heading", { name: "Alice", exact: true }).isVisible(), true);
         assert.equal(await modal.getByRole("heading", { name: "Bea", exact: true }).isVisible(), false);
         await statsSearch.fill("missing player");

@@ -2044,12 +2044,13 @@ function openTournamentStats(owner, event, modal) {
         </section>`).join("")}
       <p class="muted" role="status" data-no-matches hidden>${t("hostBeyStatsNoMatches")}</p>`;
     const playerPanels = [...body.querySelectorAll("[data-player-stats]")];
+    const playerNames = players.map(({ name }) => normalizeEventSearch(name));
     const noMatches = body.querySelector("[data-no-matches]");
     const search = body.querySelector('input[type="search"]');
     search.oninput = () => {
-      const term = search.value.trim().toLowerCase();
+      const term = normalizeEventSearch(search.value.trim());
       playerPanels.forEach((panel, i) => {
-        panel.hidden = !players[i].name.toLowerCase().includes(term);
+        panel.hidden = !playerNames[i].includes(term);
       });
       noMatches.hidden = playerPanels.some((panel) => !panel.hidden);
     };
