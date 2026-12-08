@@ -2030,6 +2030,7 @@ function openTournamentStats(owner, event, modal) {
     `${FINISH_LABELS[finish]} ${record(stat)}`).join(" · ");
   let searchValue = "";
   let sortValue = "roster";
+  let trackedOnly = false;
   function load(refreshButton) {
     const refreshStatus = body.querySelector("[data-stats-refresh-status]");
     if (refreshButton) {
@@ -2047,6 +2048,7 @@ function openTournamentStats(owner, event, modal) {
           <option value="name">${t("hostBeyStatsNameOrder")}</option>
           <option value="wins">${t("hostBeyStatsWinsOrder")}</option>
         </select></label>
+        <label class="field-check"><input type="checkbox" data-tracked-only> ${t("hostBeyStatsTrackedOnly")}</label>
         <p class="muted">${t("hostBeyStatsGuide")}</p>
         ${cached ? `<p class="muted">${t("hostBeyStatsCached")}</p>
           <button type="button" class="btn btn-ghost" data-stats-refresh>${t("hostBeyStatsRefresh")}</button>
@@ -2067,20 +2069,25 @@ function openTournamentStats(owner, event, modal) {
       const playerNames = players.map(({ name }) => normalizeEventSearch(name));
       const count = body.querySelector("[data-stats-count]");
       const search = body.querySelector('input[type="search"]');
+      const tracked = body.querySelector("[data-tracked-only]");
       search.value = searchValue;
-      search.oninput = () => {
+      tracked.checked = trackedOnly;
+      function filterPlayers() {
+        trackedOnly = tracked.checked;
         searchValue = search.value;
         const term = normalizeEventSearch(search.value.trim());
         let matches = 0;
         playerPanels.forEach((panel, i) => {
-          panel.hidden = !playerNames[i].includes(term);
+          panel.hidden = !playerNames[i].includes(term) || (trackedOnly && !players[i].combos.size);
           if (!panel.hidden) matches++;
         });
         count.textContent = matches
           ? t("hostBeyStatsResultCount", matches).replace("{total}", playerPanels.length)
-          : t("hostBeyStatsNoMatches");
-      };
-      search.oninput();
+          : t(trackedOnly ? "hostBeyStatsNoTrackedMatches" : "hostBeyStatsNoMatches");
+      }
+      search.oninput = filterPlayers;
+      tracked.onchange = filterPlayers;
+      filterPlayers();
       const sort = body.querySelector("select");
       const list = body.querySelector("[data-stats-list]");
       const compareNames = new Intl.Collator(body.lang, { sensitivity: "base", numeric: true }).compare;

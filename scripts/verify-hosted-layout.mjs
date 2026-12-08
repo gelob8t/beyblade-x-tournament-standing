@@ -620,6 +620,12 @@ try {
         assert.deepEqual(winCounts, [...winCounts].sort((a, b) => b - a));
         await statsSort.selectOption("name");
         assert.deepEqual(await modal.getByRole("heading", { level: 3 }).allTextContents(), names);
+        const trackedOnly = modal.getByRole("checkbox", { name: "Mga manlalarong may naitalang combo lamang" });
+        await trackedOnly.check();
+        await modal.getByRole("status").getByText("Walang tumugmang manlalaro na may naitalang combo sa mga resultang ito.").waitFor();
+        assert.equal(await modal.getByRole("heading", { level: 3 }).count(), 0);
+        await trackedOnly.uncheck();
+        await modal.getByRole("status").getByText("Ipinapakita ang 8 sa 8 manlalaro.").waitFor();
         await statsSearch.fill(" ÁLICE ");
         await modal.getByRole("status").getByText("Ipinapakita ang 1 sa 8 manlalaro.").waitFor();
         assert.equal(await modal.getByRole("heading", { name: "Alice", exact: true }).isVisible(), true);
