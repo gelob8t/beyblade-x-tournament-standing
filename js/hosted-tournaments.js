@@ -2026,6 +2026,10 @@ function openTournamentStats(owner, event, modal) {
     }
   }
   const record = ({ wins, losses }) => `${wins}–${losses}`;
+  const comboGames = (combo) => {
+    const games = combo.wins + combo.losses;
+    return games === 1 ? t("hostBeyStatsComboOneGame") : t("hostBeyStatsComboGames", games);
+  };
   const finishes = (counts) => Object.entries(counts).map(([finish, stat]) =>
     `${FINISH_LABELS[finish]} ${record(stat)}`).join(" · ");
   let searchValue = "";
@@ -2066,7 +2070,7 @@ function openTournamentStats(owner, event, modal) {
             ${player.combos.size ? `<ul aria-label="${t("hostBeyStatsRecords")}">${[...player.combos.values()]
                 .sort((a, b) => (b.wins + b.losses) - (a.wins + a.losses) || compareNames(a.name, b.name))
                 .map((combo) =>
-              `<li><strong>${esc(combo.name)}</strong> · ${record(combo)} <small class="muted">${finishes(combo.finishes)}</small></li>`).join("")}</ul>`
+              `<li><strong>${esc(combo.name)}</strong> · ${record(combo)} · ${comboGames(combo)} <small class="muted">${finishes(combo.finishes)}</small></li>`).join("")}</ul>`
               : `<p class="muted">${t(cached ? "hostBeyStatsEmptyCached" : "hostBeyStatsEmpty")}</p>`}
           </section>`).join("")}
         </div>
