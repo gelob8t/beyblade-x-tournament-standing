@@ -102,7 +102,11 @@ const firebase = `
   const gameLogs = new Map();
   window.seedStatsCombo = () => {
     const matchId = event.matches.findIndex((match) => match.b !== null && match.winner !== null);
-    gameLogs.set("test-combo", { matchId, games: [{ side: 0, finish: "spin", combos: ["Wizard Rod · 5-60 · Ball"] }] });
+    gameLogs.set("test-combo", { matchId, games: [
+      { side: 0, finish: "spin", combos: ["Dran Sword · 3-60 · Flat"] },
+      { side: 0, finish: "spin", combos: ["Wizard Rod · 5-60 · Ball"] },
+      { side: 1, finish: "spin", combos: ["Wizard Rod · 5-60 · Ball"] },
+    ] });
   };
   window.clearStatsCombo = () => gameLogs.delete("test-combo");
   const auditLog = [];
@@ -661,7 +665,10 @@ try {
         await page.getByRole("button", { name: "Estadistika ng mga manlalaro at Bey" }).click();
         await statsSearch.fill("  WIZARD ROD   5-60 BALL  ");
         await modal.getByRole("status").getByText("Ipinapakita ang 1 sa 8 manlalaro.").waitFor();
-        await modal.getByText("Wizard Rod · 5-60 · Ball", { exact: true }).waitFor();
+        const beyRecords = modal.getByRole("list", { name: "Mga rekord ng Beyblade" });
+        await beyRecords.waitFor();
+        assert.deepEqual(await beyRecords.locator("strong").allTextContents(),
+          ["Wizard Rod · 5-60 · Ball", "Dran Sword · 3-60 · Flat"]);
         await modal.getByText("May naitalang combo para sa 1 sa 8 manlalaro sa mga na-load na rekord ng game.").waitFor();
         await trackedOnly.check();
         await modal.getByRole("status").getByText("Ipinapakita ang 1 sa 8 manlalaro.").waitFor();

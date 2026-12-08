@@ -2043,6 +2043,7 @@ function openTournamentStats(owner, event, modal) {
       const players = tournamentGameStats(event, snapshot.docs.map((row) => row.data()));
       const cached = snapshot.metadata?.fromCache;
       const trackedPlayers = players.filter((player) => player.combos.size > 0).length;
+      const compareNames = new Intl.Collator(body.lang, { sensitivity: "base", numeric: true }).compare;
       body.innerHTML = `<label class="field"><span>${t("hostBeyStatsSearch")}</span><input type="search"></label>
         <label class="field"><span>${t("hostBeyStatsSort")}</span><select>
           <option value="roster">${t("hostBeyStatsRosterOrder")}</option>
@@ -2062,7 +2063,9 @@ function openTournamentStats(owner, event, modal) {
             <h3>${esc(player.name)}</h3>
             <p>${t("hostBeyStatsMatches")} ${record(rows.get(i))} · ${t("hostBeyStatsGames")} ${record(player)} · ${t("hostBeyStatsPoints")} ${rows.get(i).scored}–${rows.get(i).conceded}</p>
             ${Object.keys(player.finishes).length ? `<p class="muted">${finishes(player.finishes)}</p>` : ""}
-            ${player.combos.size ? `<ul aria-label="${t("hostBeyStatsRecords")}">${[...player.combos.values()].map((combo) =>
+            ${player.combos.size ? `<ul aria-label="${t("hostBeyStatsRecords")}">${[...player.combos.values()]
+                .sort((a, b) => (b.wins + b.losses) - (a.wins + a.losses) || compareNames(a.name, b.name))
+                .map((combo) =>
               `<li><strong>${esc(combo.name)}</strong> · ${record(combo)} <small class="muted">${finishes(combo.finishes)}</small></li>`).join("")}</ul>`
               : `<p class="muted">${t(cached ? "hostBeyStatsEmptyCached" : "hostBeyStatsEmpty")}</p>`}
           </section>`).join("")}
@@ -2104,7 +2107,6 @@ function openTournamentStats(owner, event, modal) {
       filterPlayers();
       const sort = body.querySelector("select");
       const list = body.querySelector("[data-stats-list]");
-      const compareNames = new Intl.Collator(body.lang, { sensitivity: "base", numeric: true }).compare;
       sort.value = sortValue;
       sort.onchange = () => {
         sortValue = sort.value;
