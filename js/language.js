@@ -322,6 +322,8 @@ const labels = {
   hostBeyStatsResultCount: ["Showing {value} of {total} players.", "Ipinapakita ang {value} sa {total} manlalaro."],
   hostBeyStatsNoMatches: ["No players match your search.", "Walang manlalarong tumugma sa paghahanap."],
   hostBeyStatsLoading: ["Loading tournament stats…", "Nilo-load ang estadistika ng torneo…"],
+  hostBeyStatsCached: ["Game and Beyblade records are from this device and may be incomplete.", "Mula sa device na ito ang mga rekord ng game at Beyblade at maaaring kulang ang mga ito."],
+  hostBeyStatsEmptyCached: ["No Beyblade results are saved on this device.", "Walang resulta ng Beyblade na naka-save sa device na ito."],
   hostBeyStatsGuide: ["Records are wins–losses. Points are scored–conceded. Games and Beyblade records cover matches scored with combo tracking.", "Ang mga rekord ay panalo–talo. Ang mga puntos ay nakuha–naibigay. Saklaw ng mga rekord ng game at Beyblade ang mga laban na may naitalang combo."],
   hostBeyStatsMatches: ["Matches", "Mga laban"],
   hostBeyStatsGames: ["Games", "Mga game"],
