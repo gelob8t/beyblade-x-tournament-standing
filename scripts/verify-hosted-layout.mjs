@@ -633,7 +633,14 @@ try {
         await page.getByRole("button", { name: "Estadistika ng mga manlalaro at Bey" }).click();
         await modal.getByText("Mula sa device na ito ang mga rekord ng game at Beyblade at maaaring kulang ang mga ito.").waitFor();
         await modal.getByText("Walang resulta ng Beyblade na naka-save sa device na ito.").first().waitFor();
+        await statsSearch.fill("Alice");
+        await statsSort.selectOption("wins");
         await page.evaluate(() => { window.testStatsFromCache = false; });
+        await modal.getByRole("button", { name: "I-refresh ang mga rekord ng game" }).click();
+        await modal.getByText("Wala pang naitalang resulta ng Beyblade.", { exact: true }).waitFor();
+        assert.equal(await statsSearch.inputValue(), "Alice");
+        assert.equal(await statsSort.inputValue(), "wins");
+        await modal.getByRole("status").getByText("Ipinapakita ang 1 sa 8 manlalaro.").waitFor();
         const venueLink = page.getByRole("link", { name: "Buksan ang display ng venue" });
         assert.equal(await venueLink.getAttribute("href"), "?venue=open");
         await page.getByRole("button", { name: "Ihanda para sa Challonge" }).click();

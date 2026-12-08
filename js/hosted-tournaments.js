@@ -2028,6 +2028,8 @@ function openTournamentStats(owner, event, modal) {
   const record = ({ wins, losses }) => `${wins}–${losses}`;
   const finishes = (counts) => Object.entries(counts).map(([finish, stat]) =>
     `${FINISH_LABELS[finish]} ${record(stat)}`).join(" · ");
+  let searchValue = "";
+  let sortValue = "roster";
   function load() {
     body.textContent = t("hostBeyStatsLoading");
     getDocs(collection(db, "users", owner, HOSTED_COLLECTION, event.id, "gameLogs")).then((snapshot) => {
@@ -2040,7 +2042,8 @@ function openTournamentStats(owner, event, modal) {
           <option value="wins">${t("hostBeyStatsWinsOrder")}</option>
         </select></label>
         <p class="muted">${t("hostBeyStatsGuide")}</p>
-        ${cached ? `<p class="muted">${t("hostBeyStatsCached")}</p>` : ""}
+        ${cached ? `<p class="muted">${t("hostBeyStatsCached")}</p>
+          <button type="button" class="btn btn-ghost" data-stats-refresh>${t("hostBeyStatsRefresh")}</button>` : ""}
         <div data-stats-list>
         ${players.map((player, i) => `
           <section class="panel" data-player-stats>
@@ -2057,7 +2060,9 @@ function openTournamentStats(owner, event, modal) {
       const playerNames = players.map(({ name }) => normalizeEventSearch(name));
       const count = body.querySelector("[data-stats-count]");
       const search = body.querySelector('input[type="search"]');
+      search.value = searchValue;
       search.oninput = () => {
+        searchValue = search.value;
         const term = normalizeEventSearch(search.value.trim());
         let matches = 0;
         playerPanels.forEach((panel, i) => {
@@ -2072,7 +2077,9 @@ function openTournamentStats(owner, event, modal) {
       const sort = body.querySelector("select");
       const list = body.querySelector("[data-stats-list]");
       const compareNames = new Intl.Collator(body.lang, { sensitivity: "base", numeric: true }).compare;
+      sort.value = sortValue;
       sort.onchange = () => {
+        sortValue = sort.value;
         const indexes = players.map((_, index) => index);
         if (sort.value === "name") {
           indexes.sort((a, b) => compareNames(players[a].name, players[b].name));
@@ -2081,6 +2088,8 @@ function openTournamentStats(owner, event, modal) {
         }
         list.append(...indexes.map((index) => playerPanels[index]));
       };
+      if (sortValue !== "roster") sort.onchange();
+      if (cached) body.querySelector("[data-stats-refresh]").onclick = load;
     }).catch(() => {
       const status = document.createElement("p");
       status.setAttribute("role", "status");
