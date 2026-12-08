@@ -1561,7 +1561,7 @@ function renderEvent(main, event, { back, editStadiums, editGuests, showStats, s
       </div>
       <div class="host-console-target" id="host-bracket" tabindex="-1">${bracket(event, queued, round)}</div>
       <section class="panel host-console-target" id="host-details" tabindex="-1">
-        <div class="host-section-head"><h2>Deck rules and stats</h2>
+        <div class="host-section-head"><h2 data-i18n="hostDeckRulesTitle" lang="${currentLanguage()}">${localizedText("hostDeckRulesTitle")}</h2>
           <div class="head-actions host-queue-actions">
             ${event.deckRules && event.players.some((_, index) => !event.playerUids?.[index])
               ? `<button type="button" class="btn btn-ghost" data-guest-lineups data-i18n="guestLineupTitle" lang="${currentLanguage()}">${localizedText("guestLineupTitle")}</button>` : ""}
@@ -1571,7 +1571,7 @@ function renderEvent(main, event, { back, editStadiums, editGuests, showStats, s
             <button type="button" class="btn btn-ghost" data-challonge>Challonge handoff</button>
           </div>
         </div>
-        <p class="muted">${esc(deckRulesText(event.deckRules))}</p>
+        <p class="muted" lang="${currentLanguage()}">${esc(deckRulesText(event.deckRules, currentLanguage()))}</p>
       </section>
     </div>`;
   bindBracket(main);
