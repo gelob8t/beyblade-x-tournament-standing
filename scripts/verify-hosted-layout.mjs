@@ -664,6 +664,15 @@ try {
         await modal.getByText("Wizard Rod · 5-60 · Ball", { exact: true }).waitFor();
         await trackedOnly.check();
         await modal.getByRole("status").getByText("Ipinapakita ang 1 sa 8 manlalaro.").waitFor();
+        await statsSort.selectOption("wins");
+        const clearStats = modal.getByRole("button", { name: "I-clear ang mga filter ng estadistika" });
+        await clearStats.click();
+        await modal.getByRole("status").getByText("Ipinapakita ang 8 sa 8 manlalaro.").waitFor();
+        assert.equal(await statsSearch.inputValue(), "");
+        assert.equal(await trackedOnly.isChecked(), false);
+        assert.equal(await statsSort.inputValue(), "wins");
+        assert.equal(await clearStats.isDisabled(), true);
+        assert.equal(await statsSearch.evaluate((input) => input === document.activeElement), true);
         await page.evaluate(() => window.clearStatsCombo());
         const venueLink = page.getByRole("link", { name: "Buksan ang display ng venue" });
         assert.equal(await venueLink.getAttribute("href"), "?venue=open");

@@ -318,6 +318,7 @@ const labels = {
   hostBeyStatsRosterOrder: ["Roster order", "Ayos sa roster"],
   hostBeyStatsNameOrder: ["Name (A–Z)", "Pangalan (A–Z)"],
   hostBeyStatsWinsOrder: ["Most match wins", "Pinakamaraming panalo sa laban"],
+  hostBeyStatsClearFilters: ["Clear stats filters", "I-clear ang mga filter ng estadistika"],
   hostBeyStatsTrackedOnly: ["Only players with recorded combos", "Mga manlalarong may naitalang combo lamang"],
   hostBeyStatsNoTrackedMatches: ["No matching players have recorded combos in these results.", "Walang tumugmang manlalaro na may naitalang combo sa mga resultang ito."],
   hostBeyStatsSearch: ["Find a player or combo", "Maghanap ng manlalaro o combo"],
