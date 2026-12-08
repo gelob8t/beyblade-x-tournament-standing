@@ -668,6 +668,12 @@ try {
         await firstStats.getByRole("list", { name: "Mga rekord ng Beyblade" }).waitFor();
         await statsSearch.fill("  WIZARD ROD   5-60 BALL  ");
         await modal.getByRole("status").getByText("Ipinapakita ang 1 sa 8 manlalaro.").waitFor();
+        const matchedPlayer = await modal.getByRole("heading", { level: 3 }).textContent();
+        await statsSearch.fill(`Ball ${matchedPlayer} Wizard`);
+        await modal.getByRole("status").getByText("Ipinapakita ang 1 sa 8 manlalaro.").waitFor();
+        await statsSearch.fill("Ball missing player");
+        await modal.getByText("Walang manlalaro o naitalang combo na tumugma sa paghahanap.").waitFor();
+        await statsSearch.fill("Wizard Rod");
         const beyRecords = modal.getByRole("list", { name: "Mga rekord ng Beyblade" });
         await beyRecords.waitFor();
         assert.deepEqual(await beyRecords.locator("strong").allTextContents(),

@@ -2091,11 +2091,11 @@ function openTournamentStats(owner, event, modal) {
       function filterPlayers() {
         trackedOnly = tracked.checked;
         searchValue = search.value;
-        const term = normalizeStatsSearch(search.value);
+        const terms = normalizeStatsSearch(search.value).split(" ").filter(Boolean);
         clear.disabled = !searchValue && !trackedOnly;
         let matches = 0;
         playerPanels.forEach((panel, i) => {
-          const matchesSearch = searchValues[i].some((value) => value.includes(term));
+          const matchesSearch = terms.every((term) => searchValues[i].some((value) => value.includes(term)));
           panel.hidden = !matchesSearch || (trackedOnly && !players[i].combos.size);
           if (!panel.hidden) matches++;
         });
