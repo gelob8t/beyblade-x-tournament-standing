@@ -667,6 +667,11 @@ try {
         await statsSort.selectOption({ label: "Pinakamaraming naitalang game" });
         const firstStats = modal.locator("[data-player-stats]").first();
         await firstStats.getByRole("list", { name: "Mga rekord ng Beyblade" }).waitFor();
+        await statsSort.selectOption({ label: "Pinakamataas na porsiyento ng panalo sa naitalang game" });
+        const rankedStats = modal.locator("[data-player-stats]");
+        await rankedStats.nth(0).getByText(/66\.7% panalo/).first().waitFor();
+        await rankedStats.nth(1).getByText(/33\.3% panalo/).waitFor();
+        await rankedStats.last().getByText(/Mga game 0–0/).waitFor();
         await statsSearch.fill("  WIZARD ROD   5-60 BALL  ");
         await modal.getByRole("status").getByText("Ipinapakita ang 1 sa 8 manlalaro.").waitFor();
         const matchedPlayer = await modal.getByRole("heading", { level: 3 }).textContent();

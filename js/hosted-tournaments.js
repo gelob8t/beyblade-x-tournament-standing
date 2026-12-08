@@ -2026,8 +2026,10 @@ function openTournamentStats(owner, event, modal) {
     }
   }
   const record = ({ wins, losses }) => `${wins}–${losses}`;
+  const recordedGames = ({ wins, losses }) => wins + losses;
+  const winRate = (player) => recordedGames(player) ? player.wins / recordedGames(player) : -1;
   const formatWinRate = new Intl.NumberFormat(body.lang, { style: "percent", maximumFractionDigits: 1 });
-  const gameWinRate = ({ wins, losses }) => t("hostBeyStatsComboWinRate", formatWinRate.format(wins / (wins + losses)));
+  const gameWinRate = (player) => t("hostBeyStatsComboWinRate", formatWinRate.format(winRate(player)));
   const comboGames = (combo) => {
     const games = combo.wins + combo.losses;
     return games === 1 ? t("hostBeyStatsComboOneGame") : t("hostBeyStatsComboGames", games);
@@ -2056,6 +2058,7 @@ function openTournamentStats(owner, event, modal) {
           <option value="name">${t("hostBeyStatsNameOrder")}</option>
           <option value="wins">${t("hostBeyStatsWinsOrder")}</option>
             <option value="games">${t("hostBeyStatsGamesOrder")}</option>
+            <option value="rate">${t("hostBeyStatsGameRateOrder")}</option>
         </select></label>
         <label class="field-check"><input type="checkbox" data-tracked-only> ${t("hostBeyStatsTrackedOnly")}</label>
         <button type="button" class="btn btn-ghost" data-stats-clear disabled>${t("hostBeyStatsClearFilters")}</button>
@@ -2123,8 +2126,11 @@ function openTournamentStats(owner, event, modal) {
         } else if (sort.value === "wins") {
           indexes.sort((a, b) => rows.get(b).wins - rows.get(a).wins || compareNames(players[a].name, players[b].name));
         } else if (sort.value === "games") {
-          const recordedGames = ({ wins, losses }) => wins + losses;
           indexes.sort((a, b) => recordedGames(players[b]) - recordedGames(players[a])
+            || compareNames(players[a].name, players[b].name));
+        } else if (sort.value === "rate") {
+          indexes.sort((a, b) => winRate(players[b]) - winRate(players[a])
+            || recordedGames(players[b]) - recordedGames(players[a])
             || compareNames(players[a].name, players[b].name));
         }
         list.append(...indexes.map((index) => playerPanels[index]));
