@@ -635,8 +635,13 @@ try {
         await modal.getByText("Walang resulta ng Beyblade na naka-save sa device na ito.").first().waitFor();
         await statsSearch.fill("Alice");
         await statsSort.selectOption("wins");
+        const refreshStats = modal.getByRole("button", { name: "I-refresh ang mga rekord ng game" });
+        await page.evaluate(() => { window.failNextStatsLoad = true; });
+        await refreshStats.click();
+        await modal.getByText("Hindi ma-refresh ang mga rekord ng game. Ipinapakita ang mga naka-save na resulta.").waitFor();
+        assert.equal(await modal.getByRole("heading", { name: "Alice", exact: true }).isVisible(), true);
         await page.evaluate(() => { window.testStatsFromCache = false; });
-        await modal.getByRole("button", { name: "I-refresh ang mga rekord ng game" }).click();
+        await refreshStats.click();
         await modal.getByText("Wala pang naitalang resulta ng Beyblade.", { exact: true }).filter({ visible: true }).waitFor();
         assert.equal(await statsSearch.inputValue(), "Alice");
         assert.equal(await statsSort.inputValue(), "wins");
