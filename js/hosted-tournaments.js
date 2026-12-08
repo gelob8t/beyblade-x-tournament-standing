@@ -2066,10 +2066,9 @@ function openTournamentStats(owner, event, modal) {
         </div>
         <p class="muted" role="status" data-stats-count></p>`;
       const playerPanels = [...body.querySelectorAll("[data-player-stats]")];
-      const searchValues = players.map(({ name, combos }) => [
-        normalizeEventSearch(name),
-        ...[...combos.values()].map((combo) => normalizeEventSearch(combo.name)),
-      ]);
+      const normalizeStatsSearch = (value) => normalizeEventSearch(value).replace(/[·\s]+/g, " ").trim();
+      const searchValues = players.map(({ name, combos }) =>
+        [name, ...[...combos.values()].map((combo) => combo.name)].map(normalizeStatsSearch));
       const count = body.querySelector("[data-stats-count]");
       const search = body.querySelector('input[type="search"]');
       const tracked = body.querySelector("[data-tracked-only]");
@@ -2078,7 +2077,7 @@ function openTournamentStats(owner, event, modal) {
       function filterPlayers() {
         trackedOnly = tracked.checked;
         searchValue = search.value;
-        const term = normalizeEventSearch(search.value.trim());
+        const term = normalizeStatsSearch(search.value);
         let matches = 0;
         playerPanels.forEach((panel, i) => {
           const matchesSearch = searchValues[i].some((value) => value.includes(term));
