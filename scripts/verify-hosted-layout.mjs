@@ -637,7 +637,7 @@ try {
         await statsSort.selectOption("wins");
         await page.evaluate(() => { window.testStatsFromCache = false; });
         await modal.getByRole("button", { name: "I-refresh ang mga rekord ng game" }).click();
-        await modal.getByText("Wala pang naitalang resulta ng Beyblade.", { exact: true }).waitFor();
+        await modal.getByText("Wala pang naitalang resulta ng Beyblade.", { exact: true }).filter({ visible: true }).waitFor();
         assert.equal(await statsSearch.inputValue(), "Alice");
         assert.equal(await statsSort.inputValue(), "wins");
         await modal.getByRole("status").getByText("Ipinapakita ang 1 sa 8 manlalaro.").waitFor();
