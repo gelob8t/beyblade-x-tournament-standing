@@ -602,6 +602,10 @@ try {
         await modal.getByText("Naka-lock na ang lineup na ito.", { exact: true }).waitFor();
         assert.equal(await modal.getByRole("button", { name: "I-save ang lineup ng bisita" }).isDisabled(), true);
         await page.evaluate(() => window.setTestGuestDeckRules(undefined));
+        await page.getByRole("button", { name: "Estadistika ng mga manlalaro at Bey" }).click();
+        assert.equal(await modal.getAttribute("data-title"), "Estadistika ng mga manlalaro at Bey");
+        await modal.getByText("Wala pang naitalang resulta ng Beyblade.", { exact: true }).first().waitFor();
+        await modal.getByText(/Mga laban .*Mga game .*Mga puntos/).first().waitFor();
         const venueLink = page.getByRole("link", { name: "Buksan ang display ng venue" });
         assert.equal(await venueLink.getAttribute("href"), "?venue=open");
         await page.getByRole("button", { name: "Ihanda para sa Challonge" }).click();
