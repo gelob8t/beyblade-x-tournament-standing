@@ -1565,7 +1565,7 @@ function renderEvent(main, event, { back, editStadiums, editGuests, showStats, s
           <div class="head-actions host-queue-actions">
             ${event.deckRules && event.players.some((_, index) => !event.playerUids?.[index])
               ? `<button type="button" class="btn btn-ghost" data-guest-lineups data-i18n="guestLineupTitle" lang="${currentLanguage()}">${localizedText("guestLineupTitle")}</button>` : ""}
-            <button type="button" class="btn btn-ghost" data-tournament-stats>Player and Bey stats</button>
+            <button type="button" class="btn btn-ghost" data-tournament-stats data-i18n="hostBeyStatsTitle" lang="${currentLanguage()}">${localizedText("hostBeyStatsTitle")}</button>
             <button type="button" class="btn btn-ghost" data-tournament-analytics data-i18n="analyticsTitle" lang="${currentLanguage()}">${localizedText("analyticsTitle")}</button>
             <button type="button" class="btn btn-ghost" data-audit-log data-i18n="auditTitle" lang="${currentLanguage()}">${localizedText("auditTitle")}</button>
             <button type="button" class="btn btn-ghost" data-challonge>Challonge handoff</button>
@@ -2013,8 +2013,10 @@ function openTournamentAnalytics(owner, event, modal) {
 
 function openTournamentStats(owner, event, modal) {
   const body = document.createElement("div");
-  body.textContent = "Loading tournament stats…";
-  modal.open("Player and Bey stats", body);
+  body.lang = currentLanguage();
+  const t = (key) => localizedText(key, undefined, body.lang);
+  body.textContent = t("hostBeyStatsLoading");
+  modal.open(t("hostBeyStatsTitle"), body);
   const standardPhases = ["qualifying", "cut", "elimination"];
   const rows = new Map(event.players.map((_, id) => [id, { wins: 0, losses: 0, scored: 0, conceded: 0 }]));
   for (const phase of standardPhases) {
@@ -2029,17 +2031,17 @@ function openTournamentStats(owner, event, modal) {
     `${FINISH_LABELS[finish]} ${record(stat)}`).join(" · ");
   getDocs(collection(db, "users", owner, HOSTED_COLLECTION, event.id, "gameLogs")).then((snapshot) => {
     const players = tournamentGameStats(event, snapshot.docs.map((row) => row.data()));
-    body.innerHTML = `<p class="muted">Records are wins–losses. Points are scored–conceded. Games and Beyblade records cover matches scored with combo tracking.</p>
+    body.innerHTML = `<p class="muted">${t("hostBeyStatsGuide")}</p>
       ${players.map((player, i) => `
         <section class="panel">
           <h3>${esc(player.name)}</h3>
-          <p>Matches ${record(rows.get(i))} · Games ${record(player)} · Points ${rows.get(i).scored}–${rows.get(i).conceded}</p>
+          <p>${t("hostBeyStatsMatches")} ${record(rows.get(i))} · ${t("hostBeyStatsGames")} ${record(player)} · ${t("hostBeyStatsPoints")} ${rows.get(i).scored}–${rows.get(i).conceded}</p>
           ${Object.keys(player.finishes).length ? `<p class="muted">${finishes(player.finishes)}</p>` : ""}
-          ${player.combos.size ? `<ul aria-label="Beyblade records">${[...player.combos.values()].map((combo) =>
+          ${player.combos.size ? `<ul aria-label="${t("hostBeyStatsRecords")}">${[...player.combos.values()].map((combo) =>
             `<li><strong>${esc(combo.name)}</strong> · ${record(combo)} <small class="muted">${finishes(combo.finishes)}</small></li>`).join("")}</ul>`
-            : '<p class="muted">No Beyblade results recorded yet.</p>'}
+            : `<p class="muted">${t("hostBeyStatsEmpty")}</p>`}
         </section>`).join("")}`;
-  }).catch((error) => { body.textContent = error.message || "Could not load tournament stats."; });
+  }).catch(() => { body.textContent = t("hostBeyStatsFailed"); });
 }
 
 const judgeAssignmentRef = (judge, owner, event, stadium) =>
