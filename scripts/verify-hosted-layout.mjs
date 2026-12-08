@@ -261,7 +261,9 @@ const firebase = `
     : source?.recordsFor
     ? { docs: recordDocs(source) }
     : source === "gameLogs"
-    ? { docs: [...gameLogs.values()].map((value) => ({ data: () => value })) }
+    ? window.failNextStatsLoad
+      ? (window.failNextStatsLoad = false, Promise.reject(new Error("Stats unavailable")))
+      : { docs: [...gameLogs.values()].map((value) => ({ data: () => value })) }
     : source === "entries"
     ? { docs: auditLog.toReversed().map((value) => ({ data: () => value })) }
     : source?.waitlistInboxFor
@@ -602,8 +604,11 @@ try {
         await modal.getByText("Naka-lock na ang lineup na ito.", { exact: true }).waitFor();
         assert.equal(await modal.getByRole("button", { name: "I-save ang lineup ng bisita" }).isDisabled(), true);
         await page.evaluate(() => window.setTestGuestDeckRules(undefined));
+        await page.evaluate(() => { window.failNextStatsLoad = true; });
         await page.getByRole("button", { name: "Estadistika ng mga manlalaro at Bey" }).click();
         assert.equal(await modal.getAttribute("data-title"), "Estadistika ng mga manlalaro at Bey");
+        await modal.getByRole("status").getByText("Hindi ma-load ang estadistika ng torneo.").waitFor();
+        await modal.getByRole("button", { name: "Subukan muli", exact: true }).click();
         await modal.getByText("Wala pang naitalang resulta ng Beyblade.", { exact: true }).first().waitFor();
         await modal.getByText(/Mga laban .*Mga game .*Mga puntos/).first().waitFor();
         const statsSearch = modal.getByRole("searchbox", { name: "Maghanap ng manlalaro" });
