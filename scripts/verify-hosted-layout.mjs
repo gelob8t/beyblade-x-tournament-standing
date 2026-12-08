@@ -608,6 +608,13 @@ try {
         await modal.getByText(/Mga laban .*Mga game .*Mga puntos/).first().waitFor();
         const statsSearch = modal.getByRole("searchbox", { name: "Maghanap ng manlalaro" });
         await modal.getByRole("status").getByText("Ipinapakita ang 8 sa 8 manlalaro.").waitFor();
+        const statsSort = modal.getByRole("combobox", { name: "Ayusin ang listahan ng manlalaro" });
+        await statsSort.selectOption("wins");
+        const winCounts = (await modal.getByText(/Mga laban .*Mga game .*Mga puntos/).allTextContents())
+          .map((text) => Number(text.match(/Mga laban (\d+)/)[1]));
+        assert.deepEqual(winCounts, [...winCounts].sort((a, b) => b - a));
+        await statsSort.selectOption("name");
+        assert.deepEqual(await modal.getByRole("heading", { level: 3 }).allTextContents(), names);
         await statsSearch.fill(" ÁLICE ");
         await modal.getByRole("status").getByText("Ipinapakita ang 1 sa 8 manlalaro.").waitFor();
         assert.equal(await modal.getByRole("heading", { name: "Alice", exact: true }).isVisible(), true);
