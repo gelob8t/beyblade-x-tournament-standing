@@ -2031,16 +2031,28 @@ function openTournamentStats(owner, event, modal) {
     `${FINISH_LABELS[finish]} ${record(stat)}`).join(" · ");
   getDocs(collection(db, "users", owner, HOSTED_COLLECTION, event.id, "gameLogs")).then((snapshot) => {
     const players = tournamentGameStats(event, snapshot.docs.map((row) => row.data()));
-    body.innerHTML = `<p class="muted">${t("hostBeyStatsGuide")}</p>
+    body.innerHTML = `<label class="field"><span>${t("hostBeyStatsSearch")}</span><input type="search"></label>
+      <p class="muted">${t("hostBeyStatsGuide")}</p>
       ${players.map((player, i) => `
-        <section class="panel">
+        <section class="panel" data-player-stats>
           <h3>${esc(player.name)}</h3>
           <p>${t("hostBeyStatsMatches")} ${record(rows.get(i))} · ${t("hostBeyStatsGames")} ${record(player)} · ${t("hostBeyStatsPoints")} ${rows.get(i).scored}–${rows.get(i).conceded}</p>
           ${Object.keys(player.finishes).length ? `<p class="muted">${finishes(player.finishes)}</p>` : ""}
           ${player.combos.size ? `<ul aria-label="${t("hostBeyStatsRecords")}">${[...player.combos.values()].map((combo) =>
             `<li><strong>${esc(combo.name)}</strong> · ${record(combo)} <small class="muted">${finishes(combo.finishes)}</small></li>`).join("")}</ul>`
             : `<p class="muted">${t("hostBeyStatsEmpty")}</p>`}
-        </section>`).join("")}`;
+        </section>`).join("")}
+      <p class="muted" role="status" data-no-matches hidden>${t("hostBeyStatsNoMatches")}</p>`;
+    const playerPanels = [...body.querySelectorAll("[data-player-stats]")];
+    const noMatches = body.querySelector("[data-no-matches]");
+    const search = body.querySelector('input[type="search"]');
+    search.oninput = () => {
+      const term = search.value.trim().toLowerCase();
+      playerPanels.forEach((panel, i) => {
+        panel.hidden = !players[i].name.toLowerCase().includes(term);
+      });
+      noMatches.hidden = playerPanels.some((panel) => !panel.hidden);
+    };
   }).catch(() => { body.textContent = t("hostBeyStatsFailed"); });
 }
 
