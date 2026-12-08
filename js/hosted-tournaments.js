@@ -2030,8 +2030,14 @@ function openTournamentStats(owner, event, modal) {
     `${FINISH_LABELS[finish]} ${record(stat)}`).join(" · ");
   let searchValue = "";
   let sortValue = "roster";
-  function load() {
-    body.textContent = t("hostBeyStatsLoading");
+  function load(refreshButton) {
+    const refreshStatus = body.querySelector("[data-stats-refresh-status]");
+    if (refreshButton) {
+      refreshButton.disabled = true;
+      refreshStatus.textContent = t("hostBeyStatsLoading");
+    } else {
+      body.textContent = t("hostBeyStatsLoading");
+    }
     getDocs(collection(db, "users", owner, HOSTED_COLLECTION, event.id, "gameLogs")).then((snapshot) => {
       const players = tournamentGameStats(event, snapshot.docs.map((row) => row.data()));
       const cached = snapshot.metadata?.fromCache;
@@ -2043,7 +2049,8 @@ function openTournamentStats(owner, event, modal) {
         </select></label>
         <p class="muted">${t("hostBeyStatsGuide")}</p>
         ${cached ? `<p class="muted">${t("hostBeyStatsCached")}</p>
-          <button type="button" class="btn btn-ghost" data-stats-refresh>${t("hostBeyStatsRefresh")}</button>` : ""}
+          <button type="button" class="btn btn-ghost" data-stats-refresh>${t("hostBeyStatsRefresh")}</button>
+          <p class="muted" role="status" data-stats-refresh-status></p>` : ""}
         <div data-stats-list>
         ${players.map((player, i) => `
           <section class="panel" data-player-stats>
@@ -2089,8 +2096,16 @@ function openTournamentStats(owner, event, modal) {
         list.append(...indexes.map((index) => playerPanels[index]));
       };
       if (sortValue !== "roster") sort.onchange();
-      if (cached) body.querySelector("[data-stats-refresh]").onclick = load;
+      if (cached) {
+        const refresh = body.querySelector("[data-stats-refresh]");
+        refresh.onclick = () => load(refresh);
+      }
     }).catch(() => {
+      if (refreshButton) {
+        refreshStatus.textContent = t("hostBeyStatsRefreshFailed");
+        refreshButton.disabled = false;
+        return;
+      }
       const status = document.createElement("p");
       status.setAttribute("role", "status");
       status.textContent = t("hostBeyStatsFailed");
@@ -2098,7 +2113,7 @@ function openTournamentStats(owner, event, modal) {
       retry.type = "button";
       retry.className = "btn btn-ghost";
       retry.textContent = t("hostBeyStatsRetry");
-      retry.onclick = load;
+      retry.onclick = () => load();
       body.replaceChildren(status, retry);
     });
   }

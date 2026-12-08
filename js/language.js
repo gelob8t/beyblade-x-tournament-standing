@@ -330,6 +330,7 @@ const labels = {
   hostBeyStatsPoints: ["Points", "Mga puntos"],
   hostBeyStatsRecords: ["Beyblade records", "Mga rekord ng Beyblade"],
   hostBeyStatsEmpty: ["No Beyblade results recorded yet.", "Wala pang naitalang resulta ng Beyblade."],
+  hostBeyStatsRefreshFailed: ["Could not refresh game records. Showing saved results.", "Hindi ma-refresh ang mga rekord ng game. Ipinapakita ang mga naka-save na resulta."],
   hostBeyStatsRefresh: ["Refresh game records", "I-refresh ang mga rekord ng game"],
   hostBeyStatsRetry: ["Try again", "Subukan muli"],
   hostBeyStatsFailed: ["Could not load tournament stats.", "Hindi ma-load ang estadistika ng torneo."],
