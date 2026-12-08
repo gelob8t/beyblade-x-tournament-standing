@@ -319,6 +319,7 @@ const labels = {
   hostBeyStatsNameOrder: ["Name (A–Z)", "Pangalan (A–Z)"],
   hostBeyStatsWinsOrder: ["Most match wins", "Pinakamaraming panalo sa laban"],
   hostBeyStatsClearFilters: ["Clear stats filters", "I-clear ang mga filter ng estadistika"],
+  hostBeyStatsCoverage: ["Recorded combos for {value} of {total} players in the loaded game logs.", "May naitalang combo para sa {value} sa {total} manlalaro sa mga na-load na rekord ng game."],
   hostBeyStatsTrackedOnly: ["Only players with recorded combos", "Mga manlalarong may naitalang combo lamang"],
   hostBeyStatsNoTrackedMatches: ["No matching players have recorded combos in these results.", "Walang tumugmang manlalaro na may naitalang combo sa mga resultang ito."],
   hostBeyStatsSearch: ["Find a player or combo", "Maghanap ng manlalaro o combo"],

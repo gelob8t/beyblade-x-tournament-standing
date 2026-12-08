@@ -2042,6 +2042,7 @@ function openTournamentStats(owner, event, modal) {
     getDocs(collection(db, "users", owner, HOSTED_COLLECTION, event.id, "gameLogs")).then((snapshot) => {
       const players = tournamentGameStats(event, snapshot.docs.map((row) => row.data()));
       const cached = snapshot.metadata?.fromCache;
+      const trackedPlayers = players.filter((player) => player.combos.size > 0).length;
       body.innerHTML = `<label class="field"><span>${t("hostBeyStatsSearch")}</span><input type="search"></label>
         <label class="field"><span>${t("hostBeyStatsSort")}</span><select>
           <option value="roster">${t("hostBeyStatsRosterOrder")}</option>
@@ -2051,6 +2052,7 @@ function openTournamentStats(owner, event, modal) {
         <label class="field-check"><input type="checkbox" data-tracked-only> ${t("hostBeyStatsTrackedOnly")}</label>
         <button type="button" class="btn btn-ghost" data-stats-clear disabled>${t("hostBeyStatsClearFilters")}</button>
         <p class="muted">${t("hostBeyStatsGuide")}</p>
+        <p class="muted">${t("hostBeyStatsCoverage", trackedPlayers).replace("{total}", players.length)}</p>
         ${cached ? `<p class="muted">${t("hostBeyStatsCached")}</p>
           <button type="button" class="btn btn-ghost" data-stats-refresh>${t("hostBeyStatsRefresh")}</button>
           <p class="muted" role="status" data-stats-refresh-status></p>` : ""}

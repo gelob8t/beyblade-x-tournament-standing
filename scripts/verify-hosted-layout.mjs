@@ -662,6 +662,7 @@ try {
         await statsSearch.fill("  WIZARD ROD   5-60 BALL  ");
         await modal.getByRole("status").getByText("Ipinapakita ang 1 sa 8 manlalaro.").waitFor();
         await modal.getByText("Wizard Rod · 5-60 · Ball", { exact: true }).waitFor();
+        await modal.getByText("May naitalang combo para sa 1 sa 8 manlalaro sa mga na-load na rekord ng game.").waitFor();
         await trackedOnly.check();
         await modal.getByRole("status").getByText("Ipinapakita ang 1 sa 8 manlalaro.").waitFor();
         await statsSort.selectOption("wins");
