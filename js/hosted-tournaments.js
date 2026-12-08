@@ -2014,7 +2014,7 @@ function openTournamentAnalytics(owner, event, modal) {
 function openTournamentStats(owner, event, modal) {
   const body = document.createElement("div");
   body.lang = currentLanguage();
-  const t = (key) => localizedText(key, undefined, body.lang);
+  const t = (key, value) => localizedText(key, value, body.lang);
   body.textContent = t("hostBeyStatsLoading");
   modal.open(t("hostBeyStatsTitle"), body);
   const standardPhases = ["qualifying", "cut", "elimination"];
@@ -2042,18 +2042,23 @@ function openTournamentStats(owner, event, modal) {
             `<li><strong>${esc(combo.name)}</strong> · ${record(combo)} <small class="muted">${finishes(combo.finishes)}</small></li>`).join("")}</ul>`
             : `<p class="muted">${t("hostBeyStatsEmpty")}</p>`}
         </section>`).join("")}
-      <p class="muted" role="status" data-no-matches hidden>${t("hostBeyStatsNoMatches")}</p>`;
+      <p class="muted" role="status" data-stats-count></p>`;
     const playerPanels = [...body.querySelectorAll("[data-player-stats]")];
     const playerNames = players.map(({ name }) => normalizeEventSearch(name));
-    const noMatches = body.querySelector("[data-no-matches]");
+    const count = body.querySelector("[data-stats-count]");
     const search = body.querySelector('input[type="search"]');
     search.oninput = () => {
       const term = normalizeEventSearch(search.value.trim());
+      let matches = 0;
       playerPanels.forEach((panel, i) => {
         panel.hidden = !playerNames[i].includes(term);
+        if (!panel.hidden) matches++;
       });
-      noMatches.hidden = playerPanels.some((panel) => !panel.hidden);
+      count.textContent = matches
+        ? t("hostBeyStatsResultCount", matches).replace("{total}", playerPanels.length)
+        : t("hostBeyStatsNoMatches");
     };
+    search.oninput();
   }).catch(() => { body.textContent = t("hostBeyStatsFailed"); });
 }
 

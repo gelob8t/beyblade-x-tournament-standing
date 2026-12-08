@@ -607,12 +607,15 @@ try {
         await modal.getByText("Wala pang naitalang resulta ng Beyblade.", { exact: true }).first().waitFor();
         await modal.getByText(/Mga laban .*Mga game .*Mga puntos/).first().waitFor();
         const statsSearch = modal.getByRole("searchbox", { name: "Maghanap ng manlalaro" });
+        await modal.getByRole("status").getByText("Ipinapakita ang 8 sa 8 manlalaro.").waitFor();
         await statsSearch.fill(" ÁLICE ");
+        await modal.getByRole("status").getByText("Ipinapakita ang 1 sa 8 manlalaro.").waitFor();
         assert.equal(await modal.getByRole("heading", { name: "Alice", exact: true }).isVisible(), true);
         assert.equal(await modal.getByRole("heading", { name: "Bea", exact: true }).isVisible(), false);
         await statsSearch.fill("missing player");
         await modal.getByText("Walang manlalarong tumugma sa paghahanap.").waitFor();
         await statsSearch.clear();
+        await modal.getByRole("status").getByText("Ipinapakita ang 8 sa 8 manlalaro.").waitFor();
         assert.equal(await modal.getByRole("heading", { name: "Bea", exact: true }).isVisible(), true);
         const venueLink = page.getByRole("link", { name: "Buksan ang display ng venue" });
         assert.equal(await venueLink.getAttribute("href"), "?venue=open");

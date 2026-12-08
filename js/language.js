@@ -315,6 +315,7 @@ const labels = {
   playerDeckPartRepeated: ["Part repeats in the deck: {value}.", "Naulit sa deck ang part na {value}."],
   hostBeyStatsTitle: ["Player and Bey stats", "Estadistika ng mga manlalaro at Bey"],
   hostBeyStatsSearch: ["Find a player", "Maghanap ng manlalaro"],
+  hostBeyStatsResultCount: ["Showing {value} of {total} players.", "Ipinapakita ang {value} sa {total} manlalaro."],
   hostBeyStatsNoMatches: ["No players match your search.", "Walang manlalarong tumugma sa paghahanap."],
   hostBeyStatsLoading: ["Loading tournament stats…", "Nilo-load ang estadistika ng torneo…"],
   hostBeyStatsGuide: ["Records are wins–losses. Points are scored–conceded. Games and Beyblade records cover matches scored with combo tracking.", "Ang mga rekord ay panalo–talo. Ang mga puntos ay nakuha–naibigay. Saklaw ng mga rekord ng game at Beyblade ang mga laban na may naitalang combo."],
