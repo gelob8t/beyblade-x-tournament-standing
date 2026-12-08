@@ -2049,6 +2049,7 @@ function openTournamentStats(owner, event, modal) {
           <option value="wins">${t("hostBeyStatsWinsOrder")}</option>
         </select></label>
         <label class="field-check"><input type="checkbox" data-tracked-only> ${t("hostBeyStatsTrackedOnly")}</label>
+        <button type="button" class="btn btn-ghost" data-stats-clear disabled>${t("hostBeyStatsClearFilters")}</button>
         <p class="muted">${t("hostBeyStatsGuide")}</p>
         ${cached ? `<p class="muted">${t("hostBeyStatsCached")}</p>
           <button type="button" class="btn btn-ghost" data-stats-refresh>${t("hostBeyStatsRefresh")}</button>
@@ -2072,12 +2073,14 @@ function openTournamentStats(owner, event, modal) {
       const count = body.querySelector("[data-stats-count]");
       const search = body.querySelector('input[type="search"]');
       const tracked = body.querySelector("[data-tracked-only]");
+      const clear = body.querySelector("[data-stats-clear]");
       search.value = searchValue;
       tracked.checked = trackedOnly;
       function filterPlayers() {
         trackedOnly = tracked.checked;
         searchValue = search.value;
         const term = normalizeStatsSearch(search.value);
+        clear.disabled = !searchValue && !trackedOnly;
         let matches = 0;
         playerPanels.forEach((panel, i) => {
           const matchesSearch = searchValues[i].some((value) => value.includes(term));
@@ -2090,6 +2093,12 @@ function openTournamentStats(owner, event, modal) {
       }
       search.oninput = filterPlayers;
       tracked.onchange = filterPlayers;
+      clear.onclick = () => {
+        search.value = "";
+        tracked.checked = false;
+        search.focus();
+        filterPlayers();
+      };
       filterPlayers();
       const sort = body.querySelector("select");
       const list = body.querySelector("[data-stats-list]");
