@@ -620,6 +620,7 @@ try {
         await modal.getByRole("button", { name: "Subukan muli", exact: true }).click();
         await modal.getByText("Wala pang naitalang resulta ng Beyblade.", { exact: true }).first().waitFor();
         await modal.getByText(/Mga laban .*Mga game .*Mga puntos/).first().waitFor();
+        assert.equal(await modal.getByText(/Mga game 0–0 \(/).count(), 0);
         const statsSearch = modal.getByRole("searchbox", { name: "Maghanap ng manlalaro o combo" });
         await modal.getByRole("status").getByText("Ipinapakita ang 8 sa 8 manlalaro.").waitFor();
         const statsSort = modal.getByRole("combobox", { name: "Ayusin ang listahan ng manlalaro" });
@@ -674,6 +675,7 @@ try {
         await statsSearch.fill("Ball missing player");
         await modal.getByText("Walang manlalaro o naitalang combo na tumugma sa paghahanap.").waitFor();
         await statsSearch.fill("Wizard Rod");
+        await modal.getByText(/Mga game 2–1 \(66\.7% panalo\)/).waitFor();
         const beyRecords = modal.getByRole("list", { name: "Mga rekord ng Beyblade" });
         await beyRecords.waitFor();
         assert.deepEqual(await beyRecords.locator("strong").allTextContents(),

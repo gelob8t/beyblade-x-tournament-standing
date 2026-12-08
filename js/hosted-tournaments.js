@@ -2027,7 +2027,7 @@ function openTournamentStats(owner, event, modal) {
   }
   const record = ({ wins, losses }) => `${wins}–${losses}`;
   const formatWinRate = new Intl.NumberFormat(body.lang, { style: "percent", maximumFractionDigits: 1 });
-  const comboWinRate = ({ wins, losses }) => t("hostBeyStatsComboWinRate", formatWinRate.format(wins / (wins + losses)));
+  const gameWinRate = ({ wins, losses }) => t("hostBeyStatsComboWinRate", formatWinRate.format(wins / (wins + losses)));
   const comboGames = (combo) => {
     const games = combo.wins + combo.losses;
     return games === 1 ? t("hostBeyStatsComboOneGame") : t("hostBeyStatsComboGames", games);
@@ -2068,12 +2068,12 @@ function openTournamentStats(owner, event, modal) {
         ${players.map((player, i) => `
           <section class="panel" data-player-stats>
             <h3>${esc(player.name)}</h3>
-            <p>${t("hostBeyStatsMatches")} ${record(rows.get(i))} · ${t("hostBeyStatsGames")} ${record(player)} · ${t("hostBeyStatsPoints")} ${rows.get(i).scored}–${rows.get(i).conceded}</p>
+            <p>${t("hostBeyStatsMatches")} ${record(rows.get(i))} · ${t("hostBeyStatsGames")} ${record(player)}${player.wins + player.losses > 0 ? ` (${gameWinRate(player)})` : ""} · ${t("hostBeyStatsPoints")} ${rows.get(i).scored}–${rows.get(i).conceded}</p>
             ${Object.keys(player.finishes).length ? `<p class="muted">${finishes(player.finishes)}</p>` : ""}
             ${player.combos.size ? `<ul aria-label="${t("hostBeyStatsRecords")}">${[...player.combos.values()]
                 .sort((a, b) => (b.wins + b.losses) - (a.wins + a.losses) || compareNames(a.name, b.name))
                 .map((combo) =>
-              `<li><strong>${esc(combo.name)}</strong> · ${record(combo)} · ${comboGames(combo)} · ${comboWinRate(combo)} <small class="muted">${finishes(combo.finishes)}</small></li>`).join("")}</ul>`
+              `<li><strong>${esc(combo.name)}</strong> · ${record(combo)} · ${comboGames(combo)} · ${gameWinRate(combo)} <small class="muted">${finishes(combo.finishes)}</small></li>`).join("")}</ul>`
               : `<p class="muted">${t(cached ? "hostBeyStatsEmptyCached" : "hostBeyStatsEmpty")}</p>`}
           </section>`).join("")}
         </div>
