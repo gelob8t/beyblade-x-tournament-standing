@@ -592,6 +592,10 @@ try {
         }, value);
         await setHandoffLanguage("fil");
         await page.evaluate(() => window.setTestGuestDeckRules({ size: 3, repeats: true, allowed: [] }));
+        const hostDeckRules = page.locator("#host-details");
+        await hostDeckRules.getByRole("heading", { name: "Mga tuntunin sa deck at estadistika" }).waitFor();
+        const rules = hostDeckRules.getByText("3 Bey bawat manlalaro. Puwedeng ulitin ang mga part. Puwedeng gamitin ang lahat ng part. Paghiwalayin ang mga part gamit ang ·.");
+        assert.equal(await rules.getAttribute("lang"), "fil");
         await page.getByRole("button", { name: "Mga lineup ng bisita" }).click();
         assert.equal(await modal.getAttribute("data-title"), "Mga lineup ng bisita");
         await modal.getByRole("combobox", { name: "Bisita" }).waitFor();

@@ -313,6 +313,7 @@ const labels = {
   playerDeckFormat: ["Separate each combo’s parts with · (Blade · Ratchet · Bit). Use Integrated for a built-in ratchet.", "Paghiwalayin ang mga part gamit ang · (Blade · Ratchet · Bit). Gamitin ang Integrated kung built-in ang ratchet."],
   playerDeckPartUnavailable: ["Part is outside the allowlist: {value}.", "Wala sa listahan ng mga puwedeng gamitin ang part na {value}."],
   playerDeckPartRepeated: ["Part repeats in the deck: {value}.", "Naulit sa deck ang part na {value}."],
+  hostDeckRulesTitle: ["Deck rules and stats", "Mga tuntunin sa deck at estadistika"],
   guestLineupTitle: ["Guest lineups", "Mga lineup ng bisita"],
   guestLineupPlayer: ["Guest player", "Bisita"],
   guestLineupSave: ["Save guest lineup", "I-save ang lineup ng bisita"],
