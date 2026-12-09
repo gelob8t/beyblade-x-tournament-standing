@@ -549,8 +549,13 @@ export function openJoinTournament(modal, inviteCode = "") {
   const retry = form.querySelector("[data-invite-retry]");
   const error = form.querySelector("[data-error]");
   let queue = "";
+  let viewExistingEntry = false;
   form.onsubmit = async (e) => {
     e.preventDefault();
+    if (viewExistingEntry) {
+      openMyWaitlists(modal);
+      return;
+    }
     const button = form.querySelector("button");
     button.disabled = true;
     error.hidden = true;
@@ -609,6 +614,7 @@ export function openJoinTournament(modal, inviteCode = "") {
     const button = form.querySelector("button");
     const description = form.querySelector("[data-invite-name]");
     function loadInvitation({ restoreFocus = false } = {}) {
+      viewExistingEntry = false;
       button.disabled = true;
       error.hidden = true;
       form.querySelector("[data-fee]").hidden = true;
@@ -620,13 +626,14 @@ export function openJoinTournament(modal, inviteCode = "") {
         fee.textContent = await entryFeeNotice(normalizeInviteCode(inviteCode));
         fee.hidden = !fee.textContent;
         const ballot = ballotPhase === "collecting";
+        viewExistingEntry = waitlisted && !alreadyJoined;
         queue = canWaitlist && !alreadyJoined ? (ballot ? "ballot" : "waitlist") : "";
         description.textContent = alreadyJoined ? localizedText("registrationAlreadyJoined", name)
           : waitlisted ? localizedText(ballotPhase ? "registrationViewBallot" : "registrationViewWaitlist", name)
           : unavailable ? `${name} · ${unavailable}`
           : localizedText("registrationWithAccount", name);
-        button.textContent = localizedText(queue ? (ballot ? "enterEventBallot" : "joinTournamentWaitlist") : "joinTournament");
-        button.disabled = waitlisted || Boolean(unavailable && !alreadyJoined && !queue);
+        button.textContent = localizedText(viewExistingEntry ? "myWaitlists" : queue ? (ballot ? "enterEventBallot" : "joinTournamentWaitlist") : "joinTournament");
+        button.disabled = Boolean(unavailable && !alreadyJoined && !queue && !viewExistingEntry);
         if (restoreFocus && document.activeElement === description && !button.disabled) button.focus();
       }).catch((err) => {
         description.textContent = err.message;
