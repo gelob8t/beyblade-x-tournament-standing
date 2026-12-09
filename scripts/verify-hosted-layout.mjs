@@ -276,11 +276,11 @@ const firebase = `
     : source === "entries"
     ? { docs: auditLog.toReversed().map((value) => ({ data: () => value })) }
     : source?.waitlistInboxFor
-    ? { docs: waitlistInbox.has(source.waitlistInboxFor)
+    ? (await window.testWaitlistRefresh, { docs: waitlistInbox.has(source.waitlistInboxFor)
         ? [
           ...(window.showArchivedWaitlist ? [{ id: "ABCDEFGHJKLM", data: () => ({ name: "Archived Open" }) }] : []),
           { id: checkInCode, data: () => waitlistInbox.get(source.waitlistInboxFor) },
-        ] : [] }
+        ] : [] })
     : source === "waitlist"
     ? { docs: waitlistDocs() }
     : source?.pass
@@ -1795,7 +1795,17 @@ try {
         assert.equal(await waitlistSearch.evaluate((input) => input === document.activeElement), true);
         await modal.getByRole("heading", { name: "Check-in test" }).waitFor();
         await page.evaluate(() => { window.showArchivedWaitlist = false; });
+        await page.evaluate(() => {
+          window.testWaitlistRefresh = new Promise((resolve) => { window.finishWaitlistRefresh = resolve; });
+        });
         await modal.getByRole("button", { name: "Refresh waitlist status" }).click();
+        await waitlistSearch.fill("Check-in");
+        await page.evaluate(() => {
+          window.finishWaitlistRefresh();
+          window.testWaitlistRefresh = undefined;
+        });
+        await modal.getByText("Showing 1 of 1 entries.", { exact: true }).waitFor();
+        assert.equal(await waitlistSearch.inputValue(), "Check-in");
         await modal.getByText("Waitlisted", { exact: true }).waitFor();
         const leave = modal.getByRole("button", { name: "Leave waitlist" });
         page.once("dialog", async (dialog) => {
