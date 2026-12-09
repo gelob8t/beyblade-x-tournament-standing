@@ -1774,6 +1774,13 @@ try {
         });
         await modal.getByText("Waitlisted", { exact: true }).waitFor();
         assert.deepEqual(await modal.getByRole("heading", { level: 3 }).allTextContents(), ["Check-in test", "Archived Open"]);
+        const waitlistSearch = modal.getByRole("searchbox", { name: "Find a tournament" });
+        await waitlistSearch.fill(" ÁRCHIVED ");
+        assert.deepEqual(await modal.getByRole("heading", { level: 3 }).allTextContents(), ["Archived Open"]);
+        await waitlistSearch.fill("missing");
+        await modal.getByText("No waitlist or ballot entries match your search.").waitFor();
+        await waitlistSearch.clear();
+        await modal.getByRole("heading", { name: "Check-in test" }).waitFor();
         await page.evaluate(() => { window.showArchivedWaitlist = false; });
         await modal.getByRole("button", { name: "Refresh waitlist status" }).click();
         await modal.getByText("Waitlisted", { exact: true }).waitFor();
