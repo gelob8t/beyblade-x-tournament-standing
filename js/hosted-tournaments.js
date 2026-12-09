@@ -744,8 +744,12 @@ export function openMyWaitlists(modal) {
             await load();
           } catch (error) {
             if (!isCurrent()) return;
-            refresh.disabled = false;
             feedback.textContent = error.message || localizedText("leaveWaitlistFailed");
+            if (error.code === "ballot-locked") {
+              await load();
+              return;
+            }
+            refresh.disabled = false;
             buttons.forEach((action) => { action.disabled = false; });
           }
         };
