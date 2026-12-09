@@ -375,6 +375,7 @@ const labels = {
   waitlistsCached: ["Showing saved waitlist and ballot status. Refresh to check for updates.", "Ipinapakita ang naka-save na status ng waitlist at bunutan. I-refresh para tingnan ang mga update."],
   emptyWaitlistsCached: ["No waitlist or ballot entries are saved on this device.", "Walang entry sa waitlist o bunutan na naka-save sa device na ito."],
   waitlistSavedEventStatus: ["Saved registration status", "Naka-save na status ng rehistrasyon"],
+  waitlistsRefreshFailed: ["Could not refresh. Showing previously loaded entries.", "Hindi ma-refresh. Ipinapakita ang mga huling na-load na entry."],
   waitlistStatusUnavailable: ["Registration status is unavailable. Refresh to try again.", "Hindi available ang status ng rehistrasyon. I-refresh para subukan muli."],
   waitlistEntryLabel: ["Waitlist entry", "Entry sa waitlist"],
   ballotEntryLabel: ["Ballot entry", "Entry sa bunutan"],

@@ -1806,6 +1806,13 @@ try {
         await modal.getByRole("heading", { name: "Check-in test" }).waitFor();
         await page.evaluate(() => { window.showArchivedWaitlist = false; });
         await page.evaluate(() => {
+          window.testWaitlistRefresh = Promise.reject(new Error("Read unavailable"));
+          window.testWaitlistRefresh.catch(() => {});
+        });
+        await modal.getByRole("button", { name: "Refresh waitlist status" }).click();
+        await modal.getByText("Could not refresh. Showing previously loaded entries.").waitFor();
+        await modal.getByRole("heading", { name: "Check-in test" }).waitFor();
+        await page.evaluate(() => {
           window.testWaitlistRefresh = new Promise((resolve) => { window.finishWaitlistRefresh = resolve; });
         });
         await modal.getByRole("button", { name: "Refresh waitlist status" }).click();
