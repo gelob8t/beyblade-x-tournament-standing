@@ -221,10 +221,10 @@ function canJoinWaitlist(registration) {
         && (registration.count >= (registration.capacity ?? MAX_PLAYERS) || registration.waitlistCount > 0)));
 }
 
-export function joinWaitlist(rawCode, ballot = false) {
+export function joinWaitlist(rawCode, ballot = false, locale = "en") {
   const user = signedInUser();
   const code = normalizeInviteCode(rawCode);
-  if (!code) throw new Error("Enter a valid 12-character tournament invite code.");
+  if (!code) throw new Error(localizedText("enterValidInvite", undefined, locale));
   const invite = inviteRef(code);
   const position = doc(waitlistRef(code), user.uid);
   return runTransaction(db, async (transaction) => {
@@ -232,10 +232,10 @@ export function joinWaitlist(rawCode, ballot = false) {
       transaction.get(invite), transaction.get(position), transaction.get(doc(rosterRef(code), user.uid)),
     ]);
     const registration = lobby.data();
-    if (registered.exists()) throw new Error("You’re already registered for this tournament.");
+    if (registered.exists()) throw new Error(localizedText("waitlistAlreadyRegistered", undefined, locale));
     if (queued.exists()) return registration.name;
     if (!canJoinWaitlist(registration) || ballot !== (registration.ballotPhase === "collecting")) {
-      throw new Error(ballot ? "The ballot is no longer accepting entries." : "The waitlist is unavailable.");
+      throw new Error(localizedText(ballot ? "ballotJoinUnavailable" : "waitlistJoinUnavailable", undefined, locale));
     }
     const card = await transaction.get(doc(db, "playerCards", user.uid));
     transaction.set(position, { name: registrationName(card.data(), user.displayName), createdAt: serverTimestamp() });

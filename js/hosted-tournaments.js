@@ -564,7 +564,7 @@ export function openJoinTournament(modal, inviteCode = "") {
         openJoinTournament(modal, normalized);
         return;
       }
-      const result = queue ? { name: await joinWaitlist(code, queue === "ballot") } : await joinRegistration(code);
+      const result = queue ? { name: await joinWaitlist(code, queue === "ballot", form.lang) } : await joinRegistration(code);
       if (inviteCode) {
         const url = new URL(location.href);
         if (url.searchParams.get("tournament") === inviteCode) {
