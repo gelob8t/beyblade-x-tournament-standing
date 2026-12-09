@@ -1792,11 +1792,14 @@ try {
           await modal.getByText("You joined the waitlist for Check-in test.", { exact: true }).waitFor();
         };
         await joinWaitlist();
+        await page.evaluate(() => window.openTestPublicEvents(true));
+        await modal.getByRole("button", { name: "Join Check-in test" }).click();
+        await modal.getByText("You’re on the waitlist for Check-in test.", { exact: true }).waitFor();
         await page.evaluate(() => {
           window.showArchivedWaitlist = true;
           window.testWaitlistsCached = true;
-          window.openTestWaitlists();
         });
+        await modal.getByRole("button", { name: "My waitlists and ballots", exact: true }).click();
         await modal.getByText("Waitlisted", { exact: true }).waitFor();
         await modal.getByText("Waitlist entry · Waitlisted", { exact: true }).waitFor();
         await modal.getByText("Showing saved waitlist and ballot status. Refresh to check for updates.").waitFor();
