@@ -1754,6 +1754,7 @@ try {
           await modal.getByText("Check-in test · Puno na ang torneo.").waitFor();
           assert.equal(await retryInvite.isVisible(), false);
           const joinWaitlistButton = modal.getByRole("button", { name: "Sumali sa waitlist", exact: true });
+          assert.equal(await joinWaitlistButton.evaluate((button) => button === document.activeElement), true);
           await page.evaluate(() => window.setTestBallotPhase("collecting"));
           await joinWaitlistButton.click();
           await modal.getByRole("alert").getByText("Hindi available ang waitlist.").waitFor();
