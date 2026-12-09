@@ -1785,7 +1785,14 @@ try {
         assert.deepEqual(await modal.getByRole("heading", { level: 3 }).allTextContents(), ["Archived Open"]);
         await waitlistSearch.fill("missing");
         await modal.getByText("No waitlist or ballot entries match your search.").waitFor();
-        await waitlistSearch.clear();
+        await openWaitlistsOnly.check();
+        const clearWaitlist = modal.getByRole("button", { name: "Clear waitlist filters" });
+        await clearWaitlist.click();
+        await modal.getByText("Showing 2 of 2 entries.", { exact: true }).waitFor();
+        assert.equal(await waitlistSearch.inputValue(), "");
+        assert.equal(await openWaitlistsOnly.isChecked(), false);
+        assert.equal(await clearWaitlist.isDisabled(), true);
+        assert.equal(await waitlistSearch.evaluate((input) => input === document.activeElement), true);
         await modal.getByRole("heading", { name: "Check-in test" }).waitFor();
         await page.evaluate(() => { window.showArchivedWaitlist = false; });
         await modal.getByRole("button", { name: "Refresh waitlist status" }).click();

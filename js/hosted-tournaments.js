@@ -617,12 +617,14 @@ export function openMyWaitlists(modal) {
   body.className = "entry-form";
   body.lang = currentLanguage();
   body.innerHTML = `<div data-waitlist-search hidden><label class="field"><span>${localizedText("waitlistSearch")}</span><input type="search"></label>
-    <label class="field-check"><input type="checkbox"> ${localizedText("waitlistOpenOnly")}</label></div>
+    <label class="field-check"><input type="checkbox"> ${localizedText("waitlistOpenOnly")}</label>
+    <button type="button" class="btn btn-ghost" data-waitlist-clear disabled>${localizedText("waitlistClearFilters")}</button></div>
     <p class="muted" data-waitlist-action role="status"></p><div data-waitlist-results aria-live="polite"></div>
-    <div class="form-actions"><button type="button" class="btn btn-ghost">${localizedText("refreshWaitlists")}</button></div>`;
+    <div class="form-actions"><button type="button" class="btn btn-ghost" data-waitlist-refresh>${localizedText("refreshWaitlists")}</button></div>`;
   const results = body.querySelector("[data-waitlist-results]");
   const feedback = body.querySelector("[data-waitlist-action]");
-  const refresh = body.querySelector("button");
+  const refresh = body.querySelector("[data-waitlist-refresh]");
+  const clear = body.querySelector("[data-waitlist-clear]");
   const searchField = body.querySelector("[data-waitlist-search]");
   const search = searchField.querySelector('input[type="search"]');
   const openOnly = searchField.querySelector('input[type="checkbox"]');
@@ -657,6 +659,7 @@ export function openMyWaitlists(modal) {
       const count = results.querySelector("[data-waitlist-count]");
       const filterEntries = () => {
         const term = normalizeEventSearch(search.value.trim());
+        clear.disabled = !search.value && !openOnly.checked;
         let visible = 0;
         cards.forEach((card, index) => {
           card.hidden = !names[index].includes(term) || (openOnly.checked && !entries[index].open);
@@ -669,6 +672,12 @@ export function openMyWaitlists(modal) {
       searchField.hidden = false;
       search.oninput = filterEntries;
       openOnly.onchange = filterEntries;
+      clear.onclick = () => {
+        search.value = "";
+        openOnly.checked = false;
+        search.focus();
+        filterEntries();
+      };
       filterEntries();
       const buttons = results.querySelectorAll("[data-leave-waitlist]");
       for (const button of buttons) {
