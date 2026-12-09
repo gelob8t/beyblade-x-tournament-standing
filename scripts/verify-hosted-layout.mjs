@@ -1773,6 +1773,7 @@ try {
           window.openTestWaitlists();
         });
         await modal.getByText("Waitlisted", { exact: true }).waitFor();
+        await modal.getByText("Waitlist entry · Waitlisted", { exact: true }).waitFor();
         assert.deepEqual(await modal.getByRole("heading", { level: 3 }).allTextContents(), ["Check-in test", "Archived Open"]);
         const waitlistSearch = modal.getByRole("searchbox", { name: "Find a tournament" });
         const openWaitlistsOnly = modal.getByRole("checkbox", { name: "Open registrations only" });
@@ -1854,6 +1855,7 @@ try {
           }
           await page.evaluate(() => window.openTestWaitlists());
           await modal.getByText("Ballot entered", { exact: true }).waitFor();
+          await modal.getByText("Ballot entry · Ballot entered", { exact: true }).waitFor();
           const entryType = modal.getByRole("combobox", { name: "Entry type" });
           await entryType.selectOption("waitlist");
           await modal.getByText("No waitlist or ballot entries match your search.").waitFor();

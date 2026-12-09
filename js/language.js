@@ -372,6 +372,8 @@ const labels = {
   checkInRegistrationUnavailable: ["Tournament registration unavailable.", "Hindi makita ang iyong pagpaparehistro sa torneo."],
   checkInClosed: ["Check-in is closed.", "Sarado na ang check-in."],
   myWaitlists: ["My waitlists and ballots", "Mga waitlist at bunutan ko"],
+  waitlistEntryLabel: ["Waitlist entry", "Entry sa waitlist"],
+  ballotEntryLabel: ["Ballot entry", "Entry sa bunutan"],
   waitlistEntryType: ["Entry type", "Uri ng entry"],
   waitlistAllTypes: ["All entries", "Lahat ng entry"],
   waitlistOnlyType: ["Waitlist entries", "Mga entry sa waitlist"],
