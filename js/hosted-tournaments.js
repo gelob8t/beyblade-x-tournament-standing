@@ -645,20 +645,27 @@ export function openMyWaitlists(modal) {
     entryType.value = "";
     search.focus();
   }
-  async function load() {
+  async function load({ retainEntries = false } = {}) {
     refresh.disabled = true;
-    search.oninput = updateClear;
-    openOnly.onchange = updateClear;
-    entryType.onchange = updateClear;
-    clear.onclick = () => {
-      resetFilters();
-      updateClear();
-    };
-    cacheNote.hidden = true;
-    results.textContent = localizedText("loadingWaitlists");
+    const previousActions = retainEntries ? [...results.querySelectorAll("[data-leave-waitlist]")] : [];
+    if (retainEntries) {
+      previousActions.forEach((action) => { action.disabled = true; });
+      feedback.textContent = localizedText("loadingWaitlists");
+    } else {
+      search.oninput = updateClear;
+      openOnly.onchange = updateClear;
+      entryType.onchange = updateClear;
+      clear.onclick = () => {
+        resetFilters();
+        updateClear();
+      };
+      cacheNote.hidden = true;
+      results.textContent = localizedText("loadingWaitlists");
+    }
     try {
       const { entries, fromCache } = await listMyWaitlists();
       if (!isCurrent()) return;
+      if (retainEntries) feedback.textContent = "";
       cacheNote.hidden = !fromCache;
       if (!entries.length) {
         searchField.hidden = true;
@@ -733,7 +740,11 @@ export function openMyWaitlists(modal) {
         };
       }
     } catch {
-      if (isCurrent()) {
+      if (!isCurrent()) return;
+      if (retainEntries) {
+        feedback.textContent = localizedText("waitlistsRefreshFailed");
+        previousActions.forEach((action) => { action.disabled = false; });
+      } else {
         searchField.hidden = true;
         results.textContent = localizedText("waitlistsLoadFailed");
       }
@@ -743,7 +754,7 @@ export function openMyWaitlists(modal) {
   }
   refresh.onclick = () => {
     feedback.textContent = "";
-    void load();
+    void load({ retainEntries: Boolean(results.querySelector("[data-waitlist-count]")) });
   };
   modal.open(localizedText("myWaitlists"), body, () => { active = false; });
   void load();
