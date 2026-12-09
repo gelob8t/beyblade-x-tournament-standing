@@ -737,7 +737,7 @@ export function openMyWaitlists(modal) {
           refresh.disabled = true;
           buttons.forEach((action) => { action.disabled = true; });
           try {
-            await leaveWaitlist(code);
+            await leaveWaitlist(code, body.lang);
             if (!isCurrent()) return;
             const resultKey = ballotPhase === "collecting" ? "ballotWithdrawalSucceeded" : "waitlistWithdrawalSucceeded";
             feedback.textContent = localizedText(resultKey, name);

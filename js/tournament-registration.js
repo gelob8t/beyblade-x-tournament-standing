@@ -245,17 +245,19 @@ export function joinWaitlist(rawCode, ballot = false) {
   });
 }
 
-export function leaveWaitlist(code) {
+export function leaveWaitlist(code, locale = "en") {
   const { uid } = signedInUser();
   const invite = inviteRef(code);
   const position = doc(waitlistRef(code), uid);
   return runTransaction(db, async (transaction) => {
     const [lobby, queued] = await Promise.all([transaction.get(invite), transaction.get(position)]);
     if (!queued.exists()) return;
-    if (lobby.data().ballotPhase === "closed") throw new Error("Ballot entries are locked until the draw.");
+    const registration = lobby.data();
+    if (!registration) throw new Error(localizedText("waitlistStatusUnavailable", undefined, locale));
+    if (registration.ballotPhase === "closed") throw new Error(localizedText("ballotWithdrawalLocked", undefined, locale));
     transaction.delete(position);
     transaction.delete(doc(waitlistInbox(uid), code));
-    transaction.update(invite, { waitlistCount: lobby.data().waitlistCount - 1 });
+    transaction.update(invite, { waitlistCount: registration.waitlistCount - 1 });
   });
 }
 

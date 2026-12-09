@@ -406,6 +406,7 @@ const labels = {
   withdrawBallotFor: ["Withdraw ballot entry for {value}", "Bawiin ang entry sa bunutan para sa {value}"],
   leaveWaitlist: ["Leave waitlist", "Umalis sa waitlist"],
   leaveWaitlistFor: ["Leave waitlist for {value}", "Umalis sa waitlist para sa {value}"],
+  ballotWithdrawalLocked: ["Ballot entries are locked until the draw.", "Naka-lock ang mga entry hanggang sa bunutan."],
   leaveWaitlistFailed: ["Could not leave the waitlist.", "Hindi maalis ang iyong entry sa waitlist."],
   eventChat: ["Event chat", "Chat ng event"],
   eventChatTitle: ["Event chat · {value}", "Chat ng event · {value}"],
