@@ -624,9 +624,11 @@ export function openMyWaitlists(modal) {
     </select></label>
     <label class="field-check"><input type="checkbox"> ${localizedText("waitlistOpenOnly")}</label>
     <button type="button" class="btn btn-ghost" data-waitlist-clear disabled>${localizedText("waitlistClearFilters")}</button></div>
+    <p class="muted" data-waitlist-cache hidden>${localizedText("waitlistsCached")}</p>
     <p class="muted" data-waitlist-action role="status"></p><div data-waitlist-results aria-live="polite"></div>
     <div class="form-actions"><button type="button" class="btn btn-ghost" data-waitlist-refresh>${localizedText("refreshWaitlists")}</button></div>`;
   const results = body.querySelector("[data-waitlist-results]");
+  const cacheNote = body.querySelector("[data-waitlist-cache]");
   const feedback = body.querySelector("[data-waitlist-action]");
   const refresh = body.querySelector("[data-waitlist-refresh]");
   const clear = body.querySelector("[data-waitlist-clear]");
@@ -652,13 +654,15 @@ export function openMyWaitlists(modal) {
       resetFilters();
       updateClear();
     };
+    cacheNote.hidden = true;
     results.textContent = localizedText("loadingWaitlists");
     try {
-      const entries = await listMyWaitlists();
+      const { entries, fromCache } = await listMyWaitlists();
       if (!isCurrent()) return;
+      cacheNote.hidden = !fromCache;
       if (!entries.length) {
         searchField.hidden = true;
-        results.textContent = localizedText("emptyWaitlists");
+        results.textContent = localizedText(fromCache ? "emptyWaitlistsCached" : "emptyWaitlists");
         return;
       }
       const compareNames = new Intl.Collator(body.lang, { sensitivity: "base", numeric: true }).compare;

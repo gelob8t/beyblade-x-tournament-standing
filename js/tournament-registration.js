@@ -262,13 +262,16 @@ export function leaveWaitlist(code) {
 export async function listMyWaitlists() {
   const { uid } = signedInUser();
   const snapshot = await getDocs(waitlistInbox(uid));
-  return Promise.all(snapshot.docs.map(async (row) => {
-    const registration = (await getDoc(inviteRef(row.id))).data();
+  const rows = await Promise.all(snapshot.docs.map(async (row) => {
+    const invite = await getDoc(inviteRef(row.id));
+    const registration = invite.data();
     return {
+      fromCache: invite.metadata?.fromCache,
       code: row.id, name: row.data().name, open: registration?.open, ballotPhase: registration?.ballotPhase,
       hasOpenSpot: registration?.count < (registration?.capacity ?? MAX_PLAYERS),
     };
   }));
+  return { entries: rows, fromCache: Boolean(snapshot.metadata?.fromCache || rows.some((row) => row.fromCache)) };
 }
 
 export function watchWaitlist(code, onChange, onError) {

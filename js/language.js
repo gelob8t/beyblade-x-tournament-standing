@@ -372,6 +372,8 @@ const labels = {
   checkInRegistrationUnavailable: ["Tournament registration unavailable.", "Hindi makita ang iyong pagpaparehistro sa torneo."],
   checkInClosed: ["Check-in is closed.", "Sarado na ang check-in."],
   myWaitlists: ["My waitlists and ballots", "Mga waitlist at bunutan ko"],
+  waitlistsCached: ["Showing saved waitlist and ballot status. Refresh to check for updates.", "Ipinapakita ang naka-save na status ng waitlist at bunutan. I-refresh para tingnan ang mga update."],
+  emptyWaitlistsCached: ["No waitlist or ballot entries are saved on this device.", "Walang entry sa waitlist o bunutan na naka-save sa device na ito."],
   waitlistEntryLabel: ["Waitlist entry", "Entry sa waitlist"],
   ballotEntryLabel: ["Ballot entry", "Entry sa bunutan"],
   waitlistEntryType: ["Entry type", "Uri ng entry"],
