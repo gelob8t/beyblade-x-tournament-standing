@@ -630,14 +630,26 @@ export function openMyWaitlists(modal) {
   const openOnly = searchField.querySelector('input[type="checkbox"]');
   let active = true;
   const isCurrent = () => active && auth.currentUser?.uid === uid;
+  const updateClear = () => { clear.disabled = !search.value && !openOnly.checked; };
+  function resetFilters() {
+    search.value = "";
+    openOnly.checked = false;
+    search.focus();
+  }
   async function load() {
     refresh.disabled = true;
-    searchField.hidden = true;
+    search.oninput = updateClear;
+    openOnly.onchange = updateClear;
+    clear.onclick = () => {
+      resetFilters();
+      updateClear();
+    };
     results.textContent = localizedText("loadingWaitlists");
     try {
       const entries = await listMyWaitlists();
       if (!isCurrent()) return;
       if (!entries.length) {
+        searchField.hidden = true;
         results.textContent = localizedText("emptyWaitlists");
         return;
       }
@@ -659,7 +671,7 @@ export function openMyWaitlists(modal) {
       const count = results.querySelector("[data-waitlist-count]");
       const filterEntries = () => {
         const term = normalizeEventSearch(search.value.trim());
-        clear.disabled = !search.value && !openOnly.checked;
+        updateClear();
         let visible = 0;
         cards.forEach((card, index) => {
           card.hidden = !names[index].includes(term) || (openOnly.checked && !entries[index].open);
@@ -673,9 +685,7 @@ export function openMyWaitlists(modal) {
       search.oninput = filterEntries;
       openOnly.onchange = filterEntries;
       clear.onclick = () => {
-        search.value = "";
-        openOnly.checked = false;
-        search.focus();
+        resetFilters();
         filterEntries();
       };
       filterEntries();
@@ -704,7 +714,10 @@ export function openMyWaitlists(modal) {
         };
       }
     } catch {
-      if (isCurrent()) results.textContent = localizedText("waitlistsLoadFailed");
+      if (isCurrent()) {
+        searchField.hidden = true;
+        results.textContent = localizedText("waitlistsLoadFailed");
+      }
     } finally {
       refresh.disabled = false;
     }
