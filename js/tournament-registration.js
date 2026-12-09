@@ -263,10 +263,11 @@ export async function listMyWaitlists() {
   const { uid } = signedInUser();
   const snapshot = await getDocs(waitlistInbox(uid));
   const rows = await Promise.all(snapshot.docs.map(async (row) => {
-    const invite = await getDoc(inviteRef(row.id));
-    const registration = invite.data();
+    const invite = await getDoc(inviteRef(row.id)).catch(() => null);
+    const registration = invite?.data();
     return {
-      fromCache: invite.metadata?.fromCache,
+      unavailable: !invite || (!registration && invite.metadata?.fromCache),
+      fromCache: invite?.metadata?.fromCache,
       code: row.id, name: row.data().name, open: registration?.open, ballotPhase: registration?.ballotPhase,
       hasOpenSpot: registration?.count < (registration?.capacity ?? MAX_PLAYERS),
     };
