@@ -1763,7 +1763,11 @@ try {
           });
           await joinWaitlistButton.click();
           await modal.getByRole("alert").getByText("Hindi available ang status ng rehistrasyon. I-refresh para subukan muli.").waitFor();
+          await retryInvite.waitFor();
           await page.evaluate(() => { window.testRegistrationUnavailable = false; });
+          await retryInvite.click();
+          await modal.getByText("Check-in test · Puno na ang torneo.").waitFor();
+          assert.equal(await modal.getByRole("alert").isVisible(), false);
           await joinWaitlistButton.click();
           await modal.getByText("Nasa waitlist ka na para sa Check-in test.", { exact: true }).waitFor();
           await page.evaluate(() => window.openTestWaitlists());
