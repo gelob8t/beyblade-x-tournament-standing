@@ -624,10 +624,14 @@ export function openMyWaitlists(modal) {
     </select></label>
     <label class="field-check"><input type="checkbox"> ${localizedText("waitlistOpenOnly")}</label>
     <button type="button" class="btn btn-ghost" data-waitlist-clear disabled>${localizedText("waitlistClearFilters")}</button></div>
+    <p class="muted small" data-waitlist-checked hidden><time></time></p>
     <p class="muted" data-waitlist-cache hidden>${localizedText("waitlistsCached")}</p>
     <p class="muted" data-waitlist-action role="status"></p><div data-waitlist-results aria-live="polite"></div>
     <div class="form-actions"><button type="button" class="btn btn-ghost" data-waitlist-refresh>${localizedText("refreshWaitlists")}</button></div>`;
   const results = body.querySelector("[data-waitlist-results]");
+  const checked = body.querySelector("[data-waitlist-checked]");
+  const checkedTime = checked.querySelector("time");
+  const checkedFormat = new Intl.DateTimeFormat(body.lang, { dateStyle: "medium", timeStyle: "short" });
   const cacheNote = body.querySelector("[data-waitlist-cache]");
   const feedback = body.querySelector("[data-waitlist-action]");
   const refresh = body.querySelector("[data-waitlist-refresh]");
@@ -659,6 +663,7 @@ export function openMyWaitlists(modal) {
         resetFilters();
         updateClear();
       };
+      checked.hidden = true;
       cacheNote.hidden = true;
       results.textContent = localizedText("loadingWaitlists");
     }
@@ -667,6 +672,12 @@ export function openMyWaitlists(modal) {
       if (!isCurrent()) return;
       if (retainEntries) feedback.textContent = "";
       cacheNote.hidden = !fromCache;
+      checked.hidden = fromCache || entries.some((entry) => entry.unavailable);
+      if (!checked.hidden) {
+        const now = new Date();
+        checkedTime.dateTime = now.toISOString();
+        checkedTime.textContent = localizedText("waitlistsLastChecked", checkedFormat.format(now), body.lang);
+      }
       if (!entries.length) {
         searchField.hidden = true;
         results.textContent = localizedText(fromCache ? "emptyWaitlistsCached" : "emptyWaitlists");

@@ -1777,6 +1777,7 @@ try {
         await modal.getByText("Waitlisted", { exact: true }).waitFor();
         await modal.getByText("Waitlist entry · Waitlisted", { exact: true }).waitFor();
         await modal.getByText("Showing saved waitlist and ballot status. Refresh to check for updates.").waitFor();
+        assert.equal(await modal.locator("[data-waitlist-checked]").isVisible(), false);
         const cachedWaitlist = modal.getByRole("article").filter({ hasText: "Check-in test" });
         await cachedWaitlist.getByText("Saved registration status", { exact: true }).waitFor();
         await page.evaluate(() => { window.testWaitlistsCached = false; });
@@ -1822,6 +1823,10 @@ try {
           window.testWaitlistRefresh = undefined;
         });
         await modal.getByText("Showing 1 of 1 entries.", { exact: true }).waitFor();
+        const lastChecked = modal.locator("[data-waitlist-checked] time");
+        await lastChecked.waitFor();
+        assert.match(await lastChecked.textContent(), /^Last checked /);
+        assert.ok(Number.isFinite(Date.parse(await lastChecked.getAttribute("datetime"))));
         assert.equal(await cachedWaitlist.getByText("Saved registration status", { exact: true }).count(), 0);
         assert.equal(await waitlistSearch.inputValue(), "Check-in");
         await modal.getByText("Waitlisted", { exact: true }).waitFor();
