@@ -1854,6 +1854,13 @@ try {
           }
           await page.evaluate(() => window.openTestWaitlists());
           await modal.getByText("Ballot entered", { exact: true }).waitFor();
+          const entryType = modal.getByRole("combobox", { name: "Entry type" });
+          await entryType.selectOption("waitlist");
+          await modal.getByText("No waitlist or ballot entries match your search.").waitFor();
+          await entryType.selectOption("ballot");
+          await modal.getByText("Ballot entered", { exact: true }).waitFor();
+          await modal.getByRole("button", { name: "Clear waitlist filters" }).click();
+          assert.equal(await entryType.inputValue(), "");
           await page.evaluate(async () => {
             const { initLanguage } = await import("/js/language.js");
             localStorage.setItem("bbx-language", "fil");
