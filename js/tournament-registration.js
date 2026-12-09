@@ -232,6 +232,7 @@ export function joinWaitlist(rawCode, ballot = false, locale = "en") {
       transaction.get(invite), transaction.get(position), transaction.get(doc(rosterRef(code), user.uid)),
     ]);
     const registration = lobby.data();
+    if (!registration) throw new Error(localizedText("waitlistStatusUnavailable", undefined, locale));
     if (registered.exists()) throw new Error(localizedText("waitlistAlreadyRegistered", undefined, locale));
     if (queued.exists()) return registration.name;
     if (!canJoinWaitlist(registration) || ballot !== (registration.ballotPhase === "collecting")) {
