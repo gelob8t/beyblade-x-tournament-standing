@@ -276,7 +276,7 @@ const firebase = `
     : source === "entries"
     ? { docs: auditLog.toReversed().map((value) => ({ data: () => value })) }
     : source?.waitlistInboxFor
-    ? (await window.testWaitlistRefresh, { docs: waitlistInbox.has(source.waitlistInboxFor)
+    ? (await window.testWaitlistRefresh, { metadata: { fromCache: Boolean(window.testWaitlistsCached) }, docs: waitlistInbox.has(source.waitlistInboxFor)
         ? [
           ...(window.showArchivedWaitlist ? [{ id: "ABCDEFGHJKLM", data: () => ({ name: "Archived Open" }) }] : []),
           { id: checkInCode, data: () => waitlistInbox.get(source.waitlistInboxFor) },
@@ -1770,10 +1770,13 @@ try {
         await joinWaitlist();
         await page.evaluate(() => {
           window.showArchivedWaitlist = true;
+          window.testWaitlistsCached = true;
           window.openTestWaitlists();
         });
         await modal.getByText("Waitlisted", { exact: true }).waitFor();
         await modal.getByText("Waitlist entry · Waitlisted", { exact: true }).waitFor();
+        await modal.getByText("Showing saved waitlist and ballot status. Refresh to check for updates.").waitFor();
+        await page.evaluate(() => { window.testWaitlistsCached = false; });
         assert.deepEqual(await modal.getByRole("heading", { level: 3 }).allTextContents(), ["Check-in test", "Archived Open"]);
         const waitlistSearch = modal.getByRole("searchbox", { name: "Find a tournament" });
         const openWaitlistsOnly = modal.getByRole("checkbox", { name: "Open registrations only" });
