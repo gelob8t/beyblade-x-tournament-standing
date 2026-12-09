@@ -704,12 +704,12 @@ export function openMyWaitlists(modal) {
       const names = entries.map(({ name }) => normalizeEventSearch(name));
       const count = results.querySelector("[data-waitlist-count]");
       const filterEntries = () => {
-        const term = normalizeEventSearch(search.value.trim());
+        const terms = normalizeEventSearch(search.value).trim().split(/\s+/);
         updateClear();
         let visible = 0;
         cards.forEach((card, index) => {
           const { open } = entries[index];
-          card.hidden = !names[index].includes(term) || (openOnly.checked && !open)
+          card.hidden = !terms.every((term) => names[index].includes(term)) || (openOnly.checked && !open)
             || (entryType.value && entryType.value !== types[index]);
           if (!card.hidden) visible++;
         });

@@ -1792,9 +1792,9 @@ try {
         await modal.getByText("Showing 1 of 2 entries.", { exact: true }).waitFor();
         assert.deepEqual(await modal.getByRole("heading", { level: 3 }).allTextContents(), ["Check-in test"]);
         await openWaitlistsOnly.uncheck();
-        await waitlistSearch.fill(" ÁRCHIVED ");
+        await waitlistSearch.fill("  OPEN   ÁRCHIVED ");
         assert.deepEqual(await modal.getByRole("heading", { level: 3 }).allTextContents(), ["Archived Open"]);
-        await waitlistSearch.fill("missing");
+        await waitlistSearch.fill("archived missing");
         await modal.getByText("No waitlist or ballot entries match your search.").waitFor();
         await openWaitlistsOnly.check();
         const clearWaitlist = modal.getByRole("button", { name: "Clear waitlist filters" });
