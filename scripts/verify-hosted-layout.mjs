@@ -212,7 +212,7 @@ const firebase = `
   window.unlockTestLineup = () => { lobby.lineupPhase = "qualifying"; };
   window.lockTestLineup = () => { lobby.lineupPhase = "locked"; };
   export const getDoc = async (ref) => ({
-    metadata: { fromCache: ref.paymentUid === "casey" && Boolean(cachedCaseyReceipt), hasPendingWrites: false },
+    metadata: { fromCache: (window.showArchivedWaitlist && ref.id === "ABCDEFGHJKLM") || ref.paymentUid === "casey" && Boolean(cachedCaseyReceipt), hasPendingWrites: false },
     exists: () => {
       if (ref.publicCode) return Boolean(publicEvent);
       if (ref.ballotDraw) return Boolean(ballotDraw);
@@ -221,6 +221,7 @@ const firebase = `
       return !ref.pass || passes.has(ref.pass);
     },
     data: () => {
+      if (window.showArchivedWaitlist && ref.id === "ABCDEFGHJKLM") return undefined;
       if (ref.chatSettings) return chatMode ? { mode: chatMode } : undefined;
       if (ref.feeSettings) return entryFee;
       if (ref.paymentUid) {
@@ -1778,6 +1779,9 @@ try {
         await modal.getByText("Showing saved waitlist and ballot status. Refresh to check for updates.").waitFor();
         await page.evaluate(() => { window.testWaitlistsCached = false; });
         assert.deepEqual(await modal.getByRole("heading", { level: 3 }).allTextContents(), ["Check-in test", "Archived Open"]);
+        const archivedWaitlist = modal.getByRole("article").filter({ hasText: "Archived Open" });
+        await archivedWaitlist.getByText("Registration status is unavailable. Refresh to try again.").waitFor();
+        assert.equal(await archivedWaitlist.getByRole("button").count(), 0);
         const waitlistSearch = modal.getByRole("searchbox", { name: "Find a tournament" });
         const openWaitlistsOnly = modal.getByRole("checkbox", { name: "Open registrations only" });
         await modal.getByText("Showing 2 of 2 entries.", { exact: true }).waitFor();
