@@ -633,6 +633,8 @@ export function openMyWaitlists(modal) {
         results.textContent = localizedText("emptyWaitlists");
         return;
       }
+      const compareNames = new Intl.Collator(body.lang, { sensitivity: "base", numeric: true }).compare;
+      entries.sort((a, b) => Number(Boolean(b.open)) - Number(Boolean(a.open)) || compareNames(a.name, b.name));
       results.innerHTML = `<div class="card-list">${entries.map(({ name, open, ballotPhase, hasOpenSpot }, index) => {
         const status = !open ? "waitlistRegistrationClosed" : ballotPhase === "collecting" ? "ballotEntered"
           : ballotPhase === "closed" ? "eventBallotClosed"

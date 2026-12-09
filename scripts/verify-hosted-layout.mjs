@@ -277,7 +277,10 @@ const firebase = `
     ? { docs: auditLog.toReversed().map((value) => ({ data: () => value })) }
     : source?.waitlistInboxFor
     ? { docs: waitlistInbox.has(source.waitlistInboxFor)
-        ? [{ id: checkInCode, data: () => waitlistInbox.get(source.waitlistInboxFor) }] : [] }
+        ? [
+          ...(window.showArchivedWaitlist ? [{ id: "ABCDEFGHJKLM", data: () => ({ name: "Archived Open" }) }] : []),
+          { id: checkInCode, data: () => waitlistInbox.get(source.waitlistInboxFor) },
+        ] : [] }
     : source === "waitlist"
     ? { docs: waitlistDocs() }
     : source?.pass
@@ -1765,8 +1768,13 @@ try {
           await modal.getByText("You joined the waitlist for Check-in test.", { exact: true }).waitFor();
         };
         await joinWaitlist();
-        await page.evaluate(() => window.openTestWaitlists());
+        await page.evaluate(() => {
+          window.showArchivedWaitlist = true;
+          window.openTestWaitlists();
+        });
         await modal.getByText("Waitlisted", { exact: true }).waitFor();
+        assert.deepEqual(await modal.getByRole("heading", { level: 3 }).allTextContents(), ["Check-in test", "Archived Open"]);
+        await page.evaluate(() => { window.showArchivedWaitlist = false; });
         await modal.getByRole("button", { name: "Refresh waitlist status" }).click();
         await modal.getByText("Waitlisted", { exact: true }).waitFor();
         const leave = modal.getByRole("button", { name: "Leave waitlist" });
