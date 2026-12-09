@@ -1745,8 +1745,14 @@ try {
             initLanguage();
             window.openTestPublicEvents(true);
           });
+          await page.evaluate(() => { window.testRegistrationUnavailable = true; });
           await modal.getByRole("button", { name: "Sumali sa Check-in test" }).click();
+          const retryInvite = modal.getByRole("button", { name: "Subukang muli ang imbitasyon" });
+          await retryInvite.waitFor();
+          await page.evaluate(() => { window.testRegistrationUnavailable = false; });
+          await retryInvite.click();
           await modal.getByText("Check-in test · Puno na ang torneo.").waitFor();
+          assert.equal(await retryInvite.isVisible(), false);
           const joinWaitlistButton = modal.getByRole("button", { name: "Sumali sa waitlist", exact: true });
           await page.evaluate(() => window.setTestBallotPhase("collecting"));
           await joinWaitlistButton.click();

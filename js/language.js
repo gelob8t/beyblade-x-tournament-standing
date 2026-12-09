@@ -265,6 +265,7 @@ const labels = {
   joinTournament: ["Join tournament", "Sumali sa torneo"],
   tournamentRegistration: ["Tournament registration", "Pagpaparehistro sa torneo"],
   tournamentInviteCode: ["Tournament invite code", "Code ng imbitasyon sa torneo"],
+  retryTournamentInvite: ["Retry invitation", "Subukang muli ang imbitasyon"],
   checkingTournamentInvite: ["Checking tournament invitation…", "Sinusuri ang imbitasyon sa torneo…"],
   enterValidInvite: ["Enter a valid 12-character tournament invite code.", "Maglagay ng wastong 12-character na code ng imbitasyon sa torneo."],
   invalidInvite: ["This tournament invite code is invalid.", "Hindi wasto ang code ng imbitasyon sa torneo."],
