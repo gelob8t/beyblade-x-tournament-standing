@@ -669,14 +669,15 @@ export function openMyWaitlists(modal) {
       entries.sort((a, b) => Number(Boolean(b.open)) - Number(Boolean(a.open)) || compareNames(a.name, b.name));
       const types = entries.map(({ ballotPhase, unavailable }) =>
         unavailable ? "" : ["collecting", "closed", "drawn"].includes(ballotPhase) ? "ballot" : "waitlist");
-      results.innerHTML = `<p class="muted" data-waitlist-count></p><div class="card-list">${entries.map(({ name, open, ballotPhase, hasOpenSpot, unavailable }, index) => {
+      results.innerHTML = `<p class="muted" data-waitlist-count></p><div class="card-list">${entries.map(({ name, open, ballotPhase, hasOpenSpot, unavailable, fromCache: statusFromCache }, index) => {
         const status = unavailable ? "waitlistStatusUnavailable" : !open ? "waitlistRegistrationClosed" : ballotPhase === "collecting" ? "ballotEntered"
           : ballotPhase === "closed" ? "eventBallotClosed"
           : ballotPhase === "drawn" ? (hasOpenSpot ? "ballotDrawAwaitingConfirmation" : "ballotReserve") : "waitlisted";
         const ballot = ballotPhase === "collecting";
         const typeLabel = types[index] === "ballot" ? "ballotEntryLabel" : "waitlistEntryLabel";
         return `<article class="card public-event-card"><div class="card-main"><h3>${esc(name)}</h3>
-          <p class="muted">${unavailable ? "" : `${localizedText(typeLabel)} · `}<span>${esc(localizedText(status))}</span></p></div>
+          <p class="muted">${unavailable ? "" : `${localizedText(typeLabel)} · `}<span>${esc(localizedText(status))}</span></p>
+          ${statusFromCache && !unavailable ? `<p class="muted small">${localizedText("waitlistSavedEventStatus")}</p>` : ""}</div>
           ${unavailable || ballotPhase === "closed" ? "" : `<button type="button" class="btn btn-ghost btn-sm" data-leave-waitlist="${index}"
             aria-label="${esc(localizedText(ballot ? "withdrawBallotFor" : "leaveWaitlistFor", name))}">${localizedText(ballot ? "withdrawBallot" : "leaveWaitlist")}</button>`}
         </article>`;

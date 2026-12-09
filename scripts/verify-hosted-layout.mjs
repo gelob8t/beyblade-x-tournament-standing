@@ -212,7 +212,7 @@ const firebase = `
   window.unlockTestLineup = () => { lobby.lineupPhase = "qualifying"; };
   window.lockTestLineup = () => { lobby.lineupPhase = "locked"; };
   export const getDoc = async (ref) => ({
-    metadata: { fromCache: (window.showArchivedWaitlist && ref.id === "ABCDEFGHJKLM") || ref.paymentUid === "casey" && Boolean(cachedCaseyReceipt), hasPendingWrites: false },
+    metadata: { fromCache: (window.showArchivedWaitlist && ref.id === "ABCDEFGHJKLM") || (window.testWaitlistsCached && ref.checkInLobby) || ref.paymentUid === "casey" && Boolean(cachedCaseyReceipt), hasPendingWrites: false },
     exists: () => {
       if (ref.publicCode) return Boolean(publicEvent);
       if (ref.ballotDraw) return Boolean(ballotDraw);
@@ -1777,6 +1777,8 @@ try {
         await modal.getByText("Waitlisted", { exact: true }).waitFor();
         await modal.getByText("Waitlist entry · Waitlisted", { exact: true }).waitFor();
         await modal.getByText("Showing saved waitlist and ballot status. Refresh to check for updates.").waitFor();
+        const cachedWaitlist = modal.getByRole("article").filter({ hasText: "Check-in test" });
+        await cachedWaitlist.getByText("Saved registration status", { exact: true }).waitFor();
         await page.evaluate(() => { window.testWaitlistsCached = false; });
         assert.deepEqual(await modal.getByRole("heading", { level: 3 }).allTextContents(), ["Check-in test", "Archived Open"]);
         const archivedWaitlist = modal.getByRole("article").filter({ hasText: "Archived Open" });
@@ -1813,6 +1815,7 @@ try {
           window.testWaitlistRefresh = undefined;
         });
         await modal.getByText("Showing 1 of 1 entries.", { exact: true }).waitFor();
+        assert.equal(await cachedWaitlist.getByText("Saved registration status", { exact: true }).count(), 0);
         assert.equal(await waitlistSearch.inputValue(), "Check-in");
         await modal.getByText("Waitlisted", { exact: true }).waitFor();
         const leave = modal.getByRole("button", { name: "Leave waitlist" });
