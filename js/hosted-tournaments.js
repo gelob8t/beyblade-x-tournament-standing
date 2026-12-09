@@ -539,7 +539,7 @@ export function openJoinTournament(modal, inviteCode = "") {
   form.className = "entry-form";
   form.lang = currentLanguage();
   form.innerHTML = `
-    ${inviteCode ? `<p data-invite-name>${localizedText("checkingTournamentInvite")}</p><p class="muted" data-fee hidden></p>` : `
+    ${inviteCode ? `<p data-invite-name tabindex="-1">${localizedText("checkingTournamentInvite")}</p><p class="muted" data-fee hidden></p>` : `
       <label class="field"><span>${localizedText("tournamentInviteCode")}</span>
         <input name="code" maxlength="12" required autocomplete="off" autocapitalize="characters">
       </label>`}
@@ -595,12 +595,13 @@ export function openJoinTournament(modal, inviteCode = "") {
   if (inviteCode) {
     const button = form.querySelector("button");
     const description = form.querySelector("[data-invite-name]");
-    function loadInvitation() {
+    function loadInvitation({ restoreFocus = false } = {}) {
       button.disabled = true;
       error.hidden = true;
       form.querySelector("[data-fee]").hidden = true;
       retry.hidden = true;
       description.textContent = localizedText("checkingTournamentInvite");
+      if (restoreFocus) description.focus();
       getInviteDetails(inviteCode, localizedText).then(async ({ name, unavailable, alreadyJoined, waitlisted, canWaitlist, ballotPhase }) => {
         const fee = form.querySelector("[data-fee]");
         fee.textContent = await entryFeeNotice(normalizeInviteCode(inviteCode));
@@ -613,12 +614,14 @@ export function openJoinTournament(modal, inviteCode = "") {
           : localizedText("registrationWithAccount", name);
         button.textContent = localizedText(queue ? (ballot ? "enterEventBallot" : "joinTournamentWaitlist") : "joinTournament");
         button.disabled = waitlisted || Boolean(unavailable && !alreadyJoined && !queue);
+        if (restoreFocus && document.activeElement === description && !button.disabled) button.focus();
       }).catch((err) => {
         description.textContent = err.message;
         retry.hidden = false;
+        if (restoreFocus && document.activeElement === description) retry.focus();
       });
     }
-    retry.onclick = loadInvitation;
+    retry.onclick = () => loadInvitation({ restoreFocus: true });
     loadInvitation();
   }
 }
