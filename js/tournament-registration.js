@@ -254,7 +254,9 @@ export function leaveWaitlist(code, locale = "en") {
     if (!queued.exists()) return;
     const registration = lobby.data();
     if (!registration) throw new Error(localizedText("waitlistStatusUnavailable", undefined, locale));
-    if (registration.ballotPhase === "closed") throw new Error(localizedText("ballotWithdrawalLocked", undefined, locale));
+    if (registration.ballotPhase === "closed") {
+      throw Object.assign(new Error(localizedText("ballotWithdrawalLocked", undefined, locale)), { code: "ballot-locked" });
+    }
     transaction.delete(position);
     transaction.delete(doc(waitlistInbox(uid), code));
     transaction.update(invite, { waitlistCount: registration.waitlistCount - 1 });

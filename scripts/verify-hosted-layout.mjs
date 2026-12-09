@@ -1899,6 +1899,8 @@ try {
           page.once("dialog", (dialog) => dialog.accept());
           await withdrawBallot.click();
           await modal.getByRole("status").getByText("Naka-lock ang mga entry hanggang sa bunutan.").waitFor();
+          await modal.getByText("Sarado na ang pagsali sa bunutan. Hinihintay ang bunutan.", { exact: true }).waitFor();
+          assert.equal(await withdrawBallot.count(), 0);
           await page.evaluate(() => window.setTestBallotPhase("collecting"));
           await page.evaluate(async () => {
             const { initLanguage } = await import("/js/language.js");
