@@ -617,6 +617,11 @@ export function openMyWaitlists(modal) {
   body.className = "entry-form";
   body.lang = currentLanguage();
   body.innerHTML = `<div data-waitlist-search hidden><label class="field"><span>${localizedText("waitlistSearch")}</span><input type="search"></label>
+    <label class="field"><span>${localizedText("waitlistEntryType")}</span><select>
+      <option value="">${localizedText("waitlistAllTypes")}</option>
+      <option value="waitlist">${localizedText("waitlistOnlyType")}</option>
+      <option value="ballot">${localizedText("ballotOnlyType")}</option>
+    </select></label>
     <label class="field-check"><input type="checkbox"> ${localizedText("waitlistOpenOnly")}</label>
     <button type="button" class="btn btn-ghost" data-waitlist-clear disabled>${localizedText("waitlistClearFilters")}</button></div>
     <p class="muted" data-waitlist-action role="status"></p><div data-waitlist-results aria-live="polite"></div>
@@ -628,18 +633,21 @@ export function openMyWaitlists(modal) {
   const searchField = body.querySelector("[data-waitlist-search]");
   const search = searchField.querySelector('input[type="search"]');
   const openOnly = searchField.querySelector('input[type="checkbox"]');
+  const entryType = searchField.querySelector("select");
   let active = true;
   const isCurrent = () => active && auth.currentUser?.uid === uid;
-  const updateClear = () => { clear.disabled = !search.value && !openOnly.checked; };
+  const updateClear = () => { clear.disabled = !search.value && !openOnly.checked && !entryType.value; };
   function resetFilters() {
     search.value = "";
     openOnly.checked = false;
+    entryType.value = "";
     search.focus();
   }
   async function load() {
     refresh.disabled = true;
     search.oninput = updateClear;
     openOnly.onchange = updateClear;
+    entryType.onchange = updateClear;
     clear.onclick = () => {
       resetFilters();
       updateClear();
@@ -674,7 +682,10 @@ export function openMyWaitlists(modal) {
         updateClear();
         let visible = 0;
         cards.forEach((card, index) => {
-          card.hidden = !names[index].includes(term) || (openOnly.checked && !entries[index].open);
+          const { open, ballotPhase } = entries[index];
+          const type = ["collecting", "closed", "drawn"].includes(ballotPhase) ? "ballot" : "waitlist";
+          card.hidden = !names[index].includes(term) || (openOnly.checked && !open)
+            || (entryType.value && entryType.value !== type);
           if (!card.hidden) visible++;
         });
         count.textContent = visible
@@ -684,6 +695,7 @@ export function openMyWaitlists(modal) {
       searchField.hidden = false;
       search.oninput = filterEntries;
       openOnly.onchange = filterEntries;
+      entryType.onchange = filterEntries;
       clear.onclick = () => {
         resetFilters();
         filterEntries();
