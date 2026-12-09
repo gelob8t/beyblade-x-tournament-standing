@@ -158,6 +158,7 @@ const firebase = `
   let rosterListener;
   let registrationListener;
   let waitlistListener;
+  window.setTestBallotPhase = (phase) => { checkInLobby.ballotPhase = phase; };
   window.setTestRegistrationCount = (count) => {
     checkInLobby.count = count;
     registrationListener?.();
@@ -1892,7 +1893,13 @@ try {
             window.openTestWaitlists();
           });
           await modal.getByText("Nakasali ka na sa bunutan", { exact: true }).waitFor();
-          await modal.getByRole("button", { name: "Bawiin ang entry sa bunutan para sa Check-in test" }).waitFor();
+          const withdrawBallot = modal.getByRole("button", { name: "Bawiin ang entry sa bunutan para sa Check-in test" });
+          await withdrawBallot.waitFor();
+          await page.evaluate(() => window.setTestBallotPhase("closed"));
+          page.once("dialog", (dialog) => dialog.accept());
+          await withdrawBallot.click();
+          await modal.getByRole("status").getByText("Naka-lock ang mga entry hanggang sa bunutan.").waitFor();
+          await page.evaluate(() => window.setTestBallotPhase("collecting"));
           await page.evaluate(async () => {
             const { initLanguage } = await import("/js/language.js");
             localStorage.setItem("bbx-language", "en");
