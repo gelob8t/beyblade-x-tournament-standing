@@ -374,6 +374,7 @@ const labels = {
   myWaitlists: ["My waitlists and ballots", "Mga waitlist at bunutan ko"],
   waitlistOpenOnly: ["Open registrations only", "Bukas na rehistrasyon lamang"],
   waitlistSearch: ["Find a tournament", "Maghanap ng torneo"],
+  waitlistSearchCount: ["Showing {value} of {total} entries.", "Ipinapakita ang {value} sa {total} entry."],
   waitlistSearchEmpty: ["No waitlist or ballot entries match your search.", "Walang tugmang entry sa waitlist o bunutan."],
   refreshWaitlists: ["Refresh waitlist status", "I-refresh ang status ng waitlist"],
   loadingWaitlists: ["Loading entries…", "Nilo-load ang mga entry…"],

@@ -641,7 +641,7 @@ export function openMyWaitlists(modal) {
       }
       const compareNames = new Intl.Collator(body.lang, { sensitivity: "base", numeric: true }).compare;
       entries.sort((a, b) => Number(Boolean(b.open)) - Number(Boolean(a.open)) || compareNames(a.name, b.name));
-      results.innerHTML = `<div class="card-list">${entries.map(({ name, open, ballotPhase, hasOpenSpot }, index) => {
+      results.innerHTML = `<p class="muted" data-waitlist-count></p><div class="card-list">${entries.map(({ name, open, ballotPhase, hasOpenSpot }, index) => {
         const status = !open ? "waitlistRegistrationClosed" : ballotPhase === "collecting" ? "ballotEntered"
           : ballotPhase === "closed" ? "eventBallotClosed"
           : ballotPhase === "drawn" ? (hasOpenSpot ? "ballotDrawAwaitingConfirmation" : "ballotReserve") : "waitlisted";
@@ -651,15 +651,20 @@ export function openMyWaitlists(modal) {
           ${ballotPhase === "closed" ? "" : `<button type="button" class="btn btn-ghost btn-sm" data-leave-waitlist="${index}"
             aria-label="${esc(localizedText(ballot ? "withdrawBallotFor" : "leaveWaitlistFor", name))}">${localizedText(ballot ? "withdrawBallot" : "leaveWaitlist")}</button>`}
         </article>`;
-      }).join("")}</div>
-      <p class="muted" data-waitlist-no-matches hidden>${localizedText("waitlistSearchEmpty")}</p>`;
+      }).join("")}</div>`;
       const cards = [...results.querySelectorAll("article")];
       const names = entries.map(({ name }) => normalizeEventSearch(name));
-      const noMatches = results.querySelector("[data-waitlist-no-matches]");
+      const count = results.querySelector("[data-waitlist-count]");
       const filterEntries = () => {
         const term = normalizeEventSearch(search.value.trim());
-        cards.forEach((card, index) => { card.hidden = !names[index].includes(term) || (openOnly.checked && !entries[index].open); });
-        noMatches.hidden = cards.some((card) => !card.hidden);
+        let visible = 0;
+        cards.forEach((card, index) => {
+          card.hidden = !names[index].includes(term) || (openOnly.checked && !entries[index].open);
+          if (!card.hidden) visible++;
+        });
+        count.textContent = visible
+          ? localizedText("waitlistSearchCount", visible, body.lang).replace("{total}", entries.length)
+          : localizedText("waitlistSearchEmpty", undefined, body.lang);
       };
       searchField.hidden = false;
       search.oninput = filterEntries;
