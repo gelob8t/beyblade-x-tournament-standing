@@ -544,7 +544,8 @@ export function openJoinTournament(modal, inviteCode = "") {
         <input name="code" maxlength="12" required autocomplete="off" autocapitalize="characters">
       </label>`}
     <p role="alert" class="muted" data-error hidden></p>
-    <div class="form-actions"><button class="btn btn-primary">${localizedText("joinTournament")}</button></div>`;
+    <div class="form-actions"><button class="btn btn-primary">${localizedText("joinTournament")}</button>
+      ${inviteCode ? `<button type="button" class="btn btn-ghost" data-invite-retry hidden>${localizedText("retryTournamentInvite")}</button>` : ""}</div>`;
   let queue = "";
   form.onsubmit = async (e) => {
     e.preventDefault();
@@ -592,21 +593,29 @@ export function openJoinTournament(modal, inviteCode = "") {
     const button = form.querySelector("button");
     const description = form.querySelector("[data-invite-name]");
     button.disabled = true;
-    getInviteDetails(inviteCode, localizedText).then(async ({ name, unavailable, alreadyJoined, waitlisted, canWaitlist, ballotPhase }) => {
-      const fee = form.querySelector("[data-fee]");
-      fee.textContent = await entryFeeNotice(normalizeInviteCode(inviteCode));
-      fee.hidden = !fee.textContent;
-      const ballot = ballotPhase === "collecting";
-      queue = canWaitlist && !alreadyJoined ? (ballot ? "ballot" : "waitlist") : "";
-      description.textContent = alreadyJoined ? localizedText("registrationAlreadyJoined", name)
-        : waitlisted ? localizedText(ballotPhase ? "registrationViewBallot" : "registrationViewWaitlist", name)
-        : unavailable ? `${name} · ${unavailable}`
-        : localizedText("registrationWithAccount", name);
-      if (queue) button.textContent = localizedText(ballot ? "enterEventBallot" : "joinTournamentWaitlist");
-      button.disabled = waitlisted || Boolean(unavailable && !alreadyJoined && !queue);
-    }).catch((err) => {
-      description.textContent = err.message;
-    });
+    const retry = form.querySelector("[data-invite-retry]");
+    function loadInvitation() {
+      retry.hidden = true;
+      description.textContent = localizedText("checkingTournamentInvite");
+      getInviteDetails(inviteCode, localizedText).then(async ({ name, unavailable, alreadyJoined, waitlisted, canWaitlist, ballotPhase }) => {
+        const fee = form.querySelector("[data-fee]");
+        fee.textContent = await entryFeeNotice(normalizeInviteCode(inviteCode));
+        fee.hidden = !fee.textContent;
+        const ballot = ballotPhase === "collecting";
+        queue = canWaitlist && !alreadyJoined ? (ballot ? "ballot" : "waitlist") : "";
+        description.textContent = alreadyJoined ? localizedText("registrationAlreadyJoined", name)
+          : waitlisted ? localizedText(ballotPhase ? "registrationViewBallot" : "registrationViewWaitlist", name)
+          : unavailable ? `${name} · ${unavailable}`
+          : localizedText("registrationWithAccount", name);
+        if (queue) button.textContent = localizedText(ballot ? "enterEventBallot" : "joinTournamentWaitlist");
+        button.disabled = waitlisted || Boolean(unavailable && !alreadyJoined && !queue);
+      }).catch((err) => {
+        description.textContent = err.message;
+        retry.hidden = false;
+      });
+    }
+    retry.onclick = loadInvitation;
+    loadInvitation();
   }
 }
 
