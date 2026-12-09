@@ -1776,7 +1776,9 @@ try {
         assert.deepEqual(await modal.getByRole("heading", { level: 3 }).allTextContents(), ["Check-in test", "Archived Open"]);
         const waitlistSearch = modal.getByRole("searchbox", { name: "Find a tournament" });
         const openWaitlistsOnly = modal.getByRole("checkbox", { name: "Open registrations only" });
+        await modal.getByText("Showing 2 of 2 entries.", { exact: true }).waitFor();
         await openWaitlistsOnly.check();
+        await modal.getByText("Showing 1 of 2 entries.", { exact: true }).waitFor();
         assert.deepEqual(await modal.getByRole("heading", { level: 3 }).allTextContents(), ["Check-in test"]);
         await openWaitlistsOnly.uncheck();
         await waitlistSearch.fill(" ÁRCHIVED ");
