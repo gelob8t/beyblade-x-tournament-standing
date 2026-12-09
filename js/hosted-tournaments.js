@@ -616,15 +616,19 @@ export function openMyWaitlists(modal) {
   const body = document.createElement("div");
   body.className = "entry-form";
   body.lang = currentLanguage();
-  body.innerHTML = `<p class="muted" data-waitlist-action role="status"></p><div data-waitlist-results aria-live="polite"></div>
+  body.innerHTML = `<label class="field" data-waitlist-search hidden><span>${localizedText("waitlistSearch")}</span><input type="search"></label>
+    <p class="muted" data-waitlist-action role="status"></p><div data-waitlist-results aria-live="polite"></div>
     <div class="form-actions"><button type="button" class="btn btn-ghost">${localizedText("refreshWaitlists")}</button></div>`;
   const results = body.querySelector("[data-waitlist-results]");
   const feedback = body.querySelector("[data-waitlist-action]");
   const refresh = body.querySelector("button");
+  const searchField = body.querySelector("[data-waitlist-search]");
+  const search = searchField.querySelector("input");
   let active = true;
   const isCurrent = () => active && auth.currentUser?.uid === uid;
   async function load() {
     refresh.disabled = true;
+    searchField.hidden = true;
     results.textContent = localizedText("loadingWaitlists");
     try {
       const entries = await listMyWaitlists();
@@ -645,7 +649,18 @@ export function openMyWaitlists(modal) {
           ${ballotPhase === "closed" ? "" : `<button type="button" class="btn btn-ghost btn-sm" data-leave-waitlist="${index}"
             aria-label="${esc(localizedText(ballot ? "withdrawBallotFor" : "leaveWaitlistFor", name))}">${localizedText(ballot ? "withdrawBallot" : "leaveWaitlist")}</button>`}
         </article>`;
-      }).join("")}</div>`;
+      }).join("")}</div>
+      <p class="muted" data-waitlist-no-matches hidden>${localizedText("waitlistSearchEmpty")}</p>`;
+      const cards = [...results.querySelectorAll("article")];
+      const names = entries.map(({ name }) => normalizeEventSearch(name));
+      const noMatches = results.querySelector("[data-waitlist-no-matches]");
+      search.oninput = () => {
+        const term = normalizeEventSearch(search.value.trim());
+        cards.forEach((card, index) => { card.hidden = !names[index].includes(term); });
+        noMatches.hidden = cards.some((card) => !card.hidden);
+      };
+      searchField.hidden = false;
+      search.oninput();
       const buttons = results.querySelectorAll("[data-leave-waitlist]");
       for (const button of buttons) {
         button.onclick = async () => {
