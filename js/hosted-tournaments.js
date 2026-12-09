@@ -546,13 +546,15 @@ export function openJoinTournament(modal, inviteCode = "") {
     <p role="alert" class="muted" data-error hidden></p>
     <div class="form-actions"><button class="btn btn-primary">${localizedText("joinTournament")}</button>
       ${inviteCode ? `<button type="button" class="btn btn-ghost" data-invite-retry hidden>${localizedText("retryTournamentInvite")}</button>` : ""}</div>`;
+  const retry = form.querySelector("[data-invite-retry]");
+  const error = form.querySelector("[data-error]");
   let queue = "";
   form.onsubmit = async (e) => {
     e.preventDefault();
     const button = form.querySelector("button");
-    const error = form.querySelector("[data-error]");
     button.disabled = true;
     error.hidden = true;
+    if (retry) retry.hidden = true;
     try {
       const code = inviteCode || form.elements.code.value;
       if (!inviteCode) {
@@ -584,6 +586,7 @@ export function openJoinTournament(modal, inviteCode = "") {
     } catch (err) {
       error.textContent = err.message;
       error.hidden = false;
+      if (retry) retry.hidden = false;
     } finally {
       button.disabled = false;
     }
@@ -592,9 +595,10 @@ export function openJoinTournament(modal, inviteCode = "") {
   if (inviteCode) {
     const button = form.querySelector("button");
     const description = form.querySelector("[data-invite-name]");
-    button.disabled = true;
-    const retry = form.querySelector("[data-invite-retry]");
     function loadInvitation() {
+      button.disabled = true;
+      error.hidden = true;
+      form.querySelector("[data-fee]").hidden = true;
       retry.hidden = true;
       description.textContent = localizedText("checkingTournamentInvite");
       getInviteDetails(inviteCode, localizedText).then(async ({ name, unavailable, alreadyJoined, waitlisted, canWaitlist, ballotPhase }) => {
@@ -607,7 +611,7 @@ export function openJoinTournament(modal, inviteCode = "") {
           : waitlisted ? localizedText(ballotPhase ? "registrationViewBallot" : "registrationViewWaitlist", name)
           : unavailable ? `${name} · ${unavailable}`
           : localizedText("registrationWithAccount", name);
-        if (queue) button.textContent = localizedText(ballot ? "enterEventBallot" : "joinTournamentWaitlist");
+        button.textContent = localizedText(queue ? (ballot ? "enterEventBallot" : "joinTournamentWaitlist") : "joinTournament");
         button.disabled = waitlisted || Boolean(unavailable && !alreadyJoined && !queue);
       }).catch((err) => {
         description.textContent = err.message;
