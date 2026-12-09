@@ -1775,6 +1775,10 @@ try {
         await modal.getByText("Waitlisted", { exact: true }).waitFor();
         assert.deepEqual(await modal.getByRole("heading", { level: 3 }).allTextContents(), ["Check-in test", "Archived Open"]);
         const waitlistSearch = modal.getByRole("searchbox", { name: "Find a tournament" });
+        const openWaitlistsOnly = modal.getByRole("checkbox", { name: "Open registrations only" });
+        await openWaitlistsOnly.check();
+        assert.deepEqual(await modal.getByRole("heading", { level: 3 }).allTextContents(), ["Check-in test"]);
+        await openWaitlistsOnly.uncheck();
         await waitlistSearch.fill(" ÁRCHIVED ");
         assert.deepEqual(await modal.getByRole("heading", { level: 3 }).allTextContents(), ["Archived Open"]);
         await waitlistSearch.fill("missing");
