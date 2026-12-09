@@ -1747,7 +1747,12 @@ try {
           });
           await modal.getByRole("button", { name: "Sumali sa Check-in test" }).click();
           await modal.getByText("Check-in test · Puno na ang torneo.").waitFor();
-          await modal.getByRole("button", { name: "Sumali sa waitlist", exact: true }).click();
+          const joinWaitlistButton = modal.getByRole("button", { name: "Sumali sa waitlist", exact: true });
+          await page.evaluate(() => window.setTestBallotPhase("collecting"));
+          await joinWaitlistButton.click();
+          await modal.getByRole("alert").getByText("Hindi available ang waitlist.").waitFor();
+          await page.evaluate(() => window.setTestBallotPhase(undefined));
+          await joinWaitlistButton.click();
           await modal.getByText("Nasa waitlist ka na para sa Check-in test.", { exact: true }).waitFor();
           await page.evaluate(() => window.openTestWaitlists());
           await modal.getByText("Nasa waitlist ka", { exact: true }).waitFor();
