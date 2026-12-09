@@ -235,7 +235,7 @@ const firebase = `
         }
         return passes.get(ref.pass);
       }
-      if (ref.checkInLobby) return checkInLobby;
+      if (ref.checkInLobby) return window.testRegistrationUnavailable ? undefined : checkInLobby;
       if (ref.checkInPlayer) return roster.get(ref.checkInPlayer);
       if (ref.waitUid) return waitlist.get(ref.waitUid);
       if (ref.playerCard) return undefined;
@@ -1751,7 +1751,13 @@ try {
           await page.evaluate(() => window.setTestBallotPhase("collecting"));
           await joinWaitlistButton.click();
           await modal.getByRole("alert").getByText("Hindi available ang waitlist.").waitFor();
-          await page.evaluate(() => window.setTestBallotPhase(undefined));
+          await page.evaluate(() => {
+            window.setTestBallotPhase(undefined);
+            window.testRegistrationUnavailable = true;
+          });
+          await joinWaitlistButton.click();
+          await modal.getByRole("alert").getByText("Hindi available ang status ng rehistrasyon. I-refresh para subukan muli.").waitFor();
+          await page.evaluate(() => { window.testRegistrationUnavailable = false; });
           await joinWaitlistButton.click();
           await modal.getByText("Nasa waitlist ka na para sa Check-in test.", { exact: true }).waitFor();
           await page.evaluate(() => window.openTestWaitlists());
