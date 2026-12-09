@@ -1771,7 +1771,7 @@ try {
           assert.equal(await modal.getByRole("alert").isVisible(), false);
           await joinWaitlistButton.click();
           await modal.getByText("Nasa waitlist ka na para sa Check-in test.", { exact: true }).waitFor();
-          await page.evaluate(() => window.openTestWaitlists());
+          await modal.getByRole("button", { name: "Mga waitlist at bunutan ko" }).click();
           await modal.getByText("Nasa waitlist ka", { exact: true }).waitFor();
           page.once("dialog", async (dialog) => {
             assert.equal(dialog.message(), "Umalis sa waitlist para sa Check-in test?");

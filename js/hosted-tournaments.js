@@ -582,7 +582,20 @@ export function openJoinTournament(modal, inviteCode = "") {
         : queue === "waitlist" ? "registrationEnteredWaitlist"
         : result.joined ? "registrationJoined" : "registrationAlreadyJoined";
       message.textContent = localizedText(resultLabel, result.name);
-      modal.open(localizedText("tournamentRegistration"), message);
+      if (!queue) {
+        modal.open(localizedText("tournamentRegistration"), message);
+        return;
+      }
+      const confirmation = document.createElement("div");
+      confirmation.className = "entry-form";
+      confirmation.lang = form.lang;
+      const viewEntries = document.createElement("button");
+      viewEntries.type = "button";
+      viewEntries.className = "btn btn-ghost";
+      viewEntries.textContent = localizedText("myWaitlists", undefined, form.lang);
+      viewEntries.onclick = () => openMyWaitlists(modal);
+      confirmation.append(message, viewEntries);
+      modal.open(localizedText("tournamentRegistration"), confirmation);
     } catch (err) {
       error.textContent = err.message;
       error.hidden = false;
