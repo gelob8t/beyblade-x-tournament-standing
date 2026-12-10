@@ -632,6 +632,7 @@ const labels = {
   venueFullScreen: ["Full screen", "Buong screen"],
   venueExitFullScreen: ["Exit full screen", "Lumabas sa buong screen"],
   venueExit: ["Exit display", "Lumabas sa display"],
+  venueReconnect: ["Reconnect live display", "Ikonekta muli ang live display"],
   venueUnavailable: ["Tournament unavailable. Open the display from your hosted tournament.", "Hindi ma-access ang torneo. Buksan ang display mula sa torneo na hino-host mo."],
   venueWaitingSync: ["Waiting for sync · Showing the last confirmed update.", "Naghihintay na mag-sync · Ipinapakita ang huling kumpirmadong update."],
   venueWaitingConnection: ["Waiting for a live connection…", "Naghihintay ng live na koneksyon…"],
