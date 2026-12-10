@@ -1155,11 +1155,14 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
     connectWaitlist();
   }
   if (promote) promote.onclick = async () => {
+    const drawn = currentRegistration?.ballotPhase === "drawn";
+    const progress = localizedText(drawn ? "hostQueueConfirming" : "hostQueuePromoting");
+    waitlistStatus.textContent = progress;
     promoting = true;
     renderWaitlist();
     renderStartButton();
     try {
-      if (currentRegistration?.ballotPhase === "drawn") {
+      if (drawn) {
         const confirmed = await confirmDrawnPlayers(code, currentLanguage());
         toast(localizedText(confirmed === 1 ? "hostQueueSpot" : "hostQueueSpots", confirmed));
       } else {
@@ -1169,6 +1172,7 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
     } catch (err) {
       waitlistStatus.textContent = err.message || localizedText("hostQueuePromoteFailed");
     } finally {
+      if (waitlistStatus.textContent === progress) waitlistStatus.textContent = "";
       promoting = false;
       renderWaitlist();
       renderStartButton();
