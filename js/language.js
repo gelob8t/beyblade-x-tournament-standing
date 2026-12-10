@@ -143,6 +143,8 @@ const labels = {
   hostQueuePromotePaused: ["Resume registration before promoting a player.", "Ipagpatuloy ang rehistrasyon bago ilipat ang manlalaro sa roster."],
   hostQueuePromoteFull: ["Open a roster spot first.", "Magbakante muna ng puwesto sa roster."],
   hostQueuePromoteChanged: ["The waitlist changed. Try again.", "Nagbago ang waitlist. Subukan muli."],
+  hostQueuePromoting: ["Moving the next player to the roster…", "Inililipat sa roster ang susunod na manlalaro…"],
+  hostQueueConfirming: ["Confirming available ballot spots…", "Kinukumpirma ang mga bakanteng puwesto mula sa bunutan…"],
   hostQueuePromoteFailed: ["Could not promote the next player.", "Hindi mailipat sa roster ang susunod na manlalaro."],
   hostQueueDrawOne: ["Draw recorded. {value} player confirmed.", "Naitala ang bunutan. {value} manlalaro ang nakumpirma."],
   hostQueueDrawMany: ["Draw recorded. {value} players confirmed.", "Naitala ang bunutan. {value} manlalaro ang nakumpirma."],

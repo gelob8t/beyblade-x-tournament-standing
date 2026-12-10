@@ -1905,8 +1905,21 @@ try {
           initLanguage();
           window.setTestPromotionPaused(false);
         });
+        await page.evaluate(() => {
+          window.resumeCheckInTransaction = undefined;
+          window.pauseCheckInTransaction = true;
+        });
         await page.locator("[data-promote]").click();
+        const promotionProgress = page.getByText("Moving the next player to the roster…", { exact: true });
+        await promotionProgress.waitFor();
+        assert.equal(await page.locator("[data-promote]").isDisabled(), true);
+        await page.waitForFunction(() => typeof window.resumeCheckInTransaction === "function");
+        await page.evaluate(() => {
+          window.pauseCheckInTransaction = false;
+          window.resumeCheckInTransaction();
+        });
         await page.getByRole("checkbox", { name: "Check in Avery" }).waitFor();
+        await promotionProgress.waitFor({ state: "hidden" });
         await page.getByText("No players are waiting.", { exact: true }).waitFor();
         await page.getByRole("heading", { name: "Waitlist (0)", exact: true }).waitFor();
         if (width === 390) {
