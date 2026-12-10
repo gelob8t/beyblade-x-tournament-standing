@@ -489,7 +489,8 @@ try {
         if (/^\/(favicon\.ico|manifest\.webmanifest|icons\/|sw\.js)/.test(path)) return route.fulfill({ status: 204 });
         const contentType = path === "/" || path.endsWith(".html") ? "text/html" : path.endsWith(".css") ? "text/css" : path.endsWith(".json") ? "application/json" : "text/javascript";
         const body = path === "/" ? html : path === "/js/firebase.js" ? firebase : await readFile(new URL(path.slice(1), root));
-        await route.fulfill({ body, contentType });
+        const script = path === "/js/app.js" ? body + "\nwindow.openTestChallongeImport = challongeImport;" : body;
+        await route.fulfill({ body: script, contentType });
       });
       if (width !== 1440) {
         await page.goto("https://layout.test/index.html");
@@ -532,6 +533,17 @@ try {
         await page.getByText("Walang nakalistang pampublikong event.").waitFor();
         await page.getByRole("button", { name: "Close", exact: true }).click();
         await landing.getByRole("combobox").selectOption("en");
+        await page.evaluate(() => window.openTestChallongeImport());
+        await page.getByRole("button", { name: "Import saved JSON" }).click();
+        const savedChallonge = page.getByLabel("Saved .json file");
+        await savedChallonge.setInputFiles({ name: "broken.json", mimeType: "application/json", buffer: Buffer.from("{") });
+        await page.getByText("That file isn’t valid JSON.", { exact: true }).waitFor();
+        const savedTournament = { tournament: { name: "Saved bracket", participants: [{ participant: { id: 1, name: "Casey" } }] } };
+        await savedChallonge.setInputFiles({ name: "bracket.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(savedTournament)) });
+        await page.getByRole("combobox", { name: "Which one were you?" }).selectOption("1");
+        await page.getByRole("button", { name: "Continue", exact: true }).click();
+        await page.getByText("No completed matches found for this player.", { exact: true }).waitFor();
+        await page.getByRole("button", { name: "Close", exact: true }).click();
         console.log(`Filipino preference, sign-in modes, and reload passed at ${width}px.`);
       }
       await page.goto("https://layout.test/");
