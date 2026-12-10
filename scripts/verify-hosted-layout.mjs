@@ -2085,7 +2085,9 @@ try {
         await modal.getByRole("button", { name: "I-off ang mga alerto sa laban" }).waitFor();
         const settingsTab = await page.context().newPage();
         try {
-          await settingsTab.goto(new URL("/js/match-alerts.js", page.url()).href);
+          await settingsTab.route("https://layout.test/alert-settings-test", (route) =>
+            route.fulfill({ contentType: "text/html", body: "<!doctype html>" }));
+          await settingsTab.goto("https://layout.test/alert-settings-test");
           await settingsTab.evaluate(() => localStorage.removeItem("bbx.matchAlerts.test-player"));
           await modal.getByRole("button", { name: "I-on ang mga alerto sa laban" }).waitFor();
           await settingsTab.evaluate(() => localStorage.setItem("bbx.matchAlerts.test-player", "enabled"));
