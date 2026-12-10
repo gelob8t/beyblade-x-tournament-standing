@@ -1891,6 +1891,9 @@ try {
         await page.getByRole("button", { name: "Remove Casey" }).click();
         await page.getByText("Open spots are reserved for the waitlist.", { exact: true }).waitFor();
         await page.locator("[data-queue-open-spots]").filter({ hasText: /^1 open spot$/ }).waitFor();
+        const nextInQueue = page.locator("[data-waitlist-players] li").first();
+        await nextInQueue.getByText("· Next to promote", { exact: true }).waitFor();
+        assert.match(await nextInQueue.textContent(), /^Avery /);
         await page.evaluate(async () => {
           const { initLanguage } = await import("/js/language.js");
           localStorage.setItem("bbx-language", "fil");
