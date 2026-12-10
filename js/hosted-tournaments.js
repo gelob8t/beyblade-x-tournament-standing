@@ -553,7 +553,7 @@ export function openJoinTournament(modal, inviteCode = "") {
   form.onsubmit = async (e) => {
     e.preventDefault();
     if (viewExistingEntry) {
-      openMyWaitlists(modal);
+      openMyWaitlists(modal, inviteCode);
       return;
     }
     const button = form.querySelector("button");
@@ -598,7 +598,7 @@ export function openJoinTournament(modal, inviteCode = "") {
       viewEntries.type = "button";
       viewEntries.className = "btn btn-ghost";
       viewEntries.textContent = localizedText("myWaitlists", undefined, form.lang);
-      viewEntries.onclick = () => openMyWaitlists(modal);
+      viewEntries.onclick = () => openMyWaitlists(modal, inviteCode);
       confirmation.append(message, viewEntries);
       modal.open(localizedText("tournamentRegistration"), confirmation);
     } catch (err) {
@@ -646,7 +646,7 @@ export function openJoinTournament(modal, inviteCode = "") {
   }
 }
 
-export function openMyWaitlists(modal) {
+export function openMyWaitlists(modal, selectedCode) {
   const uid = auth.currentUser?.uid;
   if (!uid) return;
   const body = document.createElement("div");
@@ -685,7 +685,7 @@ export function openMyWaitlists(modal) {
     entryType.value = "";
     search.focus();
   }
-  async function load({ retainEntries = false } = {}) {
+  async function load({ retainEntries = false, focusCode } = {}) {
     refresh.disabled = true;
     const previousActions = retainEntries ? [...results.querySelectorAll("[data-leave-waitlist]")] : [];
     if (retainEntries) {
@@ -762,6 +762,12 @@ export function openMyWaitlists(modal) {
         filterEntries();
       };
       filterEntries();
+      const selectedIndex = focusCode ? entries.findIndex(({ code }) => code === focusCode) : -1;
+      if (selectedIndex >= 0 && body.isConnected && !body.contains(document.activeElement)) {
+        const heading = cards[selectedIndex].querySelector("h3");
+        heading.tabIndex = -1;
+        heading.focus();
+      }
       const buttons = results.querySelectorAll("[data-leave-waitlist]");
       for (const button of buttons) {
         button.onclick = async () => {
@@ -808,7 +814,7 @@ export function openMyWaitlists(modal) {
     void load({ retainEntries: Boolean(results.querySelector("[data-waitlist-count]")) });
   };
   modal.open(localizedText("myWaitlists"), body, () => { active = false; });
-  void load();
+  void load({ focusCode: selectedCode });
 }
 
 function openRegistrationControls(modal, code, registration, minimum, toast) {

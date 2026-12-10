@@ -1800,6 +1800,9 @@ try {
           window.testWaitlistsCached = true;
         });
         await modal.getByRole("button", { name: "My waitlists and ballots", exact: true }).click();
+        const invitationEntry = modal.getByRole("heading", { name: "Check-in test", exact: true });
+        await invitationEntry.waitFor();
+        assert.equal(await invitationEntry.evaluate((heading) => heading === document.activeElement), true);
         await modal.getByText("Waitlisted", { exact: true }).waitFor();
         await modal.getByText("Waitlist entry · Waitlisted", { exact: true }).waitFor();
         await modal.getByText("Showing saved waitlist and ballot status. Refresh to check for updates.").waitFor();
