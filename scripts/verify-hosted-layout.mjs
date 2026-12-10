@@ -159,7 +159,7 @@ const firebase = `
   let registrationListener;
   let waitlistListener;
   window.setTestBallotPhase = (phase) => { checkInLobby.ballotPhase = phase; };
-  window.setTestPromotionPaused = (paused) => { checkInLobby.signupPaused = paused; };
+  window.setTestPromotionPaused = (paused) => { checkInLobby.signupPaused = paused; if (!paused) registrationListener?.(); };
   window.setTestRegistrationCount = (count) => {
     checkInLobby.count = count;
     registrationListener?.();
