@@ -401,6 +401,7 @@ const labels = {
   waitlisted: ["Waitlisted", "Nasa waitlist ka"],
   withdrawBallot: ["Withdraw ballot entry", "Bawiin ang entry sa bunutan"],
   ballotWithdrawalSucceeded: ["You withdrew your ballot entry for {value}.", "Binawi mo ang entry mo sa bunutan para sa {value}."],
+  waitlistWithdrawalSaving: ["Withdrawing your entry…", "Binabawi ang iyong entry…"],
   waitlistWithdrawalSucceeded: ["You left the waitlist for {value}.", "Umalis ka sa waitlist para sa {value}."],
   confirmWithdrawBallot: ["Withdraw your ballot entry for {value}?", "Bawiin ang entry mo sa bunutan para sa {value}?"],
   confirmLeaveWaitlist: ["Leave the waitlist for {value}?", "Umalis sa waitlist para sa {value}?"],

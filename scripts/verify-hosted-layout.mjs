@@ -1779,6 +1779,8 @@ try {
           });
           await modal.getByRole("button", { name: "Umalis sa waitlist para sa Check-in test" }).click();
           await modal.getByText("Wala kang entry sa waitlist o bunutan.", { exact: true }).waitFor();
+          const withdrawalFeedback = modal.locator("[data-waitlist-action]");
+          assert.equal(await withdrawalFeedback.evaluate((status) => status === document.activeElement), true);
           await page.evaluate(async () => {
             const { initLanguage } = await import("/js/language.js");
             localStorage.setItem("bbx-language", "en");

@@ -662,7 +662,7 @@ export function openMyWaitlists(modal, selectedCode) {
     <button type="button" class="btn btn-ghost" data-waitlist-clear disabled>${localizedText("waitlistClearFilters")}</button></div>
     <p class="muted small" data-waitlist-checked hidden><time></time></p>
     <p class="muted" data-waitlist-cache hidden>${localizedText("waitlistsCached")}</p>
-    <p class="muted" data-waitlist-action role="status"></p><div data-waitlist-results aria-live="polite"></div>
+    <p class="muted" data-waitlist-action role="status" tabindex="-1"></p><div data-waitlist-results aria-live="polite"></div>
     <div class="form-actions"><button type="button" class="btn btn-ghost" data-waitlist-refresh>${localizedText("refreshWaitlists")}</button></div>`;
   const results = body.querySelector("[data-waitlist-results]");
   const checked = body.querySelector("[data-waitlist-checked]");
@@ -775,7 +775,8 @@ export function openMyWaitlists(modal, selectedCode) {
           const { code, name, ballotPhase } = entries[Number(button.dataset.leaveWaitlist)];
           const confirmKey = ballotPhase === "collecting" ? "confirmWithdrawBallot" : "confirmLeaveWaitlist";
           if (!window.confirm(localizedText(confirmKey, name))) return;
-          feedback.textContent = "";
+          feedback.textContent = localizedText("waitlistWithdrawalSaving", undefined, body.lang);
+          if (document.activeElement === button) feedback.focus();
           refresh.disabled = true;
           buttons.forEach((action) => { action.disabled = true; });
           try {
