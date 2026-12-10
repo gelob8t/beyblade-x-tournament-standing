@@ -1952,7 +1952,7 @@ function renderTournaments(main) {
       <h1>Tournaments</h1>
       <div class="head-actions">
         <button type="button" class="btn btn-ghost" id="find-public-events">Find public events</button>
-        <button class="btn btn-ghost" id="import-challonge">Import from Challonge</button>
+        <button class="btn btn-ghost" id="import-challonge" data-i18n="challongeImportTitle" lang="${currentLanguage()}">${localizedText("challongeImportTitle")}</button>
         <button class="btn btn-primary" id="add-tournament">+ Add tournament</button>
       </div>
     </div>
@@ -2075,7 +2075,9 @@ const CHALLONGE_FORMAT_LABEL = {
 async function challongeImport() {
   const box = document.createElement("div");
   box.className = "challonge-import entry-form";
-  modal.open("Import from Challonge", box);
+  box.lang = currentLanguage();
+  const tr = (key, value) => localizedText(key, value, box.lang);
+  modal.open(tr("challongeImportTitle"), box);
 
   const showError = (msg) => {
     const err = box.querySelector("#ch-error");
@@ -2088,7 +2090,7 @@ async function challongeImport() {
     let normalized = null;
     try { normalized = challonge.normalizeTournament(raw); } catch { /* stays null */ }
     if (!normalized || !normalized.participants.length) {
-      showError("That doesn't look like Challonge tournament data (no participants found).");
+      showError(tr("challongeNoParticipants"));
       return;
     }
     stepPick(normalized);
@@ -2096,21 +2098,21 @@ async function challongeImport() {
 
   const stepLink = () => {
     box.innerHTML = `
-      <p class="muted">Paste your Challonge tournament link (or just its slug, e.g. <code>abc123</code>).</p>
-      <label class="field"><span>Challonge link</span><input id="ch-url" placeholder="https://challonge.com/abc123" autocomplete="off" /></label>
-      <label class="field"><span>API key <span class="muted">— only needed for a private tournament</span></span><input id="ch-key" type="password" placeholder="optional" autocomplete="off" /></label>
+      <p class="muted">${tr("challongeLinkHelp")}</p>
+      <label class="field"><span>${tr("challongeLinkLabel")}</span><input id="ch-url" placeholder="https://challonge.com/abc123" autocomplete="off" /></label>
+      <label class="field"><span>API key <span class="muted">— ${tr("challongeKeyHelp")}</span></span><input id="ch-key" type="password" placeholder="${tr("challongeOptional")}" autocomplete="off" /></label>
       <p id="ch-error" class="form-error" hidden></p>
       <div class="form-actions">
-        <button type="button" class="btn btn-ghost" data-cancel>Cancel</button>
-        <button type="button" class="btn btn-ghost" id="ch-upload">${localizedText("challongeUploadSaved")}</button>
-        <button type="button" class="btn btn-primary" id="ch-fetch">Fetch tournament</button>
+        <button type="button" class="btn btn-ghost" data-cancel>${tr("challongeCancel")}</button>
+        <button type="button" class="btn btn-ghost" id="ch-upload">${tr("challongeUploadSaved")}</button>
+        <button type="button" class="btn btn-primary" id="ch-fetch">${tr("challongeFetch")}</button>
       </div>`;
     box.querySelector("[data-cancel]").addEventListener("click", modal.close);
     box.querySelector("#ch-upload").addEventListener("click", () => stepFile());
-    box.querySelector("#ch-fetch").addEventListener("click", (e) => runBtn(e.currentTarget, "Fetching…", async () => {
+    box.querySelector("#ch-fetch").addEventListener("click", (e) => runBtn(e.currentTarget, tr("challongeFetching"), async () => {
       const button = box.querySelector("#ch-fetch");
       const id = challonge.parseChallongeInput(box.querySelector("#ch-url").value);
-      if (!id) { showError("Paste a Challonge tournament link or slug."); return; }
+      if (!id) { showError(tr("challongeInputRequired")); return; }
       const key = box.querySelector("#ch-key").value.trim();
       const url = challonge.apiUrl(id, key);
       let res;
@@ -2122,9 +2124,9 @@ async function challongeImport() {
       }
       if (!button.isConnected) return;
       if (!res.ok) {
-        if (res.status === 401) showError("That tournament is private — paste your Challonge API key above and try again.");
-        else if (res.status === 404) showError("Couldn't find that tournament — check the link.");
-        else showError(`Challonge returned an error (${res.status}).`);
+        if (res.status === 401) showError(tr("challongePrivateTournament"));
+        else if (res.status === 404) showError(tr("challongeNotFound"));
+        else showError(tr("challongeHttpError", res.status));
         return;
       }
       const raw = await res.json();
@@ -2134,15 +2136,15 @@ async function challongeImport() {
 
   const stepFile = (url) => {
     box.innerHTML = `
-      ${url ? `<p class="muted">Browsers block this site from reading Challonge's data directly. Instead:</p>
+      ${url ? `<p class="muted">${tr("challongeFileFallback")}</p>
       <ol class="ch-steps">
-        <li><a href="${esc(url)}" target="_blank" rel="noopener">Open your tournament data</a> in a new tab.</li>
-        <li>Save that page as a file — <kbd>Ctrl/Cmd+S</kbd> — keeping the <b>.json</b> extension.</li>
-        <li>Upload the saved file below.</li>
+        <li><a href="${esc(url)}" target="_blank" rel="noopener">${tr("challongeOpenData")}</a> ${tr("challongeNewTab")}</li>
+        <li>${tr("challongeSaveData")}</li>
+        <li>${tr("challongeUseFile")}</li>
       </ol>` : ""}
-      <label class="field"><span>${localizedText("challongeSavedFile")}</span><input type="file" id="ch-file" accept="application/json,.json" /></label>
+      <label class="field"><span>${tr("challongeSavedFile")}</span><input type="file" id="ch-file" accept="application/json,.json" /></label>
       <p id="ch-error" class="form-error" hidden></p>
-      <div class="form-actions"><button type="button" class="btn btn-ghost" id="ch-back">Back</button></div>`;
+      <div class="form-actions"><button type="button" class="btn btn-ghost" id="ch-back">${tr("challongeBack")}</button></div>`;
     box.querySelector("#ch-back").addEventListener("click", stepLink);
     box.querySelector("#ch-file").addEventListener("change", async (e) => {
       const input = e.currentTarget;
@@ -2153,7 +2155,7 @@ async function challongeImport() {
         const raw = JSON.parse(await file.text());
         if (input.isConnected) openPayload(raw);
       } catch {
-        if (input.isConnected) showError(localizedText("challongeInvalidFile"));
+        if (input.isConnected) showError(tr("challongeInvalidFile"));
       } finally {
         input.value = "";
         input.disabled = false;
@@ -2165,21 +2167,21 @@ async function challongeImport() {
     const sorted = [...normalized.participants].sort((a, b) => a.name.localeCompare(b.name));
     box.innerHTML = `
       <p><b>${esc(normalized.name)}</b>${normalized.completedAt ? ` <span class="muted">· ${fmtDate(String(normalized.completedAt).slice(0, 10))}</span>` : ""}</p>
-      <label class="field"><span>Which one were you?</span>
+      <label class="field"><span>${tr("challongePickPlayer")}</span>
         <select id="ch-me">
-          <option value="">Select your name…</option>
+          <option value="">${tr("challongeSelectName")}</option>
           ${sorted.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}${p.finalRank ? ` — ${esc(ordinalMaybe(p.finalRank))}` : ""}</option>`).join("")}
         </select>
       </label>
       <p id="ch-error" class="form-error" hidden></p>
       <div class="form-actions">
-        <button type="button" class="btn btn-ghost" id="ch-back">Back</button>
-        <button type="button" class="btn btn-primary" id="ch-next">Continue</button>
+        <button type="button" class="btn btn-ghost" id="ch-back">${tr("challongeBack")}</button>
+        <button type="button" class="btn btn-primary" id="ch-next">${tr("challongeContinue")}</button>
       </div>`;
     box.querySelector("#ch-back").addEventListener("click", stepLink);
     box.querySelector("#ch-next").addEventListener("click", () => {
       const pid = box.querySelector("#ch-me").value;
-      if (!pid) { showError("Pick your name from the list."); return; }
+      if (!pid) { showError(tr("challongePickRequired")); return; }
       stepPreview(normalized, pid);
     });
   };
@@ -2192,15 +2194,15 @@ async function challongeImport() {
       <p><b>${esc(t.name)}</b></p>
       <p class="muted">${fmtDate(t.date)}${t.placement ? " · " + esc(ordinalMaybe(t.placement)) : ""} · ${t.wins}-${t.losses}${t.format ? " · " + esc(t.format) : ""}</p>
       ${plan.matches.length ? `<ul class="ch-match-list">
-        ${plan.matches.map((m) => `<li><span class="pill pill--${m.result === "W" ? "w" : "l"}">${m.result}</span> vs ${esc(m.opponent)}${m.notes ? ` <span class="muted">(${esc(m.notes.replace("Challonge score: ", ""))})</span>` : ""}</li>`).join("")}
-      </ul>` : `<p class="muted">No completed matches found for this player.</p>`}
+        ${plan.matches.map((m) => `<li><span class="pill pill--${m.result === "W" ? "w" : "l"}">${m.result}</span> ${tr("challongeVersus")} ${esc(m.opponent)}${m.notes ? ` <span class="muted">(${esc(m.notes.replace("Challonge score: ", ""))})</span>` : ""}</li>`).join("")}
+      </ul>` : `<p class="muted">${tr("challongeNoMatches")}</p>`}
       <p id="ch-error" class="form-error" hidden></p>
       <div class="form-actions">
-        <button type="button" class="btn btn-ghost" id="ch-back">Back</button>
-        <button type="button" class="btn btn-primary" id="ch-import">Import</button>
+        <button type="button" class="btn btn-ghost" id="ch-back">${tr("challongeBack")}</button>
+        <button type="button" class="btn btn-primary" id="ch-import">${tr("challongeImport")}</button>
       </div>`;
     box.querySelector("#ch-back").addEventListener("click", () => stepPick(normalized));
-    box.querySelector("#ch-import").addEventListener("click", (e) => runBtn(e.currentTarget, "Importing…", async () => {
+    box.querySelector("#ch-import").addEventListener("click", (e) => runBtn(e.currentTarget, tr("challongeImporting"), async () => {
       const tId = await store.create("tournaments", plan.tournament);
       if (plan.matches.length) {
         await store.createMany("matches", plan.matches.map((m) => ({ ...m, tournamentId: tId })));
@@ -2208,7 +2210,7 @@ async function challongeImport() {
       await refresh();
       modal.close();
       render();
-      toast(`Imported "${plan.tournament.name}" — ${plan.matches.length} match${plan.matches.length === 1 ? "" : "es"}.`);
+      toast(tr("challongeImported", plan.matches.length).replace("{event}", () => plan.tournament.name));
     }));
   };
 
