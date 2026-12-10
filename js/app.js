@@ -536,6 +536,14 @@ function updateAuthSubmit() {
 }
 
 function initAuthUi() {
+  const passwordInput = $("#auth-password");
+  const passwordToggle = $("#auth-password-toggle");
+  function setPasswordVisible(visible) {
+    passwordInput.type = visible ? "text" : "password";
+    setLocalizedText(passwordToggle, visible ? "authHidePassword" : "authShowPassword");
+  }
+  passwordToggle.onclick = () => setPasswordVisible(passwordInput.type === "password");
+
   if (!isConfigured) {
     $("#config-warning").hidden = false;
     $("#auth-submit").disabled = true;
@@ -546,7 +554,8 @@ function initAuthUi() {
       $$(".auth-tab").forEach((x) => x.classList.toggle("is-active", x === t));
       $("#field-name").hidden = authMode !== "signup";
       updateAuthSubmit();
-      $("#auth-password").autocomplete = authMode === "signup" ? "new-password" : "current-password";
+      setPasswordVisible(false);
+      passwordInput.autocomplete = authMode === "signup" ? "new-password" : "current-password";
       $("#auth-error").hidden = true;
     })
   );
@@ -554,7 +563,8 @@ function initAuthUi() {
   $("#auth-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     const email = $("#auth-email").value.trim();
-    const password = $("#auth-password").value;
+    const password = passwordInput.value;
+    setPasswordVisible(false);
     const name = $("#auth-name").value.trim();
     const errEl = $("#auth-error");
     errEl.hidden = true;

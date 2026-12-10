@@ -688,6 +688,8 @@ const labels = {
   createAccount: ["Create account", "Gumawa ng account"],
   creatingAccount: ["Creating…", "Gumagawa ng account…"],
   bladerName: ["Blader name", "Pangalan ng blader"],
+  authShowPassword: ["Show password", "Ipakita ang password"],
+  authHidePassword: ["Hide password", "Itago ang password"],
   password: ["Password", "Password"],
   resetPasswordCancel: ["Cancel", "Kanselahin"],
   resetPasswordHint: ["We'll email you a link to set a new password.", "Magpapadala kami sa email mo ng link para makagawa ka ng bagong password."],
