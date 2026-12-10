@@ -1529,6 +1529,7 @@ try {
         await modal.getByRole("button", { name: "Italaga si Judge Test" }).click();
         await modal.getByRole("button", { name: "Alisin si Judge Test" }).waitFor();
         await modal.getByText(/Naitalaga na ang staff/).waitFor();
+        assert.equal(await modal.getByRole("button", { name: "Italaga si Judge Test" }).count(), 0);
         await page.evaluate(() => {
           window.closeTestModal();
           window.switchTestAccount("judge-account");
