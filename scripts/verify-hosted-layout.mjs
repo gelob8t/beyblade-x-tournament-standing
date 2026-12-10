@@ -960,8 +960,10 @@ try {
       const loadedAuditCount = await audit.count();
       await auditFilter.selectOption("judge-assigned");
       await modal.getByText(`Showing 1 of ${loadedAuditCount} loaded entries.`, { exact: true }).waitFor();
-      await modal.getByRole("button", { name: "Refresh audit activity" }).click();
-      await modal.getByText("Audit activity refreshed.", { exact: true }).waitFor();
+      await modal.getByRole("button", { name: "Refresh audit activity" }).press("Enter");
+      const auditRefreshed = modal.getByText("Audit activity refreshed.", { exact: true });
+      await auditRefreshed.waitFor();
+      assert.equal(await auditRefreshed.evaluate((status) => status === document.activeElement), true);
       assert.equal(await auditFilter.inputValue(), "judge-assigned");
       await modal.getByText(`Showing 1 of ${loadedAuditCount} loaded entries.`, { exact: true }).waitFor();
       await audit.getByRole("heading", { name: "Judge assigned", exact: true }).waitFor();
