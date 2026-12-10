@@ -119,7 +119,7 @@ export function ballotAllowsStart(registration) {
   return ballotPhase !== "drawn" || !waitlistCount || count >= capacity;
 }
 
-export async function advanceBallot(code, phase) {
+export async function advanceBallot(code, phase, locale = "en") {
   const { uid } = signedInUser();
   const invite = inviteRef(code);
   const listing = publicEventRef(code);
@@ -130,13 +130,13 @@ export async function advanceBallot(code, phase) {
     const [lobby, published] = await Promise.all([transaction.get(invite), transaction.get(listing)]);
     const registration = lobby.data();
     if (!registration?.open || !registration.inviteOnly || registration.ownerUid !== uid) {
-      throw new Error("This tournament cannot run a ballot.");
+      throw new Error(localizedText("hostBallotUnavailable", undefined, locale));
     }
-    if ((registration.ballotPhase ?? "") !== previous) throw new Error("The ballot status changed. Refresh and try again.");
+    if ((registration.ballotPhase ?? "") !== previous) throw new Error(localizedText("hostBallotPhaseChanged", undefined, locale));
     if (phase === "collecting" && (registration.waitlistCount > 0 || registration.count >= (registration.capacity ?? MAX_PLAYERS))) {
-      throw new Error("A ballot needs an open spot and an empty waitlist.");
+      throw new Error(localizedText("hostBallotNeedsSpot", undefined, locale));
     }
-    if (entries && entries.length !== (registration.waitlistCount ?? 0)) throw new Error("The entries changed. Try the draw again.");
+    if (entries && entries.length !== (registration.waitlistCount ?? 0)) throw new Error(localizedText("hostBallotEntriesChanged", undefined, locale));
     if (entries) transaction.set(draw, { order: shuffleBallot(entries), cursor: 0, drawnAt: serverTimestamp() });
     if (published.exists()) transaction.update(listing, { ballotPhase: phase });
     transaction.update(invite, { ballotPhase: phase });
@@ -319,21 +319,23 @@ function promotePlayer(transaction, code, uid, queued, registration) {
 
 const WITHDRAWN = Symbol("withdrawn ballot entry");
 
-async function promoteNextBallotEntry(code, hostUid) {
+async function promoteNextBallotEntry(code, hostUid, locale) {
   const draw = ballotRef(code);
   for (let i = 0; i < MAX_WAITLIST; i++) {
     const result = await runTransaction(db, async (transaction) => {
       const [lobby, ballot] = await Promise.all([transaction.get(inviteRef(code)), transaction.get(draw)]);
       const registration = lobby.data();
       if (!registration?.open || registration.ownerUid !== hostUid || registration.ballotPhase !== "drawn") {
-        throw new Error("The ballot draw is unavailable.");
+        throw new Error(localizedText("hostBallotDrawUnavailable", undefined, locale));
       }
       if (registration.signupPaused || !registration.waitlistCount || registration.count >= (registration.capacity ?? MAX_PLAYERS)) {
         return null;
       }
-      const { order, cursor } = ballot.data();
+      const ballotData = ballot.data();
+      if (!ballotData) throw new Error(localizedText("hostBallotDrawUnavailable", undefined, locale));
+      const { order, cursor } = ballotData;
       const uid = order[cursor];
-      if (!uid) throw new Error("No entries remain in the draw order.");
+      if (!uid) throw new Error(localizedText("hostBallotOrderExhausted", undefined, locale));
       const queued = await transaction.get(doc(waitlistRef(code), uid));
       transaction.update(draw, { cursor: cursor + 1 });
       return queued.exists() ? promotePlayer(transaction, code, uid, queued, registration) : WITHDRAWN;
@@ -343,10 +345,10 @@ async function promoteNextBallotEntry(code, hostUid) {
   return null;
 }
 
-export async function confirmDrawnPlayers(code) {
+export async function confirmDrawnPlayers(code, locale = "en") {
   const { uid } = signedInUser();
   let confirmed = 0;
-  while (confirmed < MAX_PLAYERS && await promoteNextBallotEntry(code, uid)) confirmed++;
+  while (confirmed < MAX_PLAYERS && await promoteNextBallotEntry(code, uid, locale)) confirmed++;
   return confirmed;
 }
 

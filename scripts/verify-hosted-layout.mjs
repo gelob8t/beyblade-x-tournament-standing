@@ -321,7 +321,9 @@ const firebase = `
         if (ref.pass) passes.delete(ref.pass);
         if (ref.overlayToken) overlays.delete(ref.overlayToken);
       },
-      get: async (ref) => ref.feeSettings || ref.paymentUid || ref.chatSettings || ref.ballotDraw || ref.playerCard || ref.waitUid || ref.publicCode || ref.pass || ref.checkInPlayer || ref.checkInLobby || ref.judgePath || ref.id === "ABCDEFGHJKLM"
+      get: async (ref) => ref.checkInLobby && window.testStaleBallotPhase
+        ? { data: () => ({ ...checkInLobby, ballotPhase: "closed" }) }
+        : ref.feeSettings || ref.paymentUid || ref.chatSettings || ref.ballotDraw || ref.playerCard || ref.waitUid || ref.publicCode || ref.pass || ref.checkInPlayer || ref.checkInLobby || ref.judgePath || ref.id === "ABCDEFGHJKLM"
         ? getDoc(ref) : ({ exists: () => true, data: () => draft }),
       update(ref, updated) {
         if (ref.paymentUid) {
@@ -1961,8 +1963,23 @@ try {
           });
           const start = page.getByRole("button", { name: "Start tournament", exact: true });
           assert.equal(await start.isDisabled(), true);
+          await page.evaluate(async () => {
+            const { initLanguage } = await import("/js/language.js");
+            localStorage.setItem("bbx-language", "fil");
+            initLanguage();
+            window.testStaleBallotPhase = true;
+          });
           page.once("dialog", (dialog) => dialog.accept());
-          await page.getByRole("button", { name: "Close ballot entries" }).click();
+          await page.locator("[data-ballot-action]").click();
+          await page.getByText("Nagbago ang status ng bunutan. I-refresh at subukan muli.").waitFor();
+          await page.evaluate(async () => {
+            const { initLanguage } = await import("/js/language.js");
+            localStorage.setItem("bbx-language", "en");
+            initLanguage();
+            window.testStaleBallotPhase = false;
+          });
+          page.once("dialog", (dialog) => dialog.accept());
+          await page.locator("[data-ballot-action]").click();
           await page.getByText("Entries locked. The ballot is ready to draw.").waitFor();
           assert.equal(await start.isDisabled(), true);
           await page.evaluate(() => window.openTestPublicEvents(false));
