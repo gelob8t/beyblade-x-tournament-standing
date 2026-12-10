@@ -98,6 +98,7 @@ const labels = {
   hostRecordsNoLoadedTitles: ["No titles in the loaded records.", "Walang napanalunang titulo sa mga na-load na rekord."],
   hostRecordsTournaments: ["Tournaments", "Mga torneo"],
   hostRecordsTitles: ["Titles won", "Mga kampeonatong napanalunan"],
+  hostRecordsEventRate: ["Match win rate {value}", "Porsiyento ng panalo sa laban {value}"],
   hostRecordsRate: ["Match win rate", "Porsiyento ng panalo sa laban"],
   hostRecordsMore: ["Load more records", "Mag-load ng iba pang rekord"],
   hostRecordsLoading: ["Loading hosted tournament records…", "Nilo-load ang mga rekord sa mga na-host na torneo…"],

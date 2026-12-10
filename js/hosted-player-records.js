@@ -3,6 +3,11 @@ import { auth, db, collection, doc, getDocs, limit, orderBy, query, serverTimest
 import { currentLanguage, localizedText } from "./language.js";
 import { FORMATS, hostedPlayerRecords } from "./tournament.js";
 
+function matchWinRate(wins, losses) {
+  const played = wins + losses;
+  return played ? `${Math.round(100 * wins / played)}%` : "—";
+}
+
 export function writeHostedPlayerRecords(transaction, owner, eventId, event) {
   if (event.recordsPublishedAt) return false;
   const players = hostedPlayerRecords(event);
@@ -120,7 +125,7 @@ export function openHostedPlayerRecords(modal) {
         card.dataset.eventName = normalizeEventSearch(title.textContent);
         const details = document.createElement("p");
         details.className = "muted";
-        details.textContent = `${FORMATS[format] ?? format} · ${t("hostRecordsWins", wins)} · ${t("hostRecordsLosses", losses)}`;
+        details.textContent = `${FORMATS[format] ?? format} · ${t("hostRecordsWins", wins)} · ${t("hostRecordsLosses", losses)} · ${t("hostRecordsEventRate", matchWinRate(wins, losses))}`;
         content.append(title, details);
         const sharedAt = publishedAt?.toDate?.();
         if (sharedAt instanceof Date && Number.isFinite(sharedAt.getTime())) {
@@ -141,11 +146,10 @@ export function openHostedPlayerRecords(modal) {
       }
       filterLabel.hidden = searchLabel.hidden = formatLabel.hidden = !rows.childElementCount;
       filterRecords();
-      const played = totals.wins + totals.losses;
       summary.hidden = !totals.tournaments;
       summary.querySelector("[data-total]").textContent = totals.tournaments;
       summary.querySelector("[data-titles]").textContent = totals.titles;
-      summary.querySelector("[data-rate]").textContent = played ? `${Math.round(100 * totals.wins / played)}%` : "—";
+      summary.querySelector("[data-rate]").textContent = matchWinRate(totals.wins, totals.losses);
       summary.querySelector("[data-match-record]").textContent = `${t("hostRecordsWins", totals.wins)} · ${t("hostRecordsLosses", totals.losses)}`;
       cursor = records.docs.at(-1) ?? cursor;
       status.textContent = rows.childElementCount ? "" : t("hostRecordsEmpty");
