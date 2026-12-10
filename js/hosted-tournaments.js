@@ -1108,9 +1108,9 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
     renderWaitlist();
     renderStartButton();
     try {
-      await advanceBallot(code, action.next);
+      await advanceBallot(code, action.next, currentLanguage());
       if (action.next === "drawn") {
-        const confirmed = await confirmDrawnPlayers(code);
+        const confirmed = await confirmDrawnPlayers(code, currentLanguage());
         ballotStatus.textContent = localizedText(confirmed === 1 ? "hostQueueDrawOne" : "hostQueueDrawMany", confirmed);
       } else {
         ballotStatus.textContent = action.next === "collecting" ? localizedText("hostQueueOpened") : localizedText("hostQueueLocked");
@@ -1138,7 +1138,7 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
     renderStartButton();
     try {
       if (currentRegistration?.ballotPhase === "drawn") {
-        const confirmed = await confirmDrawnPlayers(code);
+        const confirmed = await confirmDrawnPlayers(code, currentLanguage());
         toast(localizedText(confirmed === 1 ? "hostQueueSpot" : "hostQueueSpots", confirmed));
       } else {
         const name = await promoteNextWaitlistedPlayer(code, currentLanguage());
