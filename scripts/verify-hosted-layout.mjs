@@ -466,7 +466,8 @@ const firebase = `
 const browser = await chromium.launch();
 try {
   for (const width of [1440, 390, 320]) {
-    const page = await browser.newPage({ viewport: { width, height: 850 } });
+    const context = await browser.newContext({ viewport: { width, height: 850 } });
+    const page = await context.newPage();
     try {
       await page.addInitScript(() => {
         window.calls = [];
@@ -2298,7 +2299,7 @@ try {
         console.log("Opt-in stream overlay, English and Filipino scores, transparency, and revocation passed.");
       }
     } finally {
-      await page.close();
+      await context.close();
     }
   }
 } finally {
