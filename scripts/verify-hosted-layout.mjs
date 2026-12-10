@@ -509,10 +509,16 @@ try {
         await signIn.locator('[data-mode="signin"]').click();
         await language.selectOption("fil");
         assert.equal(await signIn.locator("#auth-submit-label").textContent(), "Mag-sign in");
-        await signIn.locator("#auth-password").fill("example-password");
+        const passwordInput = signIn.locator("#auth-password");
+        await passwordInput.fill("example-password");
+        await signIn.getByRole("button", { name: "Ipakita ang password" }).press("Enter");
+        assert.equal(await passwordInput.getAttribute("type"), "text");
+        await signIn.getByRole("button", { name: "Itago ang password" }).waitFor();
+
         await signIn.locator("#auth-submit").click();
         const signInError = signIn.getByText("Mali ang email o password.", { exact: true });
         await signInError.waitFor();
+        assert.equal(await passwordInput.getAttribute("type"), "password");
         assert.equal(await signInError.getAttribute("lang"), "fil");
         await signIn.getByRole("button", { name: "Nakalimutan ang password?" }).click();
         await page.getByRole("heading", { name: "I-reset ang password" }).waitFor();
