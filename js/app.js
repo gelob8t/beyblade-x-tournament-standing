@@ -2102,10 +2102,13 @@ async function challongeImport() {
       <p id="ch-error" class="form-error" hidden></p>
       <div class="form-actions">
         <button type="button" class="btn btn-ghost" data-cancel>Cancel</button>
+        <button type="button" class="btn btn-ghost" id="ch-upload">${localizedText("challongeUploadSaved")}</button>
         <button type="button" class="btn btn-primary" id="ch-fetch">Fetch tournament</button>
       </div>`;
     box.querySelector("[data-cancel]").addEventListener("click", modal.close);
+    box.querySelector("#ch-upload").addEventListener("click", () => stepFile());
     box.querySelector("#ch-fetch").addEventListener("click", (e) => runBtn(e.currentTarget, "Fetching…", async () => {
+      const button = box.querySelector("#ch-fetch");
       const id = challonge.parseChallongeInput(box.querySelector("#ch-url").value);
       if (!id) { showError("Paste a Challonge tournament link or slug."); return; }
       const key = box.querySelector("#ch-key").value.trim();
@@ -2114,36 +2117,47 @@ async function challongeImport() {
       try {
         res = await fetch(url, { mode: "cors" });
       } catch {
-        stepFallback(url);
+        if (button.isConnected) stepFile(url);
         return;
       }
+      if (!button.isConnected) return;
       if (!res.ok) {
         if (res.status === 401) showError("That tournament is private — paste your Challonge API key above and try again.");
         else if (res.status === 404) showError("Couldn't find that tournament — check the link.");
         else showError(`Challonge returned an error (${res.status}).`);
         return;
       }
-      openPayload(await res.json());
+      const raw = await res.json();
+      if (button.isConnected) openPayload(raw);
     }));
   };
 
-  const stepFallback = (url) => {
+  const stepFile = (url) => {
     box.innerHTML = `
-      <p class="muted">Browsers block this site from reading Challonge's data directly. Instead:</p>
+      ${url ? `<p class="muted">Browsers block this site from reading Challonge's data directly. Instead:</p>
       <ol class="ch-steps">
         <li><a href="${esc(url)}" target="_blank" rel="noopener">Open your tournament data</a> in a new tab.</li>
         <li>Save that page as a file — <kbd>Ctrl/Cmd+S</kbd> — keeping the <b>.json</b> extension.</li>
         <li>Upload the saved file below.</li>
-      </ol>
-      <label class="field"><span>Saved .json file</span><input type="file" id="ch-file" accept="application/json,.json" /></label>
+      </ol>` : ""}
+      <label class="field"><span>${localizedText("challongeSavedFile")}</span><input type="file" id="ch-file" accept="application/json,.json" /></label>
       <p id="ch-error" class="form-error" hidden></p>
       <div class="form-actions"><button type="button" class="btn btn-ghost" id="ch-back">Back</button></div>`;
     box.querySelector("#ch-back").addEventListener("click", stepLink);
     box.querySelector("#ch-file").addEventListener("change", async (e) => {
-      const file = e.target.files[0];
+      const input = e.currentTarget;
+      const file = input.files[0];
       if (!file) return;
-      try { openPayload(JSON.parse(await file.text())); }
-      catch { showError("That file isn't valid JSON."); }
+      input.disabled = true;
+      try {
+        const raw = JSON.parse(await file.text());
+        if (input.isConnected) openPayload(raw);
+      } catch {
+        if (input.isConnected) showError(localizedText("challongeInvalidFile"));
+      } finally {
+        input.value = "";
+        input.disabled = false;
+      }
     });
   };
 
