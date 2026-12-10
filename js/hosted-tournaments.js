@@ -1158,6 +1158,7 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
     const drawn = currentRegistration?.ballotPhase === "drawn";
     const progress = localizedText(drawn ? "hostQueueConfirming" : "hostQueuePromoting");
     waitlistStatus.textContent = progress;
+    if (document.activeElement === promote) waitlistStatus.focus();
     promoting = true;
     renderWaitlist();
     renderStartButton();
@@ -1176,6 +1177,12 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
       promoting = false;
       renderWaitlist();
       renderStartButton();
+      if (document.activeElement === waitlistStatus && !promote.disabled && !promote.hidden) promote.focus();
+      else if (document.activeElement === waitlistStatus && !waitlistStatus.textContent) {
+        const heading = waitlistPanel.querySelector("[data-waitlist-heading]");
+        heading.tabIndex = -1;
+        heading.focus();
+      }
     }
   };
   function renderStartButton() {

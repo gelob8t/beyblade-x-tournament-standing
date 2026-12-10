@@ -1912,6 +1912,7 @@ try {
         await page.locator("[data-promote]").click();
         const promotionProgress = page.getByText("Moving the next player to the roster…", { exact: true });
         await promotionProgress.waitFor();
+        assert.equal(await promotionProgress.evaluate((status) => status === document.activeElement), true);
         assert.equal(await page.locator("[data-promote]").isDisabled(), true);
         await page.waitForFunction(() => typeof window.resumeCheckInTransaction === "function");
         await page.evaluate(() => {
