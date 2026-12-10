@@ -136,6 +136,7 @@ const labels = {
   hostQueueUpdateFailed: ["Could not update the ballot.", "Hindi ma-update ang bunutan."],
   hostQueueEmptyBallot: ["No ballot entries are waiting.", "Walang entry sa bunutan na naghihintay."],
   hostQueueEmpty: ["No players are waiting.", "Walang manlalarong naghihintay."],
+  hostQueueRetryWaitlist: ["Retry waitlist", "Subukang muli ang waitlist"],
   hostQueueLoadFailed: ["Could not load the waitlist.", "Hindi ma-load ang waitlist."],
   hostQueuePromoteEmpty: ["The waitlist is empty.", "Walang laman ang waitlist."],
   hostQueuePromoteRosterUnavailable: ["The roster is unavailable.", "Hindi available ang roster."],
