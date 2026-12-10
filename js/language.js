@@ -111,6 +111,7 @@ const labels = {
   hostQueueOpenSpots: ["{value} open spots", "{value} bakanteng puwesto"],
   hostQueueWaitlist: ["Waitlist", "Waitlist"],
   hostQueueLoading: ["Loading waitlist…", "Nilo-load ang waitlist…"],
+  hostQueueNextPlayer: ["Next to promote", "Susunod na ililipat sa roster"],
   hostQueuePromote: ["Promote next player", "Ilipat sa roster ang susunod na manlalaro"],
   hostQueueOpen: ["Open ballot entries", "Buksan ang pagsali sa bunutan"],
   hostQueueClose: ["Close ballot entries", "Isara ang pagsali sa bunutan"],
