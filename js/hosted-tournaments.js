@@ -927,7 +927,7 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
         <div class="form-actions"><button type="button" class="btn btn-primary" data-start disabled>Start tournament</button></div>
       </section>
       ${event.inviteOnly ? `<section class="panel entry-form" data-waitlist hidden><h2 data-waitlist-heading>${localizedText("hostQueueWaitlist")}</h2>
-        <p class="muted" data-waitlist-status role="status">${localizedText("hostQueueLoading")}</p>
+        <p class="muted" data-waitlist-status role="status" tabindex="-1">${localizedText("hostQueueLoading")}</p>
         <button type="button" class="btn btn-ghost" data-waitlist-retry hidden>${localizedText("hostQueueRetryWaitlist")}</button>
         <p class="muted" data-queue-open-spots></p>
         <ol data-waitlist-players></ol>
@@ -1126,25 +1126,32 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
   };
   let stopWaitlist;
   const waitlistRetry = waitlistPanel?.querySelector("[data-waitlist-retry]");
-  function connectWaitlist() {
+  function connectWaitlist({ restoreFocus = false } = {}) {
     stopWaitlist?.();
     waitlistRetry.hidden = true;
     waitlistStatus.textContent = localizedText("hostQueueLoading");
+    if (restoreFocus) waitlistStatus.focus();
     stopWaitlist = watchWaitlist(code, (players) => {
       waiting = players;
       waitlistStatus.textContent = players.length ? "" : currentRegistration?.ballotPhase
         ? localizedText("hostQueueEmptyBallot") : localizedText("hostQueueEmpty");
       renderWaitlist();
+      if (restoreFocus && document.activeElement === waitlistStatus) {
+        const heading = waitlistPanel.querySelector("[data-waitlist-heading]");
+        heading.tabIndex = -1;
+        heading.focus();
+      }
     }, () => {
       waiting = null;
       promote.disabled = true;
       waitlistStatus.textContent = localizedText("hostQueueLoadFailed");
       waitlistRetry.hidden = false;
       renderWaitlist();
+      if (restoreFocus && document.activeElement === waitlistStatus) waitlistRetry.focus();
     });
   }
   if (waitlistRetry) {
-    waitlistRetry.onclick = connectWaitlist;
+    waitlistRetry.onclick = () => connectWaitlist({ restoreFocus: document.activeElement === waitlistRetry });
     connectWaitlist();
   }
   if (promote) promote.onclick = async () => {
