@@ -81,6 +81,7 @@ export function mountVenueDisplay(root, owner, eventId) {
         <button type="button" class="btn btn-ghost" data-standings aria-controls="venue-board" hidden>${localizedText("venueShowStandings")}</button>
         <button type="button" class="btn btn-ghost" data-full-queue aria-expanded="false" hidden>${localizedText("venueShowFullQueue")}</button>
         <button type="button" class="btn btn-ghost" data-fullscreen hidden>${localizedText("venueFullScreen")}</button>
+        <button type="button" class="btn btn-ghost" data-venue-retry hidden>${localizedText("venueReconnect")}</button>
         <a class="btn btn-ghost" data-exit>${localizedText("venueExit")}</a>
       </div>
     </header>
@@ -88,6 +89,8 @@ export function mountVenueDisplay(root, owner, eventId) {
     <div id="venue-board" data-board></div>`;
   const title = root.querySelector("[data-event-title]");
   const status = root.querySelector("[role=status]");
+  status.tabIndex = -1;
+  const retry = root.querySelector("[data-venue-retry]");
   const board = root.querySelector("[data-board]");
   const fullscreen = root.querySelector("[data-fullscreen]");
   const fullscreenStatus = root.querySelector("[data-fullscreen-status]");
@@ -169,22 +172,34 @@ export function mountVenueDisplay(root, owner, eventId) {
     status.textContent = localizedText("venueUnavailable");
   };
   const event = doc(db, "users", owner, HOSTED_COLLECTION, eventId);
-  const unsubscribe = onSnapshot(event, { includeMetadataChanges: true }, (snapshot) => {
-    if (snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites) {
-      status.textContent = confirmed ? localizedText("venueWaitingSync") : localizedText("venueWaitingConnection");
-      return;
-    }
-    const data = snapshot.data();
-    if (!data || data.draft || !Array.isArray(data.matches) || !Array.isArray(data.players)) {
+  let unsubscribe;
+  function connect() {
+    unsubscribe?.();
+    status.textContent = localizedText("venueConnecting");
+    if (document.activeElement === retry) status.focus();
+    retry.hidden = true;
+    unsubscribe = onSnapshot(event, { includeMetadataChanges: true }, (snapshot) => {
+      if (snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites) {
+        status.textContent = confirmed ? localizedText("venueWaitingSync") : localizedText("venueWaitingConnection");
+        return;
+      }
+      const data = snapshot.data();
+      if (!data || data.draft || !Array.isArray(data.matches) || !Array.isArray(data.players)) {
+        unavailable();
+        return;
+      }
+      title.textContent = data.name || "Beyblade X Journey";
+      status.textContent = data.champion == null ? localizedText("venueLiveUpdates") : localizedText("venueComplete");
+      confirmed = data;
+      toggle.hidden = false;
+      renderBoard();
+    }, () => {
       unavailable();
-      return;
-    }
-    title.textContent = data.name || "Beyblade X Journey";
-    status.textContent = data.champion == null ? localizedText("venueLiveUpdates") : localizedText("venueComplete");
-    confirmed = data;
-    toggle.hidden = false;
-    renderBoard();
-  }, unavailable);
+      retry.hidden = false;
+    });
+  }
+  retry.onclick = connect;
+  connect();
   return () => {
     unsubscribe();
     document.removeEventListener("fullscreenchange", updateFullscreen);

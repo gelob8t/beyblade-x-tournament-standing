@@ -410,6 +410,7 @@ const firebase = `
       return () => {};
     }
     if (source?.venueOwner) {
+      window.failTestVenue = () => onError();
       window.publishTestVenue = (data, fromCache = false) => {
         venueCallback({
           metadata: { fromCache, hasPendingWrites: false },
@@ -2227,6 +2228,14 @@ try {
       }, venueEvent);
       await board.getByText((venueFilipino ? "Wala pang laban na tinawag sa stadium." : "No matches are called to a stadium.")).waitFor();
       assert.equal(await showStandings.textContent(), standingsLabel);
+      await page.evaluate(() => window.failTestVenue());
+      const reconnect = board.locator("[data-venue-retry]");
+      await reconnect.waitFor();
+      assert.equal(await calledStadium.count(), 0);
+      await reconnect.click();
+      await page.evaluate((data) => window.publishTestVenue(data), venueEvent);
+      await board.getByRole("heading", { name: "Arena & Circuit", exact: false }).waitFor();
+      assert.equal(await reconnect.isVisible(), false);
       await page.evaluate(() => window.publishTestVenue(undefined));
       await board.getByText((venueFilipino ? "Hindi ma-access ang torneo." : "Tournament unavailable."), { exact: false }).waitFor();
       assert.equal(await standingsTable.count(), 0);
