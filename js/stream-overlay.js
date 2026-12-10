@@ -13,20 +13,32 @@ export function mountStreamOverlay(root, token, locale = "en") {
     root.hidden = true;
     for (const field of fields) field.textContent = "";
   };
-  onSnapshot(doc(db, "streamOverlays", token), { includeMetadataChanges: true }, (snapshot) => {
-    const data = snapshot.data();
-    if (snapshot.metadata.fromCache || !data || data.state === "idle") {
+  const overlay = doc(db, "streamOverlays", token);
+  let retryDelay = 1000;
+  function connect() {
+    onSnapshot(overlay, { includeMetadataChanges: true }, (snapshot) => {
+      const data = snapshot.data();
+      if (!snapshot.metadata.fromCache) retryDelay = 1000;
+      if (snapshot.metadata.fromCache || !data || data.state === "idle") {
+        clear();
+        return;
+      }
+      const state = data.state === "final" ? "streamFinalScore" : "venueCalled";
+      root.querySelector("[data-stadium]").textContent = label("venueStadium", data.stadium) + " · " + label(state);
+      root.querySelector("[data-b-name]").textContent = data.bName;
+      root.querySelector("[data-x-name]").textContent = data.xName;
+      root.querySelector("[data-b-score]").textContent = data.bScore ?? "—";
+      root.querySelector("[data-x-score]").textContent = data.xScore ?? "—";
+      root.hidden = false;
+    }, (error) => {
       clear();
-      return;
-    }
-    const state = data.state === "final" ? "streamFinalScore" : "venueCalled";
-    root.querySelector("[data-stadium]").textContent = label("venueStadium", data.stadium) + " · " + label(state);
-    root.querySelector("[data-b-name]").textContent = data.bName;
-    root.querySelector("[data-x-name]").textContent = data.xName;
-    root.querySelector("[data-b-score]").textContent = data.bScore ?? "—";
-    root.querySelector("[data-x-score]").textContent = data.xScore ?? "—";
-    root.hidden = false;
-  }, clear);
+      if (error.code === "unavailable" || error.code === "deadline-exceeded") {
+        setTimeout(connect, retryDelay);
+        retryDelay = Math.min(retryDelay * 2, 30_000);
+      }
+    });
+  }
+  connect();
 }
 
 const overlayLanguage = new URLSearchParams(location.search).get("lang") === "fil" ? "fil" : "en";

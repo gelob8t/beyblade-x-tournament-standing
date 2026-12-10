@@ -406,6 +406,10 @@ const firebase = `
       return () => { chatMessageListener = undefined; };
     }
     if (source?.overlayToken) {
+      window.failTestOverlay = () => {
+        window.publishTestOverlay = undefined;
+        onError({ code: "unavailable" });
+      };
       window.publishTestOverlay = (data, fromCache = false) => venueCallback({ metadata: { fromCache }, data: () => data });
       return () => {};
     }
@@ -2293,6 +2297,13 @@ try {
         await overlay.getByText("Stadium 1 · Final score", { exact: true }).waitFor();
         await overlay.getByText("7", { exact: true }).waitFor();
         assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), "rgba(0, 0, 0, 0)");
+        await page.evaluate(() => window.failTestOverlay());
+        await overlay.waitFor({ state: "hidden" });
+        await page.waitForFunction(() => typeof window.publishTestOverlay === "function");
+        await page.evaluate((data) => window.publishTestOverlay(data, true), finalOverlay);
+        assert.equal(await overlay.isVisible(), false);
+        await page.evaluate((data) => window.publishTestOverlay(data), finalOverlay);
+        await overlay.getByText("Stadium 1 · Final score", { exact: true }).waitFor();
         await page.evaluate(() => window.publishTestOverlay(undefined));
         await overlay.waitFor({ state: "hidden" });
         assert.deepEqual(await page.locator("main [data-b-name], main [data-x-name], main [data-b-score], main [data-x-score]").allTextContents(),
