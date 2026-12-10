@@ -285,6 +285,14 @@ export function openCheckInStaff(modal, event, getFriendCards) {
   const form = body.querySelector("form");
   const search = form.querySelector("button");
   let active = true;
+  let assigned = new Set();
+  let matches;
+  function renderCandidates() {
+    if (!matches) return;
+    const candidates = matches.filter((player) => !assigned.has(player.uid));
+    results.replaceChildren(...candidates.map((player) => staffCard(player, true)));
+    if (!candidates.length) results.textContent = localizedText(matches.length ? "checkInStaffAllAssigned" : "checkInStaffNoMatches");
+  }
   const change = async (player, assign, button) => {
     button.disabled = true;
     try {
@@ -314,12 +322,13 @@ export function openCheckInStaff(modal, event, getFriendCards) {
   form.onsubmit = async (e) => {
     e.preventDefault();
     search.disabled = true;
+    matches = undefined;
     results.textContent = localizedText("checkInStaffSearching");
     try {
       const players = await findBladers(form.elements.nameSearch.value, getFriendCards());
       if (!active) return;
-      results.replaceChildren(...players.map((player) => staffCard(player, true)));
-      if (!players.length) results.textContent = localizedText("checkInStaffNoMatches");
+      matches = players;
+      renderCandidates();
     } catch (error) {
       results.textContent = error.message || localizedText("checkInStaffSearchFailed");
     } finally {
@@ -327,7 +336,9 @@ export function openCheckInStaff(modal, event, getFriendCards) {
     }
   };
   const stop = watchCheckInStaff(event.registrationCode, (players) => {
+    assigned = new Set(players.map((player) => player.uid));
     staff.replaceChildren(...players.map((player) => staffCard(player, false)));
+    renderCandidates();
     if (!players.length) staff.textContent = localizedText("checkInStaffEmpty");
   }, () => { staff.textContent = localizedText("checkInStaffLoadFailed"); });
   modal.open(localizedText("manageCheckInStaff"), body, () => { active = false; stop(); });

@@ -505,6 +505,7 @@ const labels = {
   checkInStaffAssignPerson: ["Assign {value}", "Italaga si {value}"],
   checkInStaffRemovePerson: ["Remove {value}", "Alisin si {value}"],
   checkInStaffSearching: ["Searching…", "Naghahanap…"],
+  checkInStaffAllAssigned: ["All matching players already have check-in access.", "May access na sa check-in ang lahat ng tumugmang manlalaro."],
   checkInStaffNoMatches: ["No matching blader names.", "Walang tugmang pangalan ng blader."],
   checkInStaffSearchFailed: ["Could not find staff.", "Hindi mahanap ang staff."],
   checkInStaffEmpty: ["No check-in staff assigned.", "Wala pang nakatalagang check-in staff."],
