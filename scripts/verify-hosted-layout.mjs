@@ -2083,6 +2083,16 @@ try {
         assert.equal(await page.evaluate(() => window.testPermissionRequests), 0);
         await modal.getByRole("button", { name: "I-on ang mga alerto sa laban" }).click();
         await modal.getByRole("button", { name: "I-off ang mga alerto sa laban" }).waitFor();
+        const settingsTab = await page.context().newPage();
+        try {
+          await settingsTab.goto(new URL("/js/match-alerts.js", page.url()).href);
+          await settingsTab.evaluate(() => localStorage.removeItem("bbx.matchAlerts.test-player"));
+          await modal.getByRole("button", { name: "I-on ang mga alerto sa laban" }).waitFor();
+          await settingsTab.evaluate(() => localStorage.setItem("bbx.matchAlerts.test-player", "enabled"));
+          await modal.getByRole("button", { name: "I-off ang mga alerto sa laban" }).waitFor();
+        } finally {
+          await settingsTab.close();
+        }
         const changeAlertPermission = (permission) => page.evaluate((value) => {
           Notification.permission = value;
           window.dispatchEvent(new Event("focus"));
