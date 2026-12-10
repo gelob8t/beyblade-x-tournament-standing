@@ -121,6 +121,10 @@ const firebase = `
   let cachedCaseyReceipt;
   window.cacheTestPayment = () => { cachedCaseyReceipt = { ...paymentReceipts.get("casey") }; };
   export async function getDocFromServer(ref) {
+    if (ref.feeSettings) {
+      if (window.testFeeServerUnavailable) throw new Error("Unavailable");
+      return { data: () => entryFee, metadata: { fromCache: false, hasPendingWrites: false } };
+    }
     if (ref.paymentUid !== auth.currentUser?.uid || window.testReceiptServerUnavailable) throw new Error("Unavailable");
     return { data: () => paymentReceipts.get(ref.paymentUid), metadata: { hasPendingWrites: false } };
   }
@@ -1138,7 +1142,12 @@ try {
           window.openTestPayment();
         });
         await modal.getByText(/Host confirmed PHP\s+150\.50 received at the venue/).waitFor();
-        await modal.getByRole("button", { name: "Refresh payment status" }).click();
+        const refreshPaymentStatus = modal.getByRole("button", { name: "Refresh payment status" });
+        await page.evaluate(() => { window.testFeeServerUnavailable = true; });
+        await refreshPaymentStatus.click();
+        await modal.getByText("Could not verify the payment. Check your connection and try again.").waitFor();
+        await page.evaluate(() => { window.testFeeServerUnavailable = false; });
+        await refreshPaymentStatus.click();
         await modal.getByText("Payment status refreshed.", { exact: true }).waitFor();
         const downloadPayment = modal.getByRole("button", { name: "Download payment confirmation" });
         let downloads = 0;

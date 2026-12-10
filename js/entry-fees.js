@@ -313,14 +313,13 @@ export function openOwnPayment(modal, code, eventName) {
     download.disabled = refresh.disabled = true;
     status.textContent = verify ? localizedText("playerPaymentVerifying") : "";
     try {
-      const [fee, record] = await Promise.all([
-        getDoc(feeRef(code)), verify ? getDocFromServer(ref) : getDoc(ref),
-      ]);
+      const read = verify ? getDocFromServer : getDoc;
+      const [fee, record] = await Promise.all([read(feeRef(code)), read(ref)]);
       if (!isCurrent()) return;
-      if (verify && record.metadata.hasPendingWrites) throw new Error("Payment update is pending.");
+      if (verify && (fee.metadata.hasPendingWrites || record.metadata.hasPendingWrites)) throw new Error("Payment update is pending.");
       settings = fee.data();
       showPayment(record.data());
-      cached.hidden = !(record.metadata?.fromCache || record.metadata?.hasPendingWrites);
+      cached.hidden = ![fee, record].some(({ metadata }) => metadata?.fromCache || metadata?.hasPendingWrites);
       status.textContent = verify ? localizedText("playerPaymentRefreshed") : "";
     } catch {
       if (!isCurrent()) return;
