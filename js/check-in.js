@@ -123,6 +123,7 @@ export function mountPassCheckIn(tools, code, submitPass = checkInWithPass) {
   const video = tools.querySelector("video");
   video.setAttribute("aria-label", localizedText("checkInCameraPreview"));
   const status = tools.querySelector("[role=status]");
+  status.tabIndex = -1;
   const canvas = document.createElement("canvas");
   const context = canvas.getContext("2d", { willReadFrequently: true });
   let stream;
@@ -152,8 +153,9 @@ export function mountPassCheckIn(tools, code, submitPass = checkInWithPass) {
     if (busy) return;
     stopScan();
     busy = true;
-    field.readOnly = submit.disabled = camera.disabled = true;
     status.textContent = localizedText("checkInPassChecking");
+    if (document.activeElement === camera) status.focus();
+    field.readOnly = submit.disabled = camera.disabled = true;
     try {
       const result = await submitPass(code, pass, localizedText);
       status.textContent = localizedText(result.alreadyCheckedIn ? "staffAlreadyCheckedIn" : "staffCheckedIn", result.name);
@@ -168,6 +170,7 @@ export function mountPassCheckIn(tools, code, submitPass = checkInWithPass) {
         field.focus();
         field.select();
       }
+      if (document.activeElement === status && camera.getClientRects().length) camera.focus();
     }
   }
 
