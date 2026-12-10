@@ -63,6 +63,7 @@ export function openTournamentAudit(modal, owner, eventId) {
   const resultCount = body.querySelector("[data-audit-result-count]");
   const noResults = body.querySelector("[data-no-results]");
   const status = body.querySelector("[data-load-status]");
+  status.tabIndex = -1;
   const more = body.querySelector("[data-older-audit]");
   const refresh = body.querySelector("[data-refresh-audit]");
   const clear = body.querySelector("[data-clear-audit]");
@@ -93,8 +94,9 @@ export function openTournamentAudit(modal, owner, eventId) {
   }
 
   async function load(restart = false) {
-    more.disabled = refresh.disabled = true;
     status.textContent = t("auditLoading");
+    if (restart && document.activeElement === refresh) status.focus();
+    more.disabled = refresh.disabled = true;
     try {
       const page = await getDocs(query(ref, orderBy("at", "desc"), ...(!restart && cursor ? [startAfter(cursor)] : []), limit(pageSize)));
       if (!active || auth.currentUser?.uid !== owner) return;
