@@ -290,18 +290,18 @@ export async function getBallotOrder(code) {
   return (await getDoc(ballotRef(code))).data()?.order ?? [];
 }
 
-export async function promoteNextWaitlistedPlayer(code) {
+export async function promoteNextWaitlistedPlayer(code, locale = "en") {
   const { uid } = signedInUser();
   const invite = inviteRef(code);
   const next = (await getDocs(query(waitlistRef(code), orderBy("createdAt"), limit(1)))).docs[0];
-  if (!next) throw new Error("The waitlist is empty.");
+  if (!next) throw new Error(localizedText("hostQueuePromoteEmpty", undefined, locale));
   return runTransaction(db, async (transaction) => {
     const [lobby, queued] = await Promise.all([transaction.get(invite), transaction.get(next.ref)]);
     const registration = lobby.data();
-    if (!registration?.open || registration.ownerUid !== uid) throw new Error("The roster is unavailable.");
-    if (registration.signupPaused) throw new Error("Resume registration before promoting a player.");
-    if (registration.count >= (registration.capacity ?? MAX_PLAYERS)) throw new Error("Open a roster spot first.");
-    if (!queued.exists()) throw new Error("The waitlist changed. Try again.");
+    if (!registration?.open || registration.ownerUid !== uid) throw new Error(localizedText("hostQueuePromoteRosterUnavailable", undefined, locale));
+    if (registration.signupPaused) throw new Error(localizedText("hostQueuePromotePaused", undefined, locale));
+    if (registration.count >= (registration.capacity ?? MAX_PLAYERS)) throw new Error(localizedText("hostQueuePromoteFull", undefined, locale));
+    if (!queued.exists()) throw new Error(localizedText("hostQueuePromoteChanged", undefined, locale));
     return promotePlayer(transaction, code, next.id, queued, registration);
   });
 }
