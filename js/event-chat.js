@@ -37,6 +37,8 @@ export function openEventChat(modal, code, name, host = false) {
   const controls = body.querySelector("[data-settings]");
   const status = body.querySelector("[data-chat-status]");
   const reconnect = body.querySelector("[data-reconnect]");
+  const retry = reconnect.querySelector("button");
+  status.tabIndex = -1;
   const action = body.querySelector("[data-action-status]");
   const history = body.querySelector("[role=log]");
   const latestButton = body.querySelector("[data-chat-latest]");
@@ -192,13 +194,15 @@ export function openEventChat(modal, code, name, host = false) {
     if (!active || auth.currentUser?.uid !== uid) return;
     unavailable(localizedText("chatUnavailable"));
     reconnect.hidden = false;
+    if (document.activeElement === status) retry.focus();
   }
 
   function connect() {
     if (!active || auth.currentUser?.uid !== uid) return;
-    reconnect.hidden = true;
     stopSettings?.();
     unavailable(localizedText("chatConnecting"));
+    if (document.activeElement === retry) status.focus();
+    reconnect.hidden = true;
     stopSettings = onSnapshot(settings, { includeMetadataChanges: true }, (snapshot) => {
       if (!active || auth.currentUser?.uid !== uid) return;
       if (snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites) {
@@ -225,6 +229,6 @@ export function openEventChat(modal, code, name, host = false) {
       }
     }, connectionFailed);
   }
-  reconnect.querySelector("button").onclick = connect;
+  retry.onclick = connect;
   connect();
 }
