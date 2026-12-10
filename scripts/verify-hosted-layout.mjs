@@ -159,6 +159,7 @@ const firebase = `
   let registrationListener;
   let waitlistListener;
   window.setTestBallotPhase = (phase) => { checkInLobby.ballotPhase = phase; };
+  window.setTestPromotionPaused = (paused) => { checkInLobby.signupPaused = paused; if (!paused) registrationListener?.(); };
   window.setTestRegistrationCount = (count) => {
     checkInLobby.count = count;
     registrationListener?.();
@@ -1888,7 +1889,21 @@ try {
         await page.getByRole("button", { name: "Remove Casey" }).click();
         await page.getByText("Open spots are reserved for the waitlist.", { exact: true }).waitFor();
         await page.locator("[data-queue-open-spots]").filter({ hasText: /^1 open spot$/ }).waitFor();
-        await promote.click();
+        await page.evaluate(async () => {
+          const { initLanguage } = await import("/js/language.js");
+          localStorage.setItem("bbx-language", "fil");
+          initLanguage();
+          window.setTestPromotionPaused(true);
+        });
+        await page.locator("[data-promote]").click();
+        await page.getByText("Ipagpatuloy ang rehistrasyon bago ilipat ang manlalaro sa roster.").waitFor();
+        await page.evaluate(async () => {
+          const { initLanguage } = await import("/js/language.js");
+          localStorage.setItem("bbx-language", "en");
+          initLanguage();
+          window.setTestPromotionPaused(false);
+        });
+        await page.locator("[data-promote]").click();
         await page.getByRole("checkbox", { name: "Check in Avery" }).waitFor();
         await page.getByText("No players are waiting.", { exact: true }).waitFor();
         await page.getByRole("heading", { name: "Waitlist (0)", exact: true }).waitFor();

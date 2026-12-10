@@ -1141,7 +1141,7 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
         const confirmed = await confirmDrawnPlayers(code);
         toast(localizedText(confirmed === 1 ? "hostQueueSpot" : "hostQueueSpots", confirmed));
       } else {
-        const name = await promoteNextWaitlistedPlayer(code);
+        const name = await promoteNextWaitlistedPlayer(code, currentLanguage());
         toast(localizedText("hostQueueMoved", name));
       }
     } catch (err) {
