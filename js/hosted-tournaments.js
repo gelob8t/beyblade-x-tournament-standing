@@ -1071,9 +1071,10 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
     promote.hidden = Boolean(ballotPhase && !drawn);
     promote.textContent = drawn ? localizedText("hostQueueConfirmSpots") : localizedText("hostQueuePromote");
     promote.disabled = !open || signupPaused || count >= capacity || !waitlistCount || !waiting?.length || promoting || ballotWorking;
-    const showNext = !ballotPhase && !promote.disabled;
+    const upcomingCount = promote.disabled ? 0 : drawn ? openSpots : 1;
+    const upcomingLabel = drawn ? "hostQueueNextReserve" : "hostQueueNextPlayer";
     waitlistPanel.querySelector("[data-waitlist-players]").innerHTML = ordered.map(({ name }, index) =>
-      `<li>${esc(name)}${showNext && index === 0 ? ` <span class="muted small">· ${localizedText("hostQueueNextPlayer")}</span>` : ""}</li>`).join("");
+      `<li>${esc(name)}${index < upcomingCount ? ` <span class="muted small" data-queue-next>· ${localizedText(upcomingLabel)}</span>` : ""}</li>`).join("");
   }
   if (orderRetry) orderRetry.querySelector("button").onclick = () => {
     orderFailed = false;
@@ -1098,6 +1099,7 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
     settings.disabled = true;
     form.hidden = true;
     if (promote) promote.disabled = true;
+    waitlistPanel?.querySelectorAll("[data-queue-next]").forEach((label) => label.remove());
     if (ballotAction) ballotAction.disabled = true;
     currentRegistration = null;
     renderStartButton();

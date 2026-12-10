@@ -2013,6 +2013,7 @@ try {
           await page.getByRole("button", { name: "Retry loading draw order" }).click();
           await page.locator("[data-waitlist-players] > li").waitFor();
           assert.equal(await page.locator("[data-waitlist-players] > li").count(), 1);
+          assert.equal(await page.locator("[data-queue-next]").count(), 0);
           const reserve = (await page.locator("[data-waitlist-players] > li").textContent()).toLowerCase();
           await page.evaluate((uid) => {
             window.switchTestAccount(uid);
@@ -2025,6 +2026,7 @@ try {
           });
           page.once("dialog", (dialog) => dialog.accept());
           await page.getByRole("button", { name: "Remove Avery" }).click();
+          await page.locator("[data-waitlist-players]").getByText("· Next to confirm", { exact: true }).waitFor();
           await page.getByRole("button", { name: "Confirm available ballot spots" }).click();
           await page.getByRole("checkbox", { name: /Check in (Baker|Drew)/ }).nth(1).waitFor();
           assert.equal(await page.locator("[data-waitlist-players] > li").count(), 0);
