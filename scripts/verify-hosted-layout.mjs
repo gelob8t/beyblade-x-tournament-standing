@@ -1257,7 +1257,8 @@ try {
           window.failNextChatConnection = true;
           window.openTestChat();
         });
-        await modal.getByRole("button", { name: "Retry chat connection" }).click();
+        await modal.getByRole("button", { name: "Retry chat connection" }).press("Enter");
+        assert.equal(await modal.locator("[data-chat-status]").evaluate((status) => status === document.activeElement), true);
         await modal.getByText("Check in at the desk.", { exact: true }).waitFor();
         assert.equal(await modal.getAttribute("data-title"), "Event chat · Check-in test");
         assert.equal(await sendChat.isVisible(), false);
