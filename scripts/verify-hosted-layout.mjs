@@ -1446,8 +1446,9 @@ try {
             return stream;
           };
         }, qr);
-        await scan.click();
+        await scan.press("Enter");
         await page.getByText("Casey checked in.", { exact: true }).waitFor();
+        assert.equal(await scan.evaluate((button) => button === document.activeElement), true);
         assert.equal(await page.evaluate(() => window.testCameraTrack.readyState), "ended");
         const row = page.getByRole("checkbox", { name: "Check in Casey" });
         const rosterTime = page.locator('[data-roster-name="Casey"] time');
