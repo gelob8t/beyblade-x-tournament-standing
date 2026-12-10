@@ -57,8 +57,15 @@ export function bindMatchAlertControls(button, status, uid) {
   function refreshPermission() {
     if (!updating && permission !== globalThis.Notification?.permission) draw();
   }
+  function refreshPreference(event) {
+    if (!updating && (event.key === settingKey(uid) || event.key === null)) draw();
+  }
   window.addEventListener("focus", refreshPermission);
-  return () => window.removeEventListener("focus", refreshPermission);
+  window.addEventListener("storage", refreshPreference);
+  return () => {
+    window.removeEventListener("focus", refreshPermission);
+    window.removeEventListener("storage", refreshPreference);
+  };
 }
 
 export function watchBackgroundMatchAlerts(uid, isCurrentUser) {
