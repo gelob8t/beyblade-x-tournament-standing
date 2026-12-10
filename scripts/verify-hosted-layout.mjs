@@ -1995,6 +1995,7 @@ try {
           page.once("dialog", (dialog) => dialog.accept());
           await page.locator("[data-ballot-action]").click();
           await page.getByText("Entries locked. The ballot is ready to draw.").waitFor();
+          assert.equal(await page.locator("[data-ballot-status]").evaluate((status) => status === document.activeElement), true);
           assert.equal(await start.isDisabled(), true);
           await page.evaluate(() => window.openTestPublicEvents(false));
           await modal.getByText("Ballot closed. Draw pending.", { exact: true }).waitFor();

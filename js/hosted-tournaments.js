@@ -889,7 +889,7 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
           <button type="button" class="btn btn-ghost" data-public-listing data-i18n="listingTitle" lang="${currentLanguage()}">${localizedText("listingTitle")}</button>
           <button type="button" class="btn btn-ghost" data-ballot-action disabled>Open ballot entries</button>
         </div>
-        <p class="muted" data-ballot-status role="status" hidden></p>
+        <p class="muted" data-ballot-status role="status" tabindex="-1" hidden></p>
       </section>` : ""}
       <section class="panel entry-form">
         <h2>Players <span data-count></span></h2>
@@ -1106,6 +1106,7 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
     ballotWorking = true;
     ballotStatus.hidden = false;
     ballotStatus.textContent = action.next === "drawn" ? localizedText("hostQueueRecording") : localizedText("hostQueueUpdating");
+    if (document.activeElement === ballotAction) ballotStatus.focus();
     renderWaitlist();
     renderStartButton();
     try {
