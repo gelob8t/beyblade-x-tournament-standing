@@ -1843,6 +1843,8 @@ try {
         });
         await modal.getByRole("button", { name: "Refresh waitlist status" }).click();
         await modal.getByText("Could not refresh. Showing previously loaded entries.").waitFor();
+        const refreshWaitlists = modal.getByRole("button", { name: "Refresh waitlist status" });
+        assert.equal(await refreshWaitlists.evaluate((button) => button === document.activeElement), true);
         await modal.getByRole("heading", { name: "Check-in test" }).waitFor();
         await page.evaluate(() => {
           window.testWaitlistRefresh = new Promise((resolve) => { window.finishWaitlistRefresh = resolve; });
@@ -1860,6 +1862,7 @@ try {
         assert.ok(Number.isFinite(Date.parse(await lastChecked.getAttribute("datetime"))));
         assert.equal(await cachedWaitlist.getByText("Saved registration status", { exact: true }).count(), 0);
         assert.equal(await waitlistSearch.inputValue(), "Check-in");
+        assert.equal(await waitlistSearch.evaluate((input) => input === document.activeElement), true);
         await modal.getByText("Waitlisted", { exact: true }).waitFor();
         const leave = modal.getByRole("button", { name: "Leave waitlist" });
         page.once("dialog", async (dialog) => {

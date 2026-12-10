@@ -685,7 +685,11 @@ export function openMyWaitlists(modal, selectedCode) {
     entryType.value = "";
     search.focus();
   }
-  async function load({ retainEntries = false, focusCode } = {}) {
+  async function load({ retainEntries = false, focusCode, restoreRefreshFocus = false } = {}) {
+    if (restoreRefreshFocus) {
+      feedback.textContent = localizedText("loadingWaitlists", undefined, body.lang);
+      feedback.focus();
+    }
     refresh.disabled = true;
     const previousActions = retainEntries ? [...results.querySelectorAll("[data-leave-waitlist]")] : [];
     if (retainEntries) {
@@ -706,7 +710,7 @@ export function openMyWaitlists(modal, selectedCode) {
     try {
       const { entries, fromCache } = await listMyWaitlists();
       if (!isCurrent()) return;
-      if (retainEntries) feedback.textContent = "";
+      if (retainEntries || restoreRefreshFocus) feedback.textContent = "";
       cacheNote.hidden = !fromCache;
       checked.hidden = fromCache || entries.some((entry) => entry.unavailable);
       if (!checked.hidden) {
@@ -804,15 +808,20 @@ export function openMyWaitlists(modal, selectedCode) {
         previousActions.forEach((action) => { action.disabled = false; });
       } else {
         searchField.hidden = true;
+        if (restoreRefreshFocus) feedback.textContent = "";
         results.textContent = localizedText("waitlistsLoadFailed");
       }
     } finally {
       refresh.disabled = false;
+      if (restoreRefreshFocus && isCurrent() && document.activeElement === feedback) refresh.focus();
     }
   }
   refresh.onclick = () => {
     feedback.textContent = "";
-    void load({ retainEntries: Boolean(results.querySelector("[data-waitlist-count]")) });
+    void load({
+      retainEntries: Boolean(results.querySelector("[data-waitlist-count]")),
+      restoreRefreshFocus: document.activeElement === refresh,
+    });
   };
   modal.open(localizedText("myWaitlists"), body, () => { active = false; });
   void load({ focusCode: selectedCode });
