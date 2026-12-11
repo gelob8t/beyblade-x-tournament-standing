@@ -2234,7 +2234,12 @@ try {
       await board.getByRole("heading", { name: `${waitingTitle} (${queue(venueEvent).length - 1})`, exact: true }).waitFor();
       assert.doesNotMatch(await board.innerText(), /PRIVATE/);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth === document.documentElement.clientWidth), true);
+      const lastSynced = board.locator("[data-last-sync] time");
+      await lastSynced.waitFor();
+      const confirmedSyncTime = await lastSynced.getAttribute("datetime");
+      assert.ok(Number.isFinite(Date.parse(confirmedSyncTime)));
       await page.evaluate((data) => window.publishTestVenue(data, true), venueEvent);
+      assert.equal(await lastSynced.getAttribute("datetime"), confirmedSyncTime);
       await board.getByText((venueFilipino ? "Naghihintay na mag-sync · Ipinapakita ang huling kumpirmadong update." : "Waiting for sync · Showing the last confirmed update.")).waitFor();
       await calledStadium.getByRole("heading", { name: "Stadium 2" }).waitFor();
       const showStandings = board.locator("[data-standings]");
@@ -2284,6 +2289,7 @@ try {
       await page.evaluate(() => window.failTestVenue());
       const reconnect = board.locator("[data-venue-retry]");
       await reconnect.waitFor();
+      assert.equal(await lastSynced.isVisible(), false);
       assert.equal(await calledStadium.count(), 0);
       await reconnect.click();
       await page.evaluate((data) => window.publishTestVenue(data), venueEvent);
