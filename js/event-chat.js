@@ -56,7 +56,7 @@ export function openEventChat(modal, code, name, host = false) {
   const send = composer.querySelector("button");
   const characterCount = composer.querySelector("#event-chat-character-count");
   function updateDraft() {
-    send.disabled = field.disabled || !field.value.trim();
+    send.disabled = field.readOnly || !field.value.trim();
     characterCount.textContent = localizedText("chatCharactersRemaining", field.maxLength - field.value.length);
   }
   field.addEventListener("input", updateDraft);
@@ -158,9 +158,9 @@ export function openEventChat(modal, code, name, host = false) {
   composer.onsubmit = async (e) => {
     e.preventDefault();
     const text = field.value.trim();
-    if (field.disabled || !text) return;
+    if (field.readOnly || composer.hidden || !text) return;
     if (!navigator.onLine) { action.textContent = localizedText("chatConnectToSend"); return; }
-    send.disabled = field.disabled = true;
+    send.disabled = field.readOnly = true;
     action.textContent = "";
     try {
       await runTransaction(db, async (transaction) => {
@@ -179,7 +179,7 @@ export function openEventChat(modal, code, name, host = false) {
       action.textContent = error.code === "permission-denied" ? localizedText("chatSendDenied")
         : error.message || localizedText("chatSendFailed");
     } finally {
-      field.disabled = false;
+      field.readOnly = false;
       updateDraft();
     }
   };
