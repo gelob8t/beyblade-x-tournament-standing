@@ -543,6 +543,9 @@ function initAuthUi() {
     setLocalizedText(passwordToggle, visible ? "authHidePassword" : "authShowPassword");
   }
   passwordToggle.onclick = () => setPasswordVisible(passwordInput.type === "password");
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden && passwordInput.type === "text") setPasswordVisible(false);
+  });
 
   if (!isConfigured) {
     $("#config-warning").hidden = false;

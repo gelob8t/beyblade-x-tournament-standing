@@ -515,6 +515,14 @@ try {
         await signIn.getByRole("button", { name: "Ipakita ang password" }).press("Enter");
         assert.equal(await passwordInput.getAttribute("type"), "text");
         await signIn.getByRole("button", { name: "Itago ang password" }).waitFor();
+        await page.evaluate(() => {
+          Object.defineProperty(document, "hidden", { configurable: true, value: true });
+          try { document.dispatchEvent(new Event("visibilitychange")); }
+          finally { delete document.hidden; }
+        });
+        assert.equal(await passwordInput.getAttribute("type"), "password");
+        assert.equal(await passwordInput.inputValue(), "example-password");
+        await signIn.getByRole("button", { name: "Ipakita ang password" }).press("Enter");
 
         await signIn.locator("#auth-submit").click();
         const signInError = signIn.getByText("Mali ang email o password.", { exact: true });
