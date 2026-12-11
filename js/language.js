@@ -577,6 +577,7 @@ const labels = {
   playerPaymentLoading: ["Loading entry fee and payment…", "Nilo-load ang bayad sa pagsali at tala ng bayad…"],
   playerPaymentRefresh: ["Refresh payment status", "I-refresh ang status ng bayad"],
   playerPaymentRefreshed: ["Payment status refreshed.", "Na-refresh ang status ng bayad."],
+  playerPaymentFileReady: ["Payment confirmation file is ready.", "Handa na ang file ng kumpirmasyon ng bayad."],
   playerPaymentDownload: ["Download payment confirmation", "I-download ang kumpirmasyon ng bayad"],
   playerPaymentReceived: ["Host confirmed {value} received at the venue", "Kinumpirma ng host na natanggap sa venue ang {value}"],
   playerPaymentVoided: ["The host voided this payment record. Contact the host if you have already paid.", "Kinansela ng host ang tala ng bayad na ito. Kontakin ang host kung nakapagbayad ka na."],

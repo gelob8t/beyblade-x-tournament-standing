@@ -1229,7 +1229,10 @@ try {
         const downloadPayment = modal.getByRole("button", { name: "Download payment confirmation" });
         let downloads = 0;
         page.on("download", () => { downloads++; });
-        const [receipt] = await Promise.all([page.waitForEvent("download"), downloadPayment.click()]);
+        const [receipt] = await Promise.all([page.waitForEvent("download"), downloadPayment.press("Enter")]);
+        const receiptReady = modal.getByText("Payment confirmation file is ready.", { exact: true });
+        await receiptReady.waitFor();
+        assert.equal(await receiptReady.evaluate((status) => status === document.activeElement), true);
         assert.equal(receipt.suggestedFilename(), "bbx-payment-confirmation.txt");
         assert.equal(await modal.getAttribute("data-title"), "Entry fee · Check-in test");
         const receiptText = await readFile(await receipt.path(), "utf8");
