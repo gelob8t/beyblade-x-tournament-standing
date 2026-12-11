@@ -854,7 +854,7 @@ function openRegistrationControls(modal, code, registration, minimum, toast, ope
     error.hidden = true;
     try {
       await saveRegistrationControls(code, capacity.valueAsNumber, signupPaused.checked,
-        Boolean(waitlistEnabled?.checked ?? registration.waitlistEnabled));
+        Boolean(waitlistEnabled?.checked ?? registration.waitlistEnabled), form.lang);
       if (form.isConnected && !form.closest("[hidden]")) {
         modal.close();
         opener.focus();

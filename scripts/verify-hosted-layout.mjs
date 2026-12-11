@@ -327,6 +327,8 @@ const firebase = `
       },
       get: async (ref) => ref.checkInLobby && window.testStaleBallotPhase
         ? { data: () => ({ ...checkInLobby, ballotPhase: "closed" }) }
+        : ref.checkInLobby && window.testRosterGrew
+        ? { data: () => ({ ...checkInLobby, count: 3 }) }
         : ref.feeSettings || ref.paymentUid || ref.chatSettings || ref.ballotDraw || ref.playerCard || ref.waitUid || ref.publicCode || ref.pass || ref.checkInPlayer || ref.checkInLobby || ref.judgePath || ref.id === "ABCDEFGHJKLM"
         ? getDoc(ref) : ({ exists: () => true, data: () => draft }),
       update(ref, updated) {
@@ -1796,7 +1798,12 @@ try {
         await settings.click();
         await modal.getByRole("spinbutton", { name: "Player limit" }).fill("2");
         await modal.getByRole("checkbox", { name: "Pause new registrations" }).check();
-        await modal.getByRole("button", { name: "Save registration settings" }).press("Enter");
+        const saveSettings = modal.getByRole("button", { name: "Save registration settings" });
+        await page.evaluate(() => { window.testRosterGrew = true; });
+        await saveSettings.press("Enter");
+        await modal.getByText("There are already 3 players on the roster.", { exact: true }).waitFor();
+        await page.evaluate(() => { window.testRosterGrew = false; });
+        await saveSettings.press("Enter");
         await page.getByText("Registration is paused.", { exact: true }).waitFor();
         await page.getByRole("heading", { name: "Players (1/2)" }).waitFor();
         assert.equal(await settings.evaluate((button) => button === document.activeElement), true);
