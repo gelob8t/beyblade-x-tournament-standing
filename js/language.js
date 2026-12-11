@@ -228,6 +228,8 @@ const labels = {
   auditAutoDisabled: ["Automatic match calls disabled", "Pinatay ang awtomatikong pagtawag ng laban"],
   auditDescription: ["Host activity recorded by the tournament console.", "Mga ginawa ng host na naitala sa tournament console."],
   auditRefresh: ["Refresh audit activity", "I-refresh ang talaan ng aktibidad"],
+  auditCached: ["Some activity may be out of date. Refresh when connected to check for updates.", "Maaaring luma na ang ilang aktibidad. Mag-refresh kapag may koneksyon para tingnan ang mga update."],
+  auditCachedLoad: ["Loaded saved audit activity.", "Na-load ang naka-save na aktibidad."],
   auditRefreshed: ["Audit activity refreshed.", "Na-refresh ang talaan ng aktibidad."],
   auditFilteredCount: ["Showing {value} of {total} loaded entries.", "Ipinapakita ang {value} sa {total} na-load na entry."],
   auditClearFilters: ["Clear audit filters", "I-clear ang mga filter ng talaan"],

@@ -281,7 +281,7 @@ const firebase = `
       ? (window.failNextStatsLoad = false, Promise.reject(new Error("Stats unavailable")))
       : { metadata: { fromCache: Boolean(window.testStatsFromCache) }, docs: [...gameLogs.values()].map((value) => ({ data: () => value })) }
     : source === "entries"
-    ? { docs: auditLog.toReversed().map((value) => ({ data: () => value })) }
+    ? { metadata: { fromCache: Boolean(window.testAuditCached) }, docs: auditLog.toReversed().map((value) => ({ data: () => value })) }
     : source?.waitlistInboxFor
     ? (await window.testWaitlistRefresh, { metadata: { fromCache: Boolean(window.testWaitlistsCached) }, docs: waitlistInbox.has(source.waitlistInboxFor)
         ? [
@@ -993,9 +993,17 @@ try {
       const loadedAuditCount = await audit.count();
       await auditFilter.selectOption("judge-assigned");
       await modal.getByText(`Showing 1 of ${loadedAuditCount} loaded entries.`, { exact: true }).waitFor();
-      await modal.getByRole("button", { name: "Refresh audit activity" }).press("Enter");
+      const refreshAudit = modal.getByRole("button", { name: "Refresh audit activity" });
+      await page.evaluate(() => { window.testAuditCached = true; });
+      await refreshAudit.press("Enter");
+      await modal.getByText("Loaded saved audit activity.", { exact: true }).waitFor();
+      const cachedAudit = modal.locator("[data-audit-cached]");
+      await cachedAudit.waitFor();
+      await page.evaluate(() => { window.testAuditCached = false; });
+      await refreshAudit.press("Enter");
       const auditRefreshed = modal.getByText("Audit activity refreshed.", { exact: true });
       await auditRefreshed.waitFor();
+      assert.equal(await cachedAudit.isVisible(), false);
       assert.equal(await auditRefreshed.evaluate((status) => status === document.activeElement), true);
       assert.equal(await auditFilter.inputValue(), "judge-assigned");
       await modal.getByText(`Showing 1 of ${loadedAuditCount} loaded entries.`, { exact: true }).waitFor();
