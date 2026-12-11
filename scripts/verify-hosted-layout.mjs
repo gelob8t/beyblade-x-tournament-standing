@@ -1144,6 +1144,12 @@ try {
         assert.equal(await summary.locator("[data-match-record]").textContent(), `${wins} wins · ${losses} losses`);
         assert.equal(await summary.locator("[data-rate]").textContent(), `${Math.round(100 * wins / (wins + losses))}%`);
         assert.equal(await loadMore.count(), 0);
+        await recordSearch.fill("missing event");
+        await modal.getByRole("button", { name: "Refresh records" }).press("Enter");
+        await modal.getByText("Tournament records refreshed.", { exact: true }).waitFor();
+        assert.equal(await recordSearch.inputValue(), "missing event");
+        assert.equal(await summary.locator("[data-total]").textContent(), "20");
+        assert.equal(await modal.locator("[data-records-cached]").isVisible(), false);
       }
       await page.evaluate(() => {
         window.switchTestAccount("judge-account");

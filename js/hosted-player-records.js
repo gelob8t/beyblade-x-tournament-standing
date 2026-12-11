@@ -60,12 +60,17 @@ export function openHostedPlayerRecords(modal) {
     <div class="card-list" data-records></div>
     <p class="muted" data-no-record-matches role="status" hidden></p>
     <p role="status" class="muted" data-record-status></p>
-    <div class="form-actions"><button type="button" class="btn btn-ghost" data-more-records>${t("hostRecordsMore")}</button></div>`;
+    <div class="form-actions">
+      <button type="button" class="btn btn-ghost" data-more-records>${t("hostRecordsMore")}</button>
+      <button type="button" class="btn btn-ghost" data-refresh-records>${t("hostRecordsRefresh")}</button>
+    </div>`;
   const summary = body.querySelector("section");
   const totals = { tournaments: 0, titles: 0, wins: 0, losses: 0 };
   const cached = body.querySelector("[data-records-cached]");
   const rows = body.querySelector("[data-records]");
   const status = body.querySelector("[data-record-status]");
+  const refresh = body.querySelector("[data-refresh-records]");
+  status.tabIndex = -1;
   const more = body.querySelector("[data-more-records]");
   const ref = collection(db, "hostedPlayerRecords", uid, "events");
   const pageSize = 20;
@@ -103,14 +108,21 @@ export function openHostedPlayerRecords(modal) {
   let cursor;
   let active = true;
 
-  async function load() {
-    more.disabled = true;
+  async function load(restart = false) {
     status.textContent = t("hostRecordsLoading");
+    if (restart && document.activeElement === refresh) status.focus();
+    more.disabled = refresh.disabled = true;
     try {
       const records = await getDocs(query(ref, orderBy("publishedAt", "desc"),
-        ...(cursor ? [startAfter(cursor)] : []), limit(pageSize)));
+        ...(!restart && cursor ? [startAfter(cursor)] : []), limit(pageSize)));
       if (!active || auth.currentUser?.uid !== uid) return;
-      if (records.metadata?.fromCache) cached.hidden = false;
+      const fromCache = Boolean(records.metadata?.fromCache);
+      if (restart) {
+        rows.replaceChildren();
+        cursor = undefined;
+        totals.tournaments = totals.titles = totals.wins = totals.losses = 0;
+      }
+      if (restart || fromCache) cached.hidden = !fromCache;
       for (const item of records.docs) {
         const { name, format, wins, losses, champion, publishedAt } = item.data();
         totals.tournaments++;
@@ -155,19 +167,23 @@ export function openHostedPlayerRecords(modal) {
       summary.querySelector("[data-rate]").textContent = matchWinRate(totals.wins, totals.losses);
       summary.querySelector("[data-match-record]").textContent = `${t("hostRecordsWins", totals.wins)} · ${t("hostRecordsLosses", totals.losses)}`;
       cursor = records.docs.at(-1) ?? cursor;
-      status.textContent = rows.childElementCount ? "" : t("hostRecordsEmpty");
+      status.textContent = !rows.childElementCount ? t("hostRecordsEmpty")
+        : restart && !fromCache ? t("hostRecordsRefreshed") : "";
       more.hidden = records.docs.length < pageSize;
       more.textContent = t("hostRecordsMore");
     } catch {
       if (!active || auth.currentUser?.uid !== uid) return;
       status.textContent = t("hostRecordsFailed");
-      more.hidden = false;
-      more.textContent = t("hostRecordsRetry");
+      if (!restart) {
+        more.hidden = false;
+        more.textContent = t("hostRecordsRetry");
+      }
     } finally {
-      more.disabled = false;
+      more.disabled = refresh.disabled = false;
     }
   }
-  more.onclick = load;
+  more.onclick = () => load();
+  refresh.onclick = () => load(true);
   modal.open(t("hostRecordsTitle"), body, () => { active = false; });
   void load();
 }
