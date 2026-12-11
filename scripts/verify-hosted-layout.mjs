@@ -2112,8 +2112,9 @@ try {
           assert.equal(await page.getByRole("button", { name: "Draw ballot and fill spots" }).count(), 0);
           assert.equal(await page.getByRole("checkbox", { name: /Check in (Baker|Drew)/ }).count(), 1);
           await page.getByText("Could not load the draw order.", { exact: true }).waitFor();
-          await page.getByRole("button", { name: "Retry loading draw order" }).click();
+          await page.getByRole("button", { name: "Retry loading draw order" }).press("Enter");
           await page.locator("[data-waitlist-players] > li").waitFor();
+          assert.equal(await page.locator("[data-waitlist-heading]").evaluate((heading) => heading === document.activeElement), true);
           assert.equal(await page.locator("[data-waitlist-players] > li").count(), 1);
           assert.equal(await page.locator("[data-queue-next]").count(), 0);
           const reserve = (await page.locator("[data-waitlist-players] > li").textContent()).toLowerCase();

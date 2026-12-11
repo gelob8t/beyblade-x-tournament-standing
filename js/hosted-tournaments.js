@@ -1084,7 +1084,12 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
     waitlistPanel.querySelector("[data-waitlist-players]").innerHTML = ordered.map(({ name }, index) =>
       `<li>${esc(name)}${index < upcomingCount ? ` <span class="muted small" data-queue-next>· ${localizedText(upcomingLabel)}</span>` : ""}</li>`).join("");
   }
-  if (orderRetry) orderRetry.querySelector("button").onclick = () => {
+  if (orderRetry) orderRetry.querySelector("button").onclick = (event) => {
+    if (document.activeElement === event.currentTarget) {
+      const heading = waitlistPanel.querySelector("[data-waitlist-heading]");
+      heading.tabIndex = -1;
+      heading.focus();
+    }
     orderFailed = false;
     renderWaitlist();
   };
