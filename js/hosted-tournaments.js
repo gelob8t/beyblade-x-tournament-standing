@@ -827,7 +827,7 @@ export function openMyWaitlists(modal, selectedCode) {
   void load({ focusCode: selectedCode });
 }
 
-function openRegistrationControls(modal, code, registration, minimum, toast) {
+function openRegistrationControls(modal, code, registration, minimum, toast, opener) {
   const form = document.createElement("form");
   form.lang = currentLanguage();
   form.className = "entry-form";
@@ -855,7 +855,10 @@ function openRegistrationControls(modal, code, registration, minimum, toast) {
     try {
       await saveRegistrationControls(code, capacity.valueAsNumber, signupPaused.checked,
         Boolean(waitlistEnabled?.checked ?? registration.waitlistEnabled));
-      if (form.isConnected && !form.closest("[hidden]")) modal.close();
+      if (form.isConnected && !form.closest("[hidden]")) {
+        modal.close();
+        opener.focus();
+      }
       toast(localizedText("regSettingsSaved"));
     } catch (err) {
       error.hidden = false;
@@ -1089,7 +1092,7 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
     form.hidden = Boolean(unavailable);
     count.textContent = registration ? `(${registration.count}/${registration.capacity ?? MAX_PLAYERS})` : "";
     if (registration) {
-      settings.onclick = () => openRegistrationControls(modal, code, registration, Math.max(needed, registration.count), toast);
+      settings.onclick = () => openRegistrationControls(modal, code, registration, Math.max(needed, registration.count), toast, settings);
     }
     renderWaitlist();
     renderStartButton();

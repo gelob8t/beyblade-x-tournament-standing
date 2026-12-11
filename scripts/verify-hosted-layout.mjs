@@ -1751,9 +1751,10 @@ try {
         await settings.click();
         await modal.getByRole("spinbutton", { name: "Player limit" }).fill("2");
         await modal.getByRole("checkbox", { name: "Pause new registrations" }).check();
-        await modal.getByRole("button", { name: "Save registration settings" }).click();
+        await modal.getByRole("button", { name: "Save registration settings" }).press("Enter");
         await page.getByText("Registration is paused.", { exact: true }).waitFor();
         await page.getByRole("heading", { name: "Players (1/2)" }).waitFor();
+        assert.equal(await settings.evaluate((button) => button === document.activeElement), true);
         assert.equal(await page.getByRole("button", { name: "Search players" }).isVisible(), false);
         assert.equal(await page.getByRole("checkbox", { name: "Check in Casey" }).isEnabled(), true);
         await page.evaluate(() => window.openTestPublicEvents(false));
