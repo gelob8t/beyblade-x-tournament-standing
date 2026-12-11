@@ -17,9 +17,13 @@ export function mountStreamOverlay(root, token, locale = "en") {
   let retryDelay = 1000;
   function connect() {
     onSnapshot(overlay, { includeMetadataChanges: true }, (snapshot) => {
+      if (snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites) {
+        clear();
+        return;
+      }
+      retryDelay = 1000;
       const data = snapshot.data();
-      if (!snapshot.metadata.fromCache) retryDelay = 1000;
-      if (snapshot.metadata.fromCache || !data || data.state === "idle") {
+      if (!data || data.state === "idle") {
         clear();
         return;
       }
