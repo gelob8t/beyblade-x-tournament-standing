@@ -88,12 +88,16 @@ test("opening a match alert focuses the app dashboard or opens the next-match pa
   const window = {
     ...hiddenApp, focus: async () => { focused++; }, postMessage: (event) => { message = event; },
   };
-  const existing = serviceWorker({ windows: [{ ...hiddenApp, url: "https://test.example/other/" }, window] });
+  const closedTab = { ...hiddenApp, focus: async () => { throw new Error("Tab closed"); } };
+  const existing = serviceWorker({ windows: [{ ...hiddenApp, url: "https://test.example/other/" }, closedTab, window] });
   await existing.send("notificationclick", { notification });
   assert.equal(focused, 1);
   assert.equal(message.type, "show-match-calls");
   const empty = serviceWorker({ windows: [] });
   await empty.send("notificationclick", { notification });
   assert.deepEqual(empty.opened, [new URL("#match-calls", scope).href]);
-  assert.equal(closed, 2);
+  const unavailable = serviceWorker({ windows: [closedTab] });
+  await unavailable.send("notificationclick", { notification });
+  assert.deepEqual(unavailable.opened, [new URL("#match-calls", scope).href]);
+  assert.equal(closed, 3);
 });
