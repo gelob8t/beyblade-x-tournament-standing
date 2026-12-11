@@ -1188,8 +1188,10 @@ try {
         await refreshPaymentStatus.click();
         await modal.getByText("Could not verify the payment. Check your connection and try again.").waitFor();
         await page.evaluate(() => { window.testFeeServerUnavailable = false; });
-        await refreshPaymentStatus.click();
-        await modal.getByText("Payment status refreshed.", { exact: true }).waitFor();
+        await refreshPaymentStatus.press("Enter");
+        const verifiedPaymentStatus = modal.getByText("Payment status refreshed.", { exact: true });
+        await verifiedPaymentStatus.waitFor();
+        assert.equal(await verifiedPaymentStatus.evaluate((status) => status === document.activeElement), true);
         const downloadPayment = modal.getByRole("button", { name: "Download payment confirmation" });
         let downloads = 0;
         page.on("download", () => { downloads++; });
