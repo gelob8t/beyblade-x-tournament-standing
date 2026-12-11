@@ -262,6 +262,7 @@ const labels = {
   publicEventsHidePaused: ["Hide paused registrations and closed ballots", "Itago ang naka-pause na pagpaparehistro at mga saradong bunutan"],
   publicEventsRefresh: ["Refresh events", "I-refresh ang mga event"],
   publicEventsClearFilters: ["Clear filters", "I-clear ang mga filter"],
+  publicEventsNextSeven: ["Next 7 days", "Susunod na 7 araw"],
   publicEventsFromToday: ["Set start date to today", "Itakda sa ngayon ang petsa ng pagsisimula"],
   publicEventsThroughDate: ["Through date", "Hanggang sa petsa"],
   publicEventsReversedDates: ["Choose an end date on or after the start date.", "Pumili ng petsa ng pagtatapos na kasabay o pagkatapos ng petsa ng pagsisimula."],
