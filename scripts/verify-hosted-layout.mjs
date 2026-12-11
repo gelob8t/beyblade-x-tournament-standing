@@ -550,6 +550,9 @@ try {
         const importHeading = page.getByRole("heading", { name: filipinoImport ? "Mag-import mula sa Challonge" : "Import from Challonge" });
         await importHeading.waitFor();
         assert.equal(await importHeading.getAttribute("lang"), filipinoImport ? "fil" : "en");
+        const linkDraft = page.locator("#ch-url");
+        await linkDraft.fill("https://challonge.com/saved_bracket");
+        await page.locator("#ch-key").fill("fixture-key");
         await page.getByRole("button", { name: filipinoImport ? "Mag-import ng naka-save na JSON" : "Import saved JSON" }).click();
         const savedChallonge = page.getByLabel(filipinoImport ? "Naka-save na .json file" : "Saved .json file");
         await savedChallonge.setInputFiles({ name: "broken.json", mimeType: "application/json", buffer: Buffer.from("{") });
@@ -559,6 +562,11 @@ try {
         await page.getByRole("combobox", { name: filipinoImport ? "Alin ang pangalan mo?" : "Which one were you?" }).selectOption("1");
         await page.getByRole("button", { name: filipinoImport ? "Magpatuloy" : "Continue", exact: true }).click();
         await page.getByText(filipinoImport ? "Walang natapos na laban para sa manlalarong ito." : "No completed matches found for this player.", { exact: true }).waitFor();
+        const importBack = page.getByRole("button", { name: filipinoImport ? "Bumalik" : "Back", exact: true });
+        await importBack.click();
+        await importBack.click();
+        assert.equal(await linkDraft.inputValue(), "https://challonge.com/saved_bracket");
+        assert.equal(await page.locator("#ch-key").inputValue(), "");
         await page.getByRole("button", { name: "Close", exact: true }).click();
         if (filipinoImport) await landing.getByRole("combobox").selectOption("en");
         console.log(`Filipino preference, sign-in modes, and reload passed at ${width}px.`);
