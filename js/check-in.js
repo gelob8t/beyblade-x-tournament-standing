@@ -272,6 +272,7 @@ export function openCheckInStaff(modal, event, getFriendCards) {
   body.lang = currentLanguage();
   body.innerHTML = `
     <p class="muted">${localizedText("checkInStaffScope")}</p>
+    <p class="muted" data-staff-count role="status" hidden></p>
     <div class="card-list" data-staff></div>
     <form class="entry-form">
       <label class="field"><span>${localizedText("checkInStaffName")}</span>
@@ -280,10 +281,11 @@ export function openCheckInStaff(modal, event, getFriendCards) {
       <div class="form-actions"><button class="btn btn-ghost">${localizedText("checkInStaffSearch")}</button></div>
     </form>
     <div class="card-list" data-results></div>
-    <p class="muted" role="status"></p>`;
+    <p class="muted" data-staff-action role="status"></p>`;
   const staff = body.querySelector("[data-staff]");
+  const staffCount = body.querySelector("[data-staff-count]");
   const results = body.querySelector("[data-results]");
-  const status = body.querySelector("[role=status]");
+  const status = body.querySelector("[data-staff-action]");
   const form = body.querySelector("form");
   const search = form.querySelector("button");
   let active = true;
@@ -339,10 +341,15 @@ export function openCheckInStaff(modal, event, getFriendCards) {
   };
   const stop = watchCheckInStaff(event.registrationCode, (players) => {
     assigned = new Set(players.map((player) => player.uid));
+    staffCount.hidden = !players.length;
+    staffCount.textContent = players.length ? localizedText(players.length === 1 ? "checkInStaffOneAssigned" : "checkInStaffCount", players.length, body.lang) : "";
     staff.replaceChildren(...players.map((player) => staffCard(player, false)));
     renderCandidates();
     if (!players.length) staff.textContent = localizedText("checkInStaffEmpty");
-  }, () => { staff.textContent = localizedText("checkInStaffLoadFailed"); });
+  }, () => {
+    staffCount.hidden = true;
+    staff.textContent = localizedText("checkInStaffLoadFailed");
+  });
   modal.open(localizedText("manageCheckInStaff"), body, () => { active = false; stop(); });
 }
 

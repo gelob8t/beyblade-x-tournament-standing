@@ -1569,6 +1569,7 @@ try {
         await modal.getByRole("button", { name: "Italaga si Judge Test" }).click();
         await modal.getByRole("button", { name: "Alisin si Judge Test" }).waitFor();
         await modal.getByText(/Naitalaga na ang staff/).waitFor();
+        await modal.getByText("1 staff ang nakatalaga sa check-in.", { exact: true }).waitFor();
         assert.equal(await modal.getByRole("button", { name: "Italaga si Judge Test" }).count(), 0);
         await page.evaluate(() => {
           window.closeTestModal();
@@ -1622,6 +1623,7 @@ try {
         await page.getByRole("button", { name: "Pamahalaan ang check-in staff" }).click();
         await modal.getByRole("button", { name: "Alisin si Judge Test" }).click();
         await modal.getByText("Naalis na ang access ng staff.").waitFor();
+        assert.equal(await modal.locator("[data-staff-count]").isVisible(), false);
         await page.evaluate(() => {
           window.closeTestModal();
           window.switchTestAccount("judge-account");
