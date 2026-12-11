@@ -51,6 +51,7 @@ export function openTournamentAudit(modal, owner, eventId) {
     <div class="card-list" data-entries></div>
     <p class="muted" data-no-results role="status" hidden>${t("auditNoMatches")}</p>
     <p class="muted" data-load-status role="status"></p>
+    <p class="muted" data-audit-cached role="status" hidden>${t("auditCached")}</p>
     <div class="form-actions">
       <button type="button" class="btn btn-ghost" data-older-audit hidden>${t("auditOlder")}</button>
       <button type="button" class="btn btn-ghost" data-refresh-audit>${t("auditRefresh")}</button>
@@ -62,6 +63,7 @@ export function openTournamentAudit(modal, owner, eventId) {
   const dayFilter = body.querySelector("input[name=day]");
   const resultCount = body.querySelector("[data-audit-result-count]");
   const noResults = body.querySelector("[data-no-results]");
+  const cached = body.querySelector("[data-audit-cached]");
   const status = body.querySelector("[data-load-status]");
   status.tabIndex = -1;
   const more = body.querySelector("[data-older-audit]");
@@ -100,6 +102,8 @@ export function openTournamentAudit(modal, owner, eventId) {
     try {
       const page = await getDocs(query(ref, orderBy("at", "desc"), ...(!restart && cursor ? [startAfter(cursor)] : []), limit(pageSize)));
       if (!active || auth.currentUser?.uid !== owner) return;
+      const fromCache = Boolean(page.metadata?.fromCache);
+      if (restart || fromCache) cached.hidden = !fromCache;
       if (restart) {
         entries.replaceChildren();
         cursor = undefined;
@@ -138,7 +142,8 @@ export function openTournamentAudit(modal, owner, eventId) {
       filter.closest("[data-audit-filters]").hidden = !entries.childElementCount;
       applyFilter();
       cursor = page.docs.at(-1) ?? cursor;
-      status.textContent = entries.childElementCount ? (restart ? t("auditRefreshed") : "") : t("auditEmpty");
+      status.textContent = fromCache ? t("auditCachedLoad")
+        : entries.childElementCount ? (restart ? t("auditRefreshed") : "") : t("auditEmpty");
       more.hidden = page.docs.length < pageSize;
       more.textContent = t("auditOlder");
     } catch {
