@@ -123,13 +123,16 @@ self.addEventListener("notificationclick", (e) => {
   e.notification.close();
   e.waitUntil((async () => {
     const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-    const app = windows.find(appWindow);
-    if (app) {
-      await app.focus();
+    for (const app of windows.filter(appWindow)) {
+      try {
+        await app.focus();
+      } catch {
+        continue;
+      }
       app.postMessage({ type: "show-match-calls" });
-    } else {
-      await self.clients.openWindow(new URL("#match-calls", APP_URL).href);
+      return;
     }
+    await self.clients.openWindow(new URL("#match-calls", APP_URL).href);
   })());
 });
 
