@@ -456,6 +456,8 @@ const labels = {
   chatCharactersRemaining: ["Characters remaining: {value}", "Natitirang character: {value}"],
   chatMessage: ["Message", "Mensahe"],
   chatSendShortcut: ["Send with Ctrl+Enter or Command+Enter", "Ipadala gamit ang Ctrl+Enter o Command+Enter"],
+  chatSending: ["Sending message…", "Ipinapadala ang mensahe…"],
+  chatSent: ["Message sent.", "Naipadala ang mensahe."],
   chatSend: ["Send message", "Ipadala ang mensahe"],
   chatWaiting: ["Waiting for a live chat connection…", "Naghihintay na makakonekta sa chat…"],
   chatShowingRecent: ["Showing the latest 40 messages.", "Ipinapakita ang pinakahuling 40 mensahe."],

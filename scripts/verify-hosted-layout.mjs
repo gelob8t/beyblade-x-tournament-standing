@@ -1324,6 +1324,7 @@ try {
         assert.equal(await chatMessage.inputValue(), "Check in at the desk.\n");
         await chatMessage.press("Control+Enter");
         await modal.getByText("Check in at the desk.", { exact: true }).waitFor();
+        await modal.getByText("Message sent.", { exact: true }).waitFor();
         assert.equal(await chatMessage.evaluate((field) => field === document.activeElement), true);
         const messageTime = modal.getByRole("article").filter({ hasText: "Check in at the desk." }).locator("time");
         assert.equal(await messageTime.getAttribute("datetime"), "1970-01-01T00:00:00.000Z");

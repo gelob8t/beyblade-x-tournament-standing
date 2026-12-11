@@ -161,7 +161,7 @@ export function openEventChat(modal, code, name, host = false) {
     if (field.readOnly || composer.hidden || !text) return;
     if (!navigator.onLine) { action.textContent = localizedText("chatConnectToSend"); return; }
     send.disabled = field.readOnly = true;
-    action.textContent = "";
+    action.textContent = localizedText("chatSending", undefined, body.lang);
     try {
       await runTransaction(db, async (transaction) => {
         const current = (await transaction.get(settings)).data()?.mode;
@@ -174,8 +174,11 @@ export function openEventChat(modal, code, name, host = false) {
         transaction.set(message, { author, host, text, createdAt: serverTimestamp() });
         transaction.set(doc(parent, "chatPostLimits", uid), { messageId: message.id, at: serverTimestamp() });
       });
+      if (!active || auth.currentUser?.uid !== uid) return;
       field.value = "";
+      action.textContent = localizedText("chatSent", undefined, body.lang);
     } catch (error) {
+      if (!active || auth.currentUser?.uid !== uid) return;
       action.textContent = error.code === "permission-denied" ? localizedText("chatSendDenied")
         : error.message || localizedText("chatSendFailed");
     } finally {
