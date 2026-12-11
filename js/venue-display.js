@@ -54,7 +54,7 @@ function renderStandings(event) {
   const title = event.champion != null ? localizedText("venueFinalStandings") : localizedText("venueLiveStandings");
   return `<section class="panel">
     <h2 id="venue-standings-title">${title}</h2>
-    ${event.phase === "cut" ? '<p class="muted">Top Cut</p>' : ""}
+    ${event.phase === "cut" ? `<p class="muted">${localizedText("venueTopCut")}</p>` : ""}
     <div class="table-wrap host-table-scroll" tabindex="0" role="region" aria-labelledby="venue-standings-title">
       <table class="host-table venue-standings">
         <thead><tr><th scope="col">${localizedText("venueRank")}</th><th scope="col">${localizedText("venuePlayer")}</th><th scope="col">${localizedText("venueWon")}</th>

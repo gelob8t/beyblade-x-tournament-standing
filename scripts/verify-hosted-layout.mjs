@@ -2321,6 +2321,10 @@ try {
       assert.equal(await standingsTable.getByRole("rowheader").count(), names.length);
       assert.doesNotMatch(await board.innerText(), /PRIVATE/);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth === document.documentElement.clientWidth), true);
+      await page.evaluate((data) => window.publishTestVenue(data), { ...venueEvent, phase: "cut", cutSeeds: [0, 1] });
+      await board.getByText(venueFilipino ? "Yugto ng eliminasyon" : "Top Cut", { exact: true }).waitFor();
+      assert.equal(await standingsTable.getByRole("rowheader").count(), 2);
+      await page.evaluate((data) => window.publishTestVenue(data), venueEvent);
       await showStandings.click();
       await board.getByText((venueFilipino ? "Wala pang laban na tinawag sa stadium." : "No matches are called to a stadium.")).waitFor();
       assert.equal(await standingsTable.count(), 0);
