@@ -158,17 +158,17 @@ function shuffleBallot(entries) {
   return order;
 }
 
-export function saveRegistrationControls(code, capacity, signupPaused, waitlistEnabled) {
+export function saveRegistrationControls(code, capacity, signupPaused, waitlistEnabled, locale = "en") {
   const { uid } = signedInUser();
   const ref = inviteRef(code);
   return runTransaction(db, async (transaction) => {
     const registration = (await transaction.get(ref)).data();
-    if (registration?.ownerUid !== uid) throw new Error("Only the host can edit registration settings.");
-    if (!registration.open) throw new Error("Registration is closed.");
+    if (registration?.ownerUid !== uid) throw new Error(localizedText("regSettingsHostOnly", undefined, locale));
+    if (!registration.open) throw new Error(localizedText("regSettingsClosed", undefined, locale));
     if (!Number.isInteger(capacity) || capacity < 2 || capacity > MAX_PLAYERS) {
-      throw new Error(`Enter a player limit from 2 to ${MAX_PLAYERS}.`);
+      throw new Error(localizedText("regSettingsRangeError", MAX_PLAYERS, locale));
     }
-    if (capacity < registration.count) throw new Error(`There are already ${registration.count} players on the roster.`);
+    if (capacity < registration.count) throw new Error(localizedText("regSettingsRosterGrew", registration.count, locale));
     const listing = publicEventRef(code);
     if (Boolean(registration.signupPaused) !== signupPaused && (await transaction.get(listing)).exists()) {
       transaction.update(listing, { signupPaused });
