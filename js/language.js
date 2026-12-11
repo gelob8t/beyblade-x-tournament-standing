@@ -267,6 +267,7 @@ const labels = {
   publicEventsHidePaused: ["Hide paused registrations and closed ballots", "Itago ang naka-pause na pagpaparehistro at mga saradong bunutan"],
   publicEventsRefresh: ["Refresh events", "I-refresh ang mga event"],
   publicEventsClearFilters: ["Clear filters", "I-clear ang mga filter"],
+  publicEventsCached: ["Saved event results may be incomplete or out of date. Refresh when connected.", "Maaaring kulang o luma na ang mga naka-save na resulta. Mag-refresh kapag may koneksyon."],
   publicEventsNextSeven: ["Next 7 days", "Susunod na 7 araw"],
   publicEventsFromToday: ["Set start date to today", "Itakda sa ngayon ang petsa ng pagsisimula"],
   publicEventsThroughDate: ["Through date", "Hanggang sa petsa"],

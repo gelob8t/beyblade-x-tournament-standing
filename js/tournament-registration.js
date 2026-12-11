@@ -46,6 +46,7 @@ export async function listPublicEvents(after, fromDate, throughDate) {
   return {
     events: snapshot.docs.map((row) => ({ ...row.data(), code: row.id })),
     next: snapshot.docs.length === pageSize ? snapshot.docs.at(-1) : null,
+    fromCache: Boolean(snapshot.metadata?.fromCache),
   };
 }
 
