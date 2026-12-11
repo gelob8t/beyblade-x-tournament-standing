@@ -414,7 +414,8 @@ const firebase = `
         window.publishTestOverlay = undefined;
         onError({ code: "unavailable" });
       };
-      window.publishTestOverlay = (data, fromCache = false) => venueCallback({ metadata: { fromCache }, data: () => data });
+      window.publishTestOverlay = (data, fromCache = false, hasPendingWrites = false) =>
+        venueCallback({ metadata: { fromCache, hasPendingWrites }, data: () => data });
       return () => {};
     }
     if (source?.venueOwner) {
@@ -2350,6 +2351,10 @@ try {
         assert.equal(await overlay.isVisible(), false);
         await page.evaluate((data) => window.publishTestOverlay(data), finalOverlay);
         await overlay.getByText("Stadium 1 · Final score", { exact: true }).waitFor();
+        await overlay.getByText("7", { exact: true }).waitFor();
+        await page.evaluate((data) => window.publishTestOverlay(data, false, true), finalOverlay);
+        assert.equal(await overlay.isVisible(), false);
+        await page.evaluate((data) => window.publishTestOverlay(data), finalOverlay);
         await overlay.getByText("7", { exact: true }).waitFor();
         assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), "rgba(0, 0, 0, 0)");
         await page.evaluate(() => window.failTestOverlay());
