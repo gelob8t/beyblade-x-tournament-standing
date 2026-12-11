@@ -264,7 +264,7 @@ const firebase = `
       .map((record, index) => ({ recordIndex: offset + index, data: () => record }));
   }
   export const getDocs = async (source) => source?.publicEvents
-    ? { docs: publicEvent && (!source.fromDate || publicEvent.date >= source.fromDate)
+    ? { metadata: { fromCache: Boolean(window.testPublicEventsCached) }, docs: publicEvent && (!source.fromDate || publicEvent.date >= source.fromDate)
         && (!source.throughDate || publicEvent.date <= source.throughDate) ? [{ id: checkInCode, data: () => publicEvent }] : [] }
     : source === "check-in-roster"
     ? { docs: rosterDocs() }
@@ -1778,7 +1778,14 @@ try {
         await modal.getByRole("searchbox").fill("quezon");
         await modal.getByText("No public events match your search.", { exact: true }).waitFor();
         await modal.getByRole("searchbox").fill("Mánilá   check-in Saturday 2027-01-16");
-        await modal.getByRole("button", { name: "Refresh events", exact: true }).click();
+        const refreshEvents = modal.getByRole("button", { name: "Refresh events", exact: true });
+        await page.evaluate(() => { window.testPublicEventsCached = true; });
+        await refreshEvents.click();
+        const cachedEvents = modal.locator("[data-cached-events]");
+        await cachedEvents.waitFor();
+        await page.evaluate(() => { window.testPublicEventsCached = false; });
+        await refreshEvents.click();
+        await cachedEvents.waitFor({ state: "hidden" });
         assert.equal(await modal.getByRole("searchbox").inputValue(), "Mánilá   check-in Saturday 2027-01-16");
         await eventLink.waitFor();
         await page.evaluate(() => window.openTestPublicEvents(true));

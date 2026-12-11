@@ -31,6 +31,7 @@ export function openPublicEvents(modal, onJoin) {
     <div class="form-actions"><button type="button" class="btn btn-ghost btn-sm" data-clear-filters hidden>${localizedText("publicEventsClearFilters")}</button></div>
     <div class="form-actions"><button type="button" class="btn btn-ghost btn-sm" data-refresh-events>${localizedText("publicEventsRefresh")}</button></div>
     <p class="muted" role="status"></p>
+    <p class="muted" role="status" data-cached-events hidden>${localizedText("publicEventsCached")}</p>
     <div class="card-list" data-events></div>
     <button type="button" class="btn btn-ghost" data-more>${localizedText("loadMoreEvents")}</button>`;
   const search = body.querySelector("[data-search]");
@@ -42,6 +43,7 @@ export function openPublicEvents(modal, onJoin) {
   const nextSeven = body.querySelector("[data-next-seven]");
   const clearFilters = body.querySelector("[data-clear-filters]");
   const status = body.querySelector("[role=status]");
+  const cacheNote = body.querySelector("[data-cached-events]");
   const list = body.querySelector("[data-events]");
   const more = body.querySelector("[data-more]");
   const refresh = body.querySelector("[data-refresh-events]");
@@ -200,6 +202,7 @@ export function openPublicEvents(modal, onJoin) {
       if (!active || version !== queryVersion) return;
       for (const event of page.events) events.set(event.code, event);
       next = page.next;
+      if (page.fromCache) cacheNote.hidden = false;
     } catch {
       if (active && version === queryVersion) loadError = true;
     } finally {
@@ -223,6 +226,7 @@ export function openPublicEvents(modal, onJoin) {
   function restart() {
     queryVersion++;
     events.clear();
+    cacheNote.hidden = true;
     next = undefined;
     loading = loadError = false;
     if (fromDate > throughDate && throughDate) draw();
