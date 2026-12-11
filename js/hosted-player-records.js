@@ -56,12 +56,14 @@ export function openHostedPlayerRecords(modal) {
       <input type="checkbox"><span>${t("hostRecordsTitlesOnly")}</span>
     </label>
     <div class="form-actions" data-clear-records hidden><button type="button" class="btn btn-ghost">${t("hostRecordsClearFilters")}</button></div>
+    <p class="muted" role="status" data-records-cached hidden>${t("hostRecordsCached")}</p>
     <div class="card-list" data-records></div>
     <p class="muted" data-no-record-matches role="status" hidden></p>
     <p role="status" class="muted" data-record-status></p>
     <div class="form-actions"><button type="button" class="btn btn-ghost" data-more-records>${t("hostRecordsMore")}</button></div>`;
   const summary = body.querySelector("section");
   const totals = { tournaments: 0, titles: 0, wins: 0, losses: 0 };
+  const cached = body.querySelector("[data-records-cached]");
   const rows = body.querySelector("[data-records]");
   const status = body.querySelector("[data-record-status]");
   const more = body.querySelector("[data-more-records]");
@@ -108,6 +110,7 @@ export function openHostedPlayerRecords(modal) {
       const records = await getDocs(query(ref, orderBy("publishedAt", "desc"),
         ...(cursor ? [startAfter(cursor)] : []), limit(pageSize)));
       if (!active || auth.currentUser?.uid !== uid) return;
+      if (records.metadata?.fromCache) cached.hidden = false;
       for (const item of records.docs) {
         const { name, format, wins, losses, champion, publishedAt } = item.data();
         totals.tournaments++;

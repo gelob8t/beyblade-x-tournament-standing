@@ -275,7 +275,7 @@ const firebase = `
         ? [{ id: checkInCode, data: () => staffInbox.get(source.staffInboxFor) },
           { id: "BCDEFGHJKLMN", data: () => ({ eventName: "Arena test" }) }] : [] }
     : source?.recordsFor
-    ? { docs: recordDocs(source) }
+    ? { docs: recordDocs(source), metadata: { fromCache: Boolean(window.testRecordsFromCache) } }
     : source === "gameLogs"
     ? window.failNextStatsLoad
       ? (window.failNextStatsLoad = false, Promise.reject(new Error("Stats unavailable")))
@@ -1082,7 +1082,11 @@ try {
         const titlesOnly = modal.getByRole("checkbox", { name: "Show titles only" });
         await titlesOnly.check();
         assert.equal(await modal.getByRole("article").count(), 1);
+        assert.equal(await modal.locator("[data-records-cached]").isVisible(), false);
+        await page.evaluate(() => { window.testRecordsFromCache = true; });
         await loadMore.click();
+        await modal.locator("[data-records-cached]").waitFor();
+        await page.evaluate(() => { window.testRecordsFromCache = false; });
         await modal.getByRole("heading", { name: "Previous event 20", exact: true }).waitFor();
         const shared = modal.getByRole("article").filter({ has: page.getByRole("heading", { name: "Previous event 20", exact: true }) }).locator("time");
         await shared.locator("..").getByText(/Match win rate 50%/).waitFor();

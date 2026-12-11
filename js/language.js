@@ -88,6 +88,7 @@ const labels = {
   hostRecordsTitle: ["Hosted tournament records", "Mga rekord sa mga na-host na torneo"],
   hostRecordsDescription: ["Completed hosted tournaments linked to your account.", "Mga natapos na na-host na torneo na naka-link sa account mo."],
   hostRecordsSummary: ["Hosted record summary", "Buod ng mga rekord sa torneo"],
+  hostRecordsCached: ["Some results came from this device and may be out of date. Reopen your records when connected to check for updates.", "May mga resultang galing sa device na ito na maaaring luma na. Buksan muli ang mga rekord kapag may koneksyon para tingnan ang mga update."],
   hostRecordsTotals: ["Totals for all loaded records", "Mga kabuuan para sa lahat ng na-load na rekord"],
   hostRecordsClearFilters: ["Clear history filters", "I-clear ang mga filter ng rekord"],
   hostRecordsOneMatch: ["1 matching loaded record.", "1 na-load na rekord ang tumugma."],
