@@ -240,6 +240,7 @@ export function openOwnPayment(modal, code, eventName) {
   const download = body.querySelector("[data-payment-download]");
   const refresh = body.querySelector("[data-payment-refresh]");
   const status = body.querySelector("[data-download-status]");
+  status.tabIndex = -1;
   let active = true;
   let settings;
   let shownReceipt;
@@ -310,8 +311,9 @@ export function openOwnPayment(modal, code, eventName) {
   };
 
   async function loadPayment(verify) {
-    download.disabled = refresh.disabled = true;
     status.textContent = verify ? localizedText("playerPaymentVerifying") : "";
+    if (verify && document.activeElement === refresh) status.focus();
+    download.disabled = refresh.disabled = true;
     try {
       const read = verify ? getDocFromServer : getDoc;
       const [fee, record] = await Promise.all([read(feeRef(code)), read(ref)]);
