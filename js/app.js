@@ -2088,6 +2088,7 @@ async function challongeImport() {
   box.lang = currentLanguage();
   const tr = (key, value) => localizedText(key, value, box.lang);
   modal.open(tr("challongeImportTitle"), box);
+  let tournamentLink = "";
 
   const showError = (msg) => {
     const err = box.querySelector("#ch-error");
@@ -2117,11 +2118,14 @@ async function challongeImport() {
         <button type="button" class="btn btn-ghost" id="ch-upload">${tr("challongeUploadSaved")}</button>
         <button type="button" class="btn btn-primary" id="ch-fetch">${tr("challongeFetch")}</button>
       </div>`;
+    const linkInput = box.querySelector("#ch-url");
+    linkInput.value = tournamentLink;
+    linkInput.oninput = () => { tournamentLink = linkInput.value; };
     box.querySelector("[data-cancel]").addEventListener("click", modal.close);
     box.querySelector("#ch-upload").addEventListener("click", () => stepFile());
     box.querySelector("#ch-fetch").addEventListener("click", (e) => runBtn(e.currentTarget, tr("challongeFetching"), async () => {
       const button = box.querySelector("#ch-fetch");
-      const id = challonge.parseChallongeInput(box.querySelector("#ch-url").value);
+      const id = challonge.parseChallongeInput(linkInput.value);
       if (!id) { showError(tr("challongeInputRequired")); return; }
       const key = box.querySelector("#ch-key").value.trim();
       const url = challonge.apiUrl(id, key);
