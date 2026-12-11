@@ -661,6 +661,7 @@ const labels = {
   venueNoneWaiting: ["No matches are waiting.", "Walang naghihintay na laban."],
   venueMoreWaiting: ["{value} more waiting", "{value} pang laban ang naghihintay"],
   venueFinalStandings: ["Final standings", "Huling ranggo"],
+  venueTopCut: ["Top Cut", "Yugto ng eliminasyon"],
   venueLiveStandings: ["Live standings", "Kasalukuyang ranggo"],
   venueRank: ["Rank", "Ranggo"],
   venuePlayer: ["Player", "Player"],
