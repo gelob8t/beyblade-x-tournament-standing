@@ -2154,6 +2154,7 @@ function openTournamentAnalytics(owner, event, modal) {
     const games = summary.logged ? summary.games : "—";
     const average = summary.logged ? (summary.games / summary.logged).toFixed(1) : "—";
     body.innerHTML = `
+      ${snapshot.metadata?.fromCache ? `<p class="muted" role="status">${t("analyticsCachedGameLogs")}</p>` : ""}
       <div class="form-actions"><button type="button" class="btn btn-ghost" data-analytics-export>${t("analyticsExport")}</button></div>
       <section class="panel">
         <h3>${t("analyticsSummary")}</h3>
