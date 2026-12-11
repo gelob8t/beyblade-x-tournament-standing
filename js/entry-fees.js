@@ -235,6 +235,7 @@ export function openOwnPayment(modal, code, eventName) {
     </div>
     <p class="muted" role="status" data-download-status></p>`;
   const payment = body.querySelector("[data-payment]");
+  payment.tabIndex = -1;
   const cached = body.querySelector("[data-player-payment-cached]");
   const voidDate = body.querySelector("[data-payment-void-date]");
   const download = body.querySelector("[data-payment-download]");
@@ -271,8 +272,9 @@ export function openOwnPayment(modal, code, eventName) {
 
   download.onclick = async () => {
     if (!isCurrent()) return;
-    download.disabled = refresh.disabled = true;
     status.textContent = localizedText("playerPaymentVerifying");
+    if (document.activeElement === download) status.focus();
+    download.disabled = refresh.disabled = true;
     try {
       const latest = await getDocFromServer(ref);
       if (!isCurrent()) return;
@@ -282,7 +284,10 @@ export function openOwnPayment(modal, code, eventName) {
       showPayment(receipt);
       cached.hidden = true;
       status.textContent = "";
-      if (download.hidden) return;
+      if (download.hidden) {
+        if (document.activeElement === status) payment.focus();
+        return;
+      }
       if (!receipt.paidAt.isEqual(previous.paidAt) || receipt.amount !== previous.amount || receipt.currency !== previous.currency) {
         status.textContent = localizedText("playerPaymentChanged");
         return;
@@ -302,6 +307,7 @@ export function openOwnPayment(modal, code, eventName) {
       document.body.append(link);
       link.click();
       link.remove();
+      status.textContent = localizedText("playerPaymentFileReady", undefined, body.lang);
       setTimeout(() => URL.revokeObjectURL(url), 2000);
     } catch {
       if (isCurrent()) status.textContent = localizedText("playerPaymentVerifyFailed");
