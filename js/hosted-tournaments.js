@@ -933,6 +933,7 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
         <p class="muted" data-waitlist-status role="status" tabindex="-1">${localizedText("hostQueueLoading")}</p>
         <button type="button" class="btn btn-ghost" data-waitlist-retry hidden>${localizedText("hostQueueRetryWaitlist")}</button>
         <p class="muted" data-queue-open-spots></p>
+        <p class="muted" data-ballot-ready-count hidden></p>
         <ol data-waitlist-players></ol>
         <div data-order-retry hidden>
           <p class="muted" role="status">${localizedText("hostQueueOrderFailed")}</p>
@@ -1075,6 +1076,10 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
     promote.textContent = drawn ? localizedText("hostQueueConfirmSpots") : localizedText("hostQueuePromote");
     promote.disabled = !open || signupPaused || count >= capacity || !waitlistCount || !waiting?.length || promoting || ballotWorking;
     const upcomingCount = promote.disabled ? 0 : drawn ? openSpots : 1;
+    const ready = drawn ? Math.min(upcomingCount, ordered.length) : 0;
+    const readyCount = waitlistPanel.querySelector("[data-ballot-ready-count]");
+    readyCount.hidden = !ready;
+    readyCount.textContent = ready ? localizedText(ready === 1 ? "hostQueueOneReadyReserve" : "hostQueueReadyReserves", ready) : "";
     const upcomingLabel = drawn ? "hostQueueNextReserve" : "hostQueueNextPlayer";
     waitlistPanel.querySelector("[data-waitlist-players]").innerHTML = ordered.map(({ name }, index) =>
       `<li>${esc(name)}${index < upcomingCount ? ` <span class="muted small" data-queue-next>· ${localizedText(upcomingLabel)}</span>` : ""}</li>`).join("");
@@ -1103,6 +1108,7 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
     form.hidden = true;
     if (promote) promote.disabled = true;
     waitlistPanel?.querySelectorAll("[data-queue-next]").forEach((label) => label.remove());
+    if (waitlistPanel) waitlistPanel.querySelector("[data-ballot-ready-count]").hidden = true;
     if (ballotAction) ballotAction.disabled = true;
     currentRegistration = null;
     renderStartButton();

@@ -2077,9 +2077,11 @@ try {
           page.once("dialog", (dialog) => dialog.accept());
           await page.getByRole("button", { name: "Remove Avery" }).click();
           await page.locator("[data-waitlist-players]").getByText("· Next to confirm", { exact: true }).waitFor();
+          await page.getByText("1 reserve can be confirmed.", { exact: true }).waitFor();
           await page.getByRole("button", { name: "Confirm available ballot spots" }).click();
           await page.getByRole("checkbox", { name: /Check in (Baker|Drew)/ }).nth(1).waitFor();
           assert.equal(await page.locator("[data-waitlist-players] > li").count(), 0);
+          assert.equal(await page.locator("[data-ballot-ready-count]").isVisible(), false);
           console.log("Ballot entry, one-time draw, private reserve, and promotion passed.");
         }
         await page.getByRole("button", { name: "Public event listing" }).click();
