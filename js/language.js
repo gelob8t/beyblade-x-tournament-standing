@@ -514,6 +514,8 @@ const labels = {
   checkInStaffAllAssigned: ["All matching players already have check-in access.", "May access na sa check-in ang lahat ng tumugmang manlalaro."],
   checkInStaffNoMatches: ["No matching blader names.", "Walang tugmang pangalan ng blader."],
   checkInStaffSearchFailed: ["Could not find staff.", "Hindi mahanap ang staff."],
+  checkInStaffOneAssigned: ["1 check-in staff member assigned.", "1 staff ang nakatalaga sa check-in."],
+  checkInStaffCount: ["{value} check-in staff members assigned.", "{value} staff ang nakatalaga sa check-in."],
   checkInStaffEmpty: ["No check-in staff assigned.", "Wala pang nakatalagang check-in staff."],
   checkInStaffLoadFailed: ["Could not load check-in staff.", "Hindi ma-load ang check-in staff."],
   hostEntryFees: ["Entry fees", "Mga bayad sa pagsali"],
