@@ -569,11 +569,14 @@ try {
         await page.getByText(filipinoImport ? "Hindi wastong JSON ang file na iyon." : "That file isn’t valid JSON.", { exact: true }).waitFor();
         const savedTournament = { tournament: { name: "Saved bracket", participants: [{ participant: { id: 1, name: "Casey" } }] } };
         await savedChallonge.setInputFiles({ name: "bracket.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(savedTournament)) });
-        await page.getByRole("combobox", { name: filipinoImport ? "Alin ang pangalan mo?" : "Which one were you?" }).selectOption("1");
+        const participant = page.getByRole("combobox", { name: filipinoImport ? "Alin ang pangalan mo?" : "Which one were you?" });
+        await participant.selectOption("1");
         await page.getByRole("button", { name: filipinoImport ? "Magpatuloy" : "Continue", exact: true }).click();
         await page.getByText(filipinoImport ? "Walang natapos na laban para sa manlalarong ito." : "No completed matches found for this player.", { exact: true }).waitFor();
         const importBack = page.getByRole("button", { name: filipinoImport ? "Bumalik" : "Back", exact: true });
         await importBack.click();
+        assert.equal(await participant.inputValue(), "1");
+        assert.equal(await participant.evaluate((field) => field === document.activeElement), true);
         await importBack.click();
         assert.equal(await linkDraft.inputValue(), "https://challonge.com/saved_bracket");
         assert.equal(await page.locator("#ch-key").inputValue(), "");

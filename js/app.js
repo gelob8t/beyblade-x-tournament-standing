@@ -2180,7 +2180,7 @@ async function challongeImport() {
     });
   };
 
-  const stepPick = (normalized) => {
+  const stepPick = (normalized, selectedPlayer = "") => {
     const sorted = [...normalized.participants].sort((a, b) => a.name.localeCompare(b.name));
     box.innerHTML = `
       <p><b>${esc(normalized.name)}</b>${normalized.completedAt ? ` <span class="muted">· ${fmtDate(String(normalized.completedAt).slice(0, 10))}</span>` : ""}</p>
@@ -2196,8 +2196,11 @@ async function challongeImport() {
         <button type="button" class="btn btn-primary" id="ch-next">${tr("challongeContinue")}</button>
       </div>`;
     box.querySelector("#ch-back").addEventListener("click", stepLink);
+    const participant = box.querySelector("#ch-me");
+    participant.value = selectedPlayer;
+    if (selectedPlayer) participant.focus();
     box.querySelector("#ch-next").addEventListener("click", () => {
-      const pid = box.querySelector("#ch-me").value;
+      const pid = participant.value;
       if (!pid) { showError(tr("challongePickRequired")); return; }
       stepPreview(normalized, pid);
     });
@@ -2218,7 +2221,7 @@ async function challongeImport() {
         <button type="button" class="btn btn-ghost" id="ch-back">${tr("challongeBack")}</button>
         <button type="button" class="btn btn-primary" id="ch-import">${tr("challongeImport")}</button>
       </div>`;
-    box.querySelector("#ch-back").addEventListener("click", () => stepPick(normalized));
+    box.querySelector("#ch-back").addEventListener("click", () => stepPick(normalized, pid));
     box.querySelector("#ch-import").addEventListener("click", (e) => runBtn(e.currentTarget, tr("challongeImporting"), async () => {
       const tId = await store.create("tournaments", plan.tournament);
       if (plan.matches.length) {
