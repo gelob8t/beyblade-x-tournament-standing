@@ -18,19 +18,19 @@ export function bindMatchAlertControls(button, status, uid) {
   let updating = false;
   function draw(messageKey) {
     permission = globalThis.Notification?.permission;
-    const on = available && Notification.permission === "granted" && enabled(uid);
-    button.disabled = !available || (!on && Notification.permission === "denied");
+    const on = enabled(uid);
+    button.disabled = !on && (!available || permission === "denied");
     setLocalizedText(button, on ? "matchAlertsOff" : "matchAlertsOn");
     const statusKey = messageKey || (!available ? "matchAlertsUnavailable"
       : Notification.permission === "denied" ? "matchAlertsDenied"
-      : on ? "matchAlertsEnabled" : "matchAlertsHint");
+      : on && permission === "granted" ? "matchAlertsEnabled" : "matchAlertsHint");
     setLocalizedText(status, statusKey);
   }
   button.onclick = async () => {
     updating = true;
     button.disabled = true;
     try {
-      if (Notification.permission === "granted" && enabled(uid)) {
+      if (enabled(uid)) {
         localStorage.removeItem(settingKey(uid));
         draw();
         return;
