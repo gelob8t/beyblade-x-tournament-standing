@@ -1388,7 +1388,11 @@ try {
         await image.waitFor();
         const passCode = await modal.getByRole("textbox", { name: "Check-in code" }).inputValue();
         assert.match(passCode, /^[A-HJ-NP-Z2-9]{16}$/);
-        await modal.getByRole("button", { name: "Refresh check-in status" }).click();
+        await modal.getByRole("button", { name: "Refresh check-in status" }).press("Enter");
+        const refreshedPass = modal.getByRole("textbox", { name: "Check-in code" });
+        await refreshedPass.waitFor();
+        assert.equal(await refreshedPass.inputValue(), passCode);
+        assert.equal(await modal.locator("[data-status]").evaluate((status) => status === document.activeElement), true);
         await image.waitFor();
         assert.equal(await modal.getByRole("textbox", { name: "Check-in code" }).inputValue(), passCode);
         await page.evaluate(() => {

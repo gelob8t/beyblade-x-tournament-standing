@@ -27,6 +27,7 @@ export function openPlayerCheckInPass(modal, code, eventName) {
     <p class="muted" data-copy-status role="status" hidden></p>
     <div class="form-actions"><button type="button" class="btn btn-ghost" data-refresh-pass>${localizedText("playerCheckInRefresh")}</button></div>`;
   const status = body.querySelector("[data-status]");
+  status.tabIndex = -1;
   const field = body.querySelector("[data-pass]");
   const image = body.querySelector("[data-qr]");
   const time = body.querySelector("[data-check-in-time]");
@@ -51,6 +52,8 @@ export function openPlayerCheckInPass(modal, code, eventName) {
 
   async function load() {
     if (!isCurrent()) return;
+    status.textContent = localizedText("loadingCheckInPass");
+    if (document.activeElement === refresh) status.focus();
     refresh.disabled = true;
     field.value = "";
     field.closest("label").hidden = image.hidden = actions.hidden = copyStatus.hidden = true;
@@ -58,7 +61,6 @@ export function openPlayerCheckInPass(modal, code, eventName) {
     time.hidden = true;
     time.removeAttribute("datetime");
     time.textContent = "";
-    status.textContent = localizedText("loadingCheckInPass");
     try {
       const { pass, checkedIn, checkedInAt } = await getMyCheckInPass(code, localizedText);
       if (!isCurrent()) return;
