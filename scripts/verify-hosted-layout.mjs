@@ -537,6 +537,10 @@ try {
         await heading.waitFor();
         assert.equal(await heading.getAttribute("lang"), "fil");
         await page.getByText("Walang nakalistang pampublikong event.").waitFor();
+        await page.getByRole("button", { name: "Susunod na 7 araw" }).click();
+        const fromDate = await page.locator("[data-from-date]").inputValue();
+        const throughDate = await page.locator("[data-through-date]").inputValue();
+        assert.equal(Date.parse(throughDate) - Date.parse(fromDate), 6 * 24 * 60 * 60 * 1000);
         await page.getByRole("button", { name: "Close", exact: true }).click();
         await landing.getByRole("combobox").selectOption("en");
         const filipinoImport = width === 390;
