@@ -73,10 +73,12 @@ export function mountVenueDisplay(root, owner, eventId) {
   const previousLanguage = root.lang;
   root.lang = currentLanguage();
   document.title = localizedText("venueDisplayTitle");
+  const syncFormat = new Intl.DateTimeFormat(root.lang, { dateStyle: "medium", timeStyle: "short" });
   root.innerHTML = `
     <header class="venue-header">
       <div><p class="muted">${localizedText("venueDisplay")}</p><h1 data-event-title>Beyblade X Journey</h1>
-        <p class="muted" role="status">${localizedText("venueConnecting")}</p></div>
+        <p class="muted" role="status">${localizedText("venueConnecting")}</p>
+        <p class="muted small" data-last-sync hidden><time></time></p></div>
       <div class="head-actions">
         <button type="button" class="btn btn-ghost" data-standings aria-controls="venue-board" hidden>${localizedText("venueShowStandings")}</button>
         <button type="button" class="btn btn-ghost" data-full-queue aria-expanded="false" hidden>${localizedText("venueShowFullQueue")}</button>
@@ -92,6 +94,8 @@ export function mountVenueDisplay(root, owner, eventId) {
   status.tabIndex = -1;
   const retry = root.querySelector("[data-venue-retry]");
   const board = root.querySelector("[data-board]");
+  const lastSync = root.querySelector("[data-last-sync]");
+  const syncTime = lastSync.querySelector("time");
   const fullscreen = root.querySelector("[data-fullscreen]");
   const fullscreenStatus = root.querySelector("[data-fullscreen-status]");
   const exit = new URL(location.href);
@@ -169,6 +173,9 @@ export function mountVenueDisplay(root, owner, eventId) {
     fullQueue.hidden = true;
     title.textContent = "Beyblade X Journey";
     board.replaceChildren();
+    lastSync.hidden = true;
+    syncTime.textContent = "";
+    syncTime.removeAttribute("datetime");
     status.textContent = localizedText("venueUnavailable");
   };
   const event = doc(db, "users", owner, HOSTED_COLLECTION, eventId);
@@ -190,6 +197,10 @@ export function mountVenueDisplay(root, owner, eventId) {
       }
       title.textContent = data.name || "Beyblade X Journey";
       status.textContent = data.champion == null ? localizedText("venueLiveUpdates") : localizedText("venueComplete");
+      const syncedAt = new Date();
+      syncTime.dateTime = syncedAt.toISOString();
+      syncTime.textContent = localizedText("venueLastSynced", syncFormat.format(syncedAt), root.lang);
+      lastSync.hidden = false;
       confirmed = data;
       toggle.hidden = false;
       renderBoard();

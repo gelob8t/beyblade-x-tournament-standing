@@ -659,6 +659,7 @@ const labels = {
   venuePointsScored: ["Points scored", "Puntos na nakuha"],
   venuePointsConceded: ["Points conceded", "Puntos ng kalaban"],
   venuePointDiff: ["Point diff.", "Agwat sa puntos"],
+  venueLastSynced: ["Last synced {value}", "Huling na-sync {value}"],
   venueConnecting: ["Connecting to the tournament…", "Kumokonekta sa torneo…"],
   venueShowFewerMatches: ["Show fewer matches", "Magpakita ng mas kaunting laban"],
   venueShowFullQueue: ["Show full queue", "Ipakita ang buong pila"],
