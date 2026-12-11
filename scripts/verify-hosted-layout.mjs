@@ -1081,6 +1081,16 @@ try {
         assert.ok(rows.some((row) => row[0] === "Round" && row[1] === "Top Cut" && row[2] === "2"));
         assert.ok(rows.some((row) => row[0] === "Stadium" && row[3] === "1"));
         for (const name of names) assert.ok(!csv.includes(name));
+        const cachedAnalytics = modal.getByText("Game logs came from this device", { exact: false });
+        assert.equal(await cachedAnalytics.count(), 0);
+        await page.evaluate(() => {
+          window.closeTestModal();
+          window.testStatsFromCache = true;
+        });
+        await page.getByRole("button", { name: "Tournament analytics", exact: true }).click();
+        await cachedAnalytics.waitFor();
+        await modal.getByRole("button", { name: "Download analytics CSV" }).waitFor();
+        await page.evaluate(() => { window.testStatsFromCache = false; });
       }
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth === document.documentElement.clientWidth), true);
       await page.evaluate(() => window.closeTestModal());

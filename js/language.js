@@ -192,6 +192,7 @@ const labels = {
   listingClosed: ["Registration is closed.", "Sarado ang pagpaparehistro."],
   listingInvalidVenue: ["Enter a venue up to 120 characters.", "Maglagay ng lugar na hanggang 120 character."],
   analyticsTitle: ["Tournament analytics", "Estadistika ng torneo"],
+  analyticsCachedGameLogs: ["Game logs came from this device and may be incomplete. Reopen analytics when connected to check for updates.", "Galing sa device na ito ang mga tala ng laro at maaaring kulang. Buksan muli ang analytics kapag may koneksyon para tingnan ang mga update."],
   analyticsLoading: ["Loading tournament analytics…", "Nilo-load ang estadistika ng torneo…"],
   analyticsUnavailable: ["Unavailable", "Hindi available"],
   analyticsExport: ["Download analytics CSV", "I-download ang CSV ng estadistika"],
