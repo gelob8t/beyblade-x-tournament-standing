@@ -624,6 +624,8 @@ const labels = {
   challongeSaveData: ["Save the page as a .json file (Ctrl/Cmd+S).", "I-save ang pahina bilang .json file (Ctrl/Cmd+S)."],
   challongeUseFile: ["Upload the saved file below.", "Piliin ang naka-save na file sa ibaba."],
   challongeBack: ["Back", "Bumalik"],
+  challongeFindPlayer: ["Find a participant by name", "Hanapin ang kalahok ayon sa pangalan"],
+  challongeNoMatchingPlayers: ["No matching participants.", "Walang tumugmang kalahok."],
   challongePickPlayer: ["Which one were you?", "Alin ang pangalan mo?"],
   challongeSelectName: ["Select your name…", "Piliin ang pangalan mo…"],
   challongeContinue: ["Continue", "Magpatuloy"],

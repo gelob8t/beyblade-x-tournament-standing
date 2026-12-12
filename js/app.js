@@ -18,6 +18,7 @@ import * as friends from "./friends.js";
 import * as meta from "./meta.js";
 import * as catalog from "./catalog.js";
 import * as challonge from "./challonge.js";
+import { normalizeEventSearch } from "./event-search.js";
 import * as sharecard from "./sharecard.js";
 import * as decks from "./decks.js";
 import { openPlayerCheckInPass } from "./check-in.js";
@@ -2184,6 +2185,8 @@ async function challongeImport() {
     const sorted = [...normalized.participants].sort((a, b) => a.name.localeCompare(b.name));
     box.innerHTML = `
       <p><b>${esc(normalized.name)}</b>${normalized.completedAt ? ` <span class="muted">· ${fmtDate(String(normalized.completedAt).slice(0, 10))}</span>` : ""}</p>
+      <label class="field"><span>${tr("challongeFindPlayer")}</span><input type="search" id="ch-player-search"></label>
+      <p class="muted" data-player-search-empty role="status" hidden>${tr("challongeNoMatchingPlayers")}</p>
       <label class="field"><span>${tr("challongePickPlayer")}</span>
         <select id="ch-me">
           <option value="">${tr("challongeSelectName")}</option>
@@ -2198,6 +2201,18 @@ async function challongeImport() {
     box.querySelector("#ch-back").addEventListener("click", stepLink);
     const participant = box.querySelector("#ch-me");
     participant.value = selectedPlayer;
+    const search = box.querySelector("#ch-player-search");
+    const empty = box.querySelector("[data-player-search-empty]");
+    const [placeholder, ...options] = participant.options;
+    const names = sorted.map(({ name }) => normalizeEventSearch(name));
+    search.oninput = () => {
+      const terms = normalizeEventSearch(search.value).match(/\S+/g) ?? [];
+      const matches = options.filter((_, index) => terms.every((term) => names[index].includes(term)));
+      const previous = participant.value;
+      participant.replaceChildren(placeholder, ...matches);
+      participant.value = matches.some((option) => option.value === previous) ? previous : "";
+      empty.hidden = Boolean(matches.length);
+    };
     if (selectedPlayer) participant.focus();
     box.querySelector("#ch-next").addEventListener("click", () => {
       const pid = participant.value;
