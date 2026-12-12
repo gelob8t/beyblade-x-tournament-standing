@@ -874,7 +874,10 @@ try {
       const overlaySettings = page.getByRole("button", { name: "Stream overlay", exact: true });
       if (width === 1440) {
         await overlaySettings.click();
-        await modal.getByRole("button", { name: "Enable overlay" }).click();
+        await modal.getByRole("button", { name: "Enable overlay" }).press("Enter");
+        const overlayReady = modal.getByText("The browser source is ready.", { exact: true });
+        await overlayReady.waitFor();
+        assert.equal(await overlayReady.evaluate((status) => status === document.activeElement), true);
         await modal.getByText("The browser source is ready.").waitFor();
         overlayUrl = await modal.getByRole("textbox", { name: "Browser source URL" }).inputValue();
         overlayToken = new URL(overlayUrl).hash.slice(1);

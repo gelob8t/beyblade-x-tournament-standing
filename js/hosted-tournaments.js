@@ -1586,6 +1586,7 @@ function openStreamSettings(owner, event, modal) {
       <button type="button" class="btn btn-ghost" data-disable hidden>${t("streamSettingsDisable")}</button>
     </div>`;
   const status = form.querySelector("[role=status]");
+  status.tabIndex = -1;
   const link = form.querySelector("[data-stream-url]");
   const publish = form.querySelector("[data-publish]");
   const copy = form.querySelector("[data-copy]");
@@ -1614,11 +1615,14 @@ function openStreamSettings(owner, event, modal) {
   }
 
   async function save(turnOff, replaceLink = false) {
+    if (publish.disabled) return;
     const stadium = replaceLink ? current.stadium : Number(form.elements.stadium.value);
     const expectedToken = current?.token;
     const candidate = turnOff || (expectedToken && !replaceLink) ? null : [...crypto.getRandomValues(new Uint8Array(16))]
       .map((byte) => byte.toString(16).padStart(2, "0")).join("");
-    publish.disabled = disable.disabled = rotate.disabled = true;
+    status.textContent = t("streamSettingsUpdating");
+    if ([publish, disable, rotate].includes(document.activeElement)) status.focus();
+    publish.disabled = disable.disabled = rotate.disabled = copy.disabled = true;
     try {
       if (auth.currentUser?.uid !== owner) throw new Error(t("streamSettingsSignIn"));
       const ref = doc(db, "users", owner, HOSTED_COLLECTION, event.id);
@@ -1648,7 +1652,7 @@ function openStreamSettings(owner, event, modal) {
     } catch (error) {
       status.textContent = error.message || t("streamSettingsFailed");
     } finally {
-      publish.disabled = disable.disabled = rotate.disabled = false;
+      publish.disabled = disable.disabled = rotate.disabled = copy.disabled = false;
     }
   }
 
