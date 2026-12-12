@@ -2115,7 +2115,7 @@ async function challongeImport() {
   const stepLink = () => {
     box.innerHTML = `
       <p class="muted">${tr("challongeLinkHelp")}</p>
-      <label class="field"><span>${tr("challongeLinkLabel")}</span><input id="ch-url" placeholder="https://challonge.com/abc123" autocomplete="off" /></label>
+      <label class="field"><span>${tr("challongeLinkLabel")}</span><input id="ch-url" aria-describedby="ch-error" placeholder="https://challonge.com/abc123" autocomplete="off" /></label>
       <label class="field"><span>API key <span class="muted">— ${tr("challongeKeyHelp")}</span></span><input id="ch-key" type="password" placeholder="${tr("challongeOptional")}" autocomplete="off" /></label>
       <p id="ch-error" class="form-error" hidden></p>
       <div class="form-actions">
@@ -2125,13 +2125,25 @@ async function challongeImport() {
       </div>`;
     const linkInput = box.querySelector("#ch-url");
     linkInput.value = tournamentLink;
-    linkInput.oninput = () => { tournamentLink = linkInput.value; };
+    const error = box.querySelector("#ch-error");
+    linkInput.addEventListener("input", () => {
+      tournamentLink = linkInput.value;
+      if (!linkInput.hasAttribute("aria-invalid")) return;
+      linkInput.removeAttribute("aria-invalid");
+      error.hidden = true;
+      error.textContent = "";
+    });
     box.querySelector("[data-cancel]").addEventListener("click", modal.close);
     box.querySelector("#ch-upload").addEventListener("click", () => stepFile());
     box.querySelector("#ch-fetch").addEventListener("click", (e) => runBtn(e.currentTarget, tr("challongeFetching"), async () => {
       const button = box.querySelector("#ch-fetch");
       const id = challonge.parseChallongeInput(linkInput.value);
-      if (!id) { showError(tr("challongeInputRequired")); return; }
+      if (!id) {
+        showError(tr("challongeInputRequired"));
+        linkInput.setAttribute("aria-invalid", "true");
+        linkInput.focus();
+        return;
+      }
       const key = box.querySelector("#ch-key").value.trim();
       const url = challonge.apiUrl(id, key);
       let res;
