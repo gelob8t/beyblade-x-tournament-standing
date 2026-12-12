@@ -275,7 +275,7 @@ export async function listMyWaitlists() {
       unavailable: !invite || (!registration && invite.metadata?.fromCache),
       fromCache: invite?.metadata?.fromCache,
       code: row.id, name: row.data().name, open: registration?.open, ballotPhase: registration?.ballotPhase,
-      hasOpenSpot: registration?.count < (registration?.capacity ?? MAX_PLAYERS),
+      hasOpenSpot: !registration?.signupPaused && registration?.count < (registration?.capacity ?? MAX_PLAYERS),
     };
   }));
   return { entries: rows, fromCache: Boolean(snapshot.metadata?.fromCache || rows.some((row) => row.fromCache)) };

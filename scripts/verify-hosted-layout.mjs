@@ -2051,6 +2051,15 @@ try {
         const nextInQueue = page.locator("[data-waitlist-players] li").first();
         await nextInQueue.getByText("· Next to promote", { exact: true }).waitFor();
         assert.match(await nextInQueue.textContent(), /^Avery /);
+        await page.evaluate(() => {
+          window.switchTestAccount("avery");
+          window.openTestWaitlists();
+        });
+        await modal.getByText("Waitlisted. A spot is open and the host can move the next player to the roster.", { exact: true }).waitFor();
+        await page.evaluate(() => {
+          window.closeTestModal();
+          window.switchTestAccount("host", "registration");
+        });
         await page.evaluate(async () => {
           const { initLanguage } = await import("/js/language.js");
           localStorage.setItem("bbx-language", "fil");
