@@ -1401,7 +1401,10 @@ try {
         await openChat.click();
         const reply = modal.getByRole("article").filter({ hasText: "<strong>Ready</strong>" });
         page.once("dialog", (dialog) => dialog.accept());
-        await reply.getByRole("button", { name: "Remove message" }).click();
+        await reply.getByRole("button", { name: "Remove message" }).press("Enter");
+        const removalFeedback = modal.getByText("Message removed.", { exact: true });
+        await removalFeedback.waitFor();
+        assert.equal(await removalFeedback.evaluate((status) => status === document.activeElement), true);
         await reply.waitFor({ state: "detached" });
         const chatHistory = modal.getByRole("log", { name: "Recent messages" });
         await page.evaluate(() => window.addTestChatMessages(12));
