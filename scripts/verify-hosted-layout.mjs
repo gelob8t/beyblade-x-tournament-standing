@@ -577,6 +577,7 @@ try {
         await savedChallonge.setInputFiles({ name: "bracket.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(savedTournament)) });
         const participant = page.getByRole("combobox", { name: filipinoImport ? "Alin ang pangalan mo?" : "Which one were you?" });
         const participantSearch = page.getByRole("searchbox", { name: filipinoImport ? "Hanapin ang kalahok ayon sa pangalan" : "Find a participant by name" });
+        assert.equal(await participantSearch.evaluate((field) => field === document.activeElement), true);
         await participantSearch.fill("zzzz");
         await page.getByText(filipinoImport ? "Walang tumugmang kalahok." : "No matching participants.", { exact: true }).waitFor();
         await participantSearch.fill("Cáse");
