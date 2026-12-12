@@ -50,13 +50,11 @@ service cloud.firestore {
       }
     }
 
-    function streamOwnerPath(token) {
-      return /databases/$(database)/documents/streamOverlayOwners/$(token);
-    }
-    function streamOverlayPath(token) {
-      return /databases/$(database)/documents/streamOverlays/$(token);
-    }
     match /streamOverlayOwners/{token} {
+      function streamOverlayPath(token) {
+        return /databases/$(database)/documents/streamOverlays/$(token);
+      }
+
       allow create: if signedIn() && token.matches('[a-f0-9]{32}')
         && request.resource.data.keys().hasOnly(['uid'])
         && request.resource.data.uid == request.auth.uid
@@ -65,6 +63,10 @@ service cloud.firestore {
         && !existsAfter(streamOverlayPath(token));
     }
     match /streamOverlays/{token} {
+      function streamOwnerPath(token) {
+        return /databases/$(database)/documents/streamOverlayOwners/$(token);
+      }
+
       allow get: if true;
       allow create: if signedIn() && token.matches('[a-f0-9]{32}')
         && !exists(streamOwnerPath(token)) && getAfter(streamOwnerPath(token)).data.uid == request.auth.uid
@@ -666,18 +668,19 @@ service cloud.firestore {
       allow delete: if signedIn() && request.auth.uid in resource.data.uids;
     }
 
-    function areFriends(a, b) {
-      return exists(/databases/$(database)/documents/friendships/$(a + '_' + b))
-          || exists(/databases/$(database)/documents/friendships/$(b + '_' + a));
-    }
-    function feedIsPublic(ownerUid) {
-      return exists(/databases/$(database)/documents/playerCards/$(ownerUid))
-        && get(/databases/$(database)/documents/playerCards/$(ownerUid))
-             .data.get('feedVisibility', 'private') == 'public';
-    }
 
     // ---- activity feed: each user's recent matches / results ----
     match /activity/{ownerUid}/items/{itemId} {
+      function areFriends(a, b) {
+        return exists(/databases/$(database)/documents/friendships/$(a + '_' + b))
+            || exists(/databases/$(database)/documents/friendships/$(b + '_' + a));
+      }
+      function feedIsPublic(ownerUid) {
+        return exists(/databases/$(database)/documents/playerCards/$(ownerUid))
+          && get(/databases/$(database)/documents/playerCards/$(ownerUid))
+               .data.get('feedVisibility', 'private') == 'public';
+      }
+
       allow read: if signedIn() && (
         ownerUid == request.auth.uid
         || (feedIsPublic(ownerUid) && areFriends(ownerUid, request.auth.uid))
@@ -714,27 +717,28 @@ service cloud.firestore {
     }
 
     // ---- teams (shared between members) ---------------------------
-    function teamData(teamId) {
-      return get(/databases/$(database)/documents/teams/$(teamId)).data;
-    }
-    function isMember(teamId) {
-      return signedIn() && request.auth.uid in teamData(teamId).memberUids;
-    }
-    function isOwner(teamId) {
-      return signedIn() && teamData(teamId).ownerUid == request.auth.uid;
-    }
-    function myRole(teamId) {
-      return get(/databases/$(database)/documents/teams/$(teamId)/members/$(request.auth.uid)).data.get('role', 'member');
-    }
-    // owner, or a member the owner promoted to "editor"
-    function canManage(teamId) {
-      return isOwner(teamId)
-        || (isMember(teamId)
-            && exists(/databases/$(database)/documents/teams/$(teamId)/members/$(request.auth.uid))
-            && myRole(teamId) == 'editor');
-    }
 
     match /teams/{teamId} {
+      function teamData(teamId) {
+        return get(/databases/$(database)/documents/teams/$(teamId)).data;
+      }
+      function isMember(teamId) {
+        return signedIn() && request.auth.uid in teamData(teamId).memberUids;
+      }
+      function isOwner(teamId) {
+        return signedIn() && teamData(teamId).ownerUid == request.auth.uid;
+      }
+      function myRole(teamId) {
+        return get(/databases/$(database)/documents/teams/$(teamId)/members/$(request.auth.uid)).data.get('role', 'member');
+      }
+      // owner, or a member the owner promoted to "editor"
+      function canManage(teamId) {
+        return isOwner(teamId)
+          || (isMember(teamId)
+              && exists(/databases/$(database)/documents/teams/$(teamId)/members/$(request.auth.uid))
+              && myRole(teamId) == 'editor');
+      }
+
       // any signed-in user may read basic team info (needed to join by code)
       allow get: if signedIn();
       allow list: if signedIn() && request.auth.uid in resource.data.memberUids;
