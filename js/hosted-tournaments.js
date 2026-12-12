@@ -2161,7 +2161,11 @@ function openTournamentAnalytics(owner, event, modal) {
   const body = document.createElement("div");
   body.lang = language;
   body.className = "entry-form tournament-analytics";
-  body.textContent = t("analyticsLoading");
+  body.innerHTML = `
+    <p role="status" tabindex="-1"></p>
+    <div class="form-actions"><button type="button" class="btn btn-ghost" hidden>${t("analyticsRetry")}</button></div>`;
+  const status = body.querySelector("[role=status]");
+  const retry = body.querySelector("button");
   let active = true;
   modal.open(t("analyticsTitle"), body, () => { active = false; });
   const metric = (label, value) => `<div><dt>${label}</dt><dd>${value}</dd></div>`;
@@ -2173,8 +2177,7 @@ function openTournamentAnalytics(owner, event, modal) {
     return minutes >= 60 ? `${Math.floor(minutes / 60)}h ${minutes % 60}m` : `${minutes}m ${Math.floor(value / 1000) % 60}s`;
   };
   const logs = collection(db, "users", owner, HOSTED_COLLECTION, event.id, "gameLogs");
-  getDocs(logs).then((snapshot) => {
-    if (!active || auth.currentUser?.uid !== owner) return;
+  function renderReport(snapshot) {
     const report = tournamentAnalytics(event, snapshot.docs.map((row) => row.data()));
     const { summary, stages, stadiums, started, completed, duration } = report;
     const trackedStadiumMatches = stadiums.reduce((total, [, matches]) => total + matches, 0);
@@ -2231,9 +2234,30 @@ function openTournamentAnalytics(owner, event, modal) {
       link.remove();
       setTimeout(() => URL.revokeObjectURL(url), 2000);
     };
-  }).catch(() => {
-    if (active && auth.currentUser?.uid === owner) body.textContent = t("analyticsFailed");
-  });
+  }
+
+  async function load() {
+    status.textContent = t("analyticsLoading");
+    if (document.activeElement === retry) status.focus();
+    retry.hidden = true;
+    try {
+      const snapshot = await getDocs(logs);
+      if (!active || auth.currentUser?.uid !== owner) return;
+      const restoreFocus = document.activeElement === status;
+      renderReport(snapshot);
+      if (restoreFocus) {
+        const heading = body.querySelector("h3");
+        heading.tabIndex = -1;
+        heading.focus();
+      }
+    } catch {
+      if (!active || auth.currentUser?.uid !== owner) return;
+      status.textContent = t("analyticsFailed");
+      retry.hidden = false;
+    }
+  }
+  retry.onclick = load;
+  void load();
 }
 
 function openTournamentStats(owner, event, modal) {
