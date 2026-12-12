@@ -2240,8 +2240,9 @@ async function challongeImport() {
     const plan = challonge.buildImportPlan(normalized, pid);
     plan.tournament.format = CHALLONGE_FORMAT_LABEL[plan.tournament.format] || plan.tournament.format;
     const t = plan.tournament;
+    const player = normalized.participants.find(({ id }) => id === pid);
     box.innerHTML = `
-      <p><b>${esc(t.name)}</b></p>
+      <p tabindex="-1" id="ch-preview-summary"><b>${esc(t.name)}</b> · ${esc(player.name)}</p>
       <p class="muted">${fmtDate(t.date)}${t.placement ? " · " + esc(ordinalMaybe(t.placement)) : ""} · ${t.wins}-${t.losses}${t.format ? " · " + esc(t.format) : ""}</p>
       ${plan.matches.length ? `<ul class="ch-match-list">
         ${plan.matches.map((m) => `<li><span class="pill pill--${m.result === "W" ? "w" : "l"}">${m.result}</span> ${tr("challongeVersus")} ${esc(m.opponent)}${m.notes ? ` <span class="muted">(${esc(m.notes.replace("Challonge score: ", ""))})</span>` : ""}</li>`).join("")}
@@ -2251,6 +2252,7 @@ async function challongeImport() {
         <button type="button" class="btn btn-ghost" id="ch-back">${tr("challongeBack")}</button>
         <button type="button" class="btn btn-primary" id="ch-import">${tr("challongeImport")}</button>
       </div>`;
+    box.querySelector("#ch-preview-summary").focus();
     box.querySelector("#ch-back").addEventListener("click", () => stepPick(normalized, pid, searchQuery));
     box.querySelector("#ch-import").addEventListener("click", (e) => runBtn(e.currentTarget, tr("challongeImporting"), async () => {
       const tId = await store.create("tournaments", plan.tournament);

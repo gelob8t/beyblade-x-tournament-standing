@@ -589,6 +589,8 @@ try {
         assert.equal(await participant.getAttribute("aria-invalid"), null);
         assert.equal(await page.locator("#ch-error").isHidden(), true);
         await continueImport.click();
+        const previewSummary = page.getByText("Saved bracket · Casey", { exact: true });
+        assert.equal(await previewSummary.evaluate((summary) => summary === document.activeElement), true);
         await page.getByText(filipinoImport ? "Walang natapos na laban para sa manlalarong ito." : "No completed matches found for this player.", { exact: true }).waitFor();
         const importBack = page.getByRole("button", { name: filipinoImport ? "Bumalik" : "Back", exact: true });
         await importBack.click();
