@@ -834,8 +834,9 @@ function openRegistrationControls(modal, code, registration, minimum, toast, ope
   const canSetWaitlist = registration.inviteOnly && !registration.ballotPhase;
   form.innerHTML = `
     <label class="field"><span>${localizedText("regSettingsLimit")}</span>
-      <input type="number" name="capacity" min="${minimum}" max="${MAX_PLAYERS}" step="1" required>
+      <input type="number" name="capacity" min="${minimum}" max="${MAX_PLAYERS}" step="1" aria-describedby="registration-capacity-preview" required>
     </label>
+    <p class="muted" id="registration-capacity-preview" role="status"></p>
     <label class="field field--check"><input type="checkbox" name="signupPaused"><span>${localizedText("regSettingsPause")}</span></label>
     ${canSetWaitlist ? `<label class="field field--check"><input type="checkbox" name="waitlistEnabled"><span>${localizedText("regSettingsWaitlist")}</span></label>` : ""}
     <p class="muted">${localizedText("regSettingsLimitNote")}</p>
@@ -845,7 +846,16 @@ function openRegistrationControls(modal, code, registration, minimum, toast, ope
   const { capacity, signupPaused, waitlistEnabled } = form.elements;
   const error = form.querySelector("[role=alert]");
   const submit = form.querySelector("button");
+  const preview = form.querySelector("#registration-capacity-preview");
+  function updateCapacityPreview() {
+    preview.hidden = !capacity.validity.valid;
+    const spots = capacity.valueAsNumber - registration.count;
+    preview.textContent = preview.hidden ? "" : localizedText(
+      spots === 1 ? "regSettingsOneSpotPreview" : "regSettingsSpotsPreview", spots, form.lang);
+  }
   capacity.value = registration.capacity ?? MAX_PLAYERS;
+  capacity.oninput = updateCapacityPreview;
+  updateCapacityPreview();
   signupPaused.checked = Boolean(registration.signupPaused);
   if (waitlistEnabled) waitlistEnabled.checked = Boolean(registration.waitlistEnabled);
   form.onsubmit = async (e) => {

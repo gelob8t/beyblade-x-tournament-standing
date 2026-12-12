@@ -1847,7 +1847,11 @@ try {
         if (width === 390) await modal.getByText(/Entry fee: PHP\s+150\.50 · Pay at the venue/).waitFor();
         const settings = page.getByRole("button", { name: "Registration settings", exact: true });
         await settings.click();
-        await modal.getByRole("spinbutton", { name: "Player limit" }).fill("2");
+        const limit = modal.getByRole("spinbutton", { name: "Player limit" });
+        await limit.fill("4");
+        await modal.getByText("3 open spots at this limit.", { exact: true }).waitFor();
+        await limit.fill("2");
+        await modal.getByText("1 open spot at this limit.", { exact: true }).waitFor();
         await modal.getByRole("checkbox", { name: "Pause new registrations" }).check();
         const saveSettings = modal.getByRole("button", { name: "Save registration settings" });
         await page.evaluate(() => { window.testRosterGrew = true; });
