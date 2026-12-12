@@ -170,6 +170,8 @@ const labels = {
   regSettingsLimit: ["Player limit", "Limitasyon sa bilang ng manlalaro"],
   regSettingsPause: ["Pause new registrations", "I-pause ang mga bagong pagpaparehistro"],
   regSettingsWaitlist: ["Allow new waitlist entries", "Payagang sumali sa waitlist"],
+  regSettingsOneSpotPreview: ["1 open spot at this limit.", "1 bakanteng puwesto sa limitasyong ito."],
+  regSettingsSpotsPreview: ["{value} open spots at this limit.", "{value} bakanteng puwesto sa limitasyong ito."],
   regSettingsLimitNote: ["The limit includes guests. Registered players can still check in and update their lineups while registration is paused.", "Kasama ang mga guest sa limitasyon. Maaari pa ring mag-check in at mag-update ng lineup ang mga nakarehistrong manlalaro habang naka-pause ang pagpaparehistro."],
   regSettingsWaitlistNote: ["Open roster spots go to the waitlist first. Hosts promote the next player when a spot opens.", "Unang ibinibigay sa mga nasa waitlist ang mga bakanteng puwesto. Kapag may bakante, inililipat ng host sa roster ang susunod na manlalaro."],
   regSettingsSave: ["Save registration settings", "I-save ang mga setting ng pagpaparehistro"],
