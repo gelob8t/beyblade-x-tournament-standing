@@ -181,30 +181,34 @@ export function openPublicEvents(modal, onJoin) {
     const reversedDates = fromDate && throughDate && fromDate > throughDate;
     status.textContent = reversedDates ? localizedText("publicEventsReversedDates")
       : loading ? localizedText("loadingEvents")
-      : loadError ? localizedText("eventsLoadFailed")
+      : loadError ? localizedText(loadError === "refresh" && events.size ? "publicEventsRefreshFailed" : "eventsLoadFailed")
       : !events.size ? localizedText(throughDate ? "noPublicEventsInRange" : fromDate ? "noPublicEventsFromDate" : "noPublicEvents")
       : !matches.length ? localizedText(next ? "noEventsLoadedMatch" : "noEventsMatch")
       : localizedText(matches.length === 1 ? "publicEventsOneResult" : "publicEventsResultCount", matches.length);
-    more.hidden = !loading && !loadError && !next;
+    more.hidden = !loading && loadError !== "more" && !next;
     more.disabled = loading;
     refresh.disabled = loading || Boolean(reversedDates);
-    more.textContent = localizedText(loadError ? "retryEvents" : "loadMoreEvents");
+    more.textContent = localizedText(loadError === "more" ? "retryEvents" : "loadMoreEvents");
   }
 
-  async function load() {
+  async function load(refreshing = false) {
     if (loading) return;
     const version = queryVersion;
     loading = true;
     loadError = false;
     draw();
     try {
-      const page = await listPublicEvents(next, fromDate, throughDate);
+      const page = await listPublicEvents(refreshing ? undefined : next, fromDate, throughDate);
       if (!active || version !== queryVersion) return;
+      if (refreshing) {
+        events.clear();
+        cacheNote.hidden = true;
+      }
       for (const event of page.events) events.set(event.code, event);
       next = page.next;
       if (page.fromCache) cacheNote.hidden = false;
     } catch {
-      if (active && version === queryVersion) loadError = true;
+      if (active && version === queryVersion) loadError = refreshing ? "refresh" : "more";
     } finally {
       if (active && version === queryVersion) {
         loading = false;
@@ -257,8 +261,8 @@ export function openPublicEvents(modal, onJoin) {
     if (fromDate || throughDate) setDateRange();
     else draw();
   };
-  more.onclick = load;
-  refresh.onclick = restart;
+  more.onclick = () => load();
+  refresh.onclick = () => load(true);
   modal.open(localizedText("findEvents"), body, () => { active = false; });
   void load();
 }
