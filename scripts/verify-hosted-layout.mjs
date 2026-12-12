@@ -599,6 +599,9 @@ try {
         assert.equal(await participant.inputValue(), "1");
         assert.equal(await participant.evaluate((field) => field === document.activeElement), true);
         await importBack.click();
+        assert.equal(await savedChallonge.inputValue(), "");
+        assert.equal(await savedChallonge.evaluate((field) => field === document.activeElement), true);
+        await importBack.click();
         assert.equal(await linkDraft.inputValue(), "https://challonge.com/saved_bracket");
         assert.equal(await page.locator("#ch-key").inputValue(), "");
         await page.getByRole("button", { name: "Close", exact: true }).click();

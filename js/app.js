@@ -2101,14 +2101,14 @@ async function challongeImport() {
     err.hidden = false;
   };
 
-  const openPayload = (raw) => {
+  const openPayload = (raw, goBack = stepLink) => {
     let normalized = null;
     try { normalized = challonge.normalizeTournament(raw); } catch { /* stays null */ }
     if (!normalized || !normalized.participants.length) {
       showError(tr("challongeNoParticipants"));
       return;
     }
-    stepPick(normalized);
+    stepPick(normalized, goBack);
   };
 
   const stepLink = () => {
@@ -2164,6 +2164,7 @@ async function challongeImport() {
       <p id="ch-error" class="form-error" hidden></p>
       <div class="form-actions"><button type="button" class="btn btn-ghost" id="ch-back">${tr("challongeBack")}</button></div>`;
     box.querySelector("#ch-back").addEventListener("click", stepLink);
+    box.querySelector("#ch-file").focus();
     box.querySelector("#ch-file").addEventListener("change", async (e) => {
       const input = e.currentTarget;
       const file = input.files[0];
@@ -2171,7 +2172,7 @@ async function challongeImport() {
       input.disabled = true;
       try {
         const raw = JSON.parse(await file.text());
-        if (input.isConnected) openPayload(raw);
+        if (input.isConnected) openPayload(raw, () => stepFile(url));
       } catch {
         if (input.isConnected) showError(tr("challongeInvalidFile"));
       } finally {
@@ -2181,7 +2182,7 @@ async function challongeImport() {
     });
   };
 
-  const stepPick = (normalized, selectedPlayer = "", searchQuery = "") => {
+  const stepPick = (normalized, goBack, selectedPlayer = "", searchQuery = "") => {
     const sorted = [...normalized.participants].sort((a, b) => a.name.localeCompare(b.name));
     box.innerHTML = `
       <p><b>${esc(normalized.name)}</b>${normalized.completedAt ? ` <span class="muted">· ${fmtDate(String(normalized.completedAt).slice(0, 10))}</span>` : ""}</p>
@@ -2198,7 +2199,7 @@ async function challongeImport() {
         <button type="button" class="btn btn-ghost" id="ch-back">${tr("challongeBack")}</button>
         <button type="button" class="btn btn-primary" id="ch-next">${tr("challongeContinue")}</button>
       </div>`;
-    box.querySelector("#ch-back").addEventListener("click", stepLink);
+    box.querySelector("#ch-back").addEventListener("click", goBack);
     const participant = box.querySelector("#ch-me");
     participant.value = selectedPlayer;
     const search = box.querySelector("#ch-player-search");
@@ -2232,11 +2233,11 @@ async function challongeImport() {
         participant.focus();
         return;
       }
-      stepPreview(normalized, pid, search.value);
+      stepPreview(normalized, pid, search.value, goBack);
     });
   };
 
-  const stepPreview = (normalized, pid, searchQuery) => {
+  const stepPreview = (normalized, pid, searchQuery, goBack) => {
     const plan = challonge.buildImportPlan(normalized, pid);
     plan.tournament.format = CHALLONGE_FORMAT_LABEL[plan.tournament.format] || plan.tournament.format;
     const t = plan.tournament;
@@ -2253,7 +2254,7 @@ async function challongeImport() {
         <button type="button" class="btn btn-primary" id="ch-import">${tr("challongeImport")}</button>
       </div>`;
     box.querySelector("#ch-preview-summary").focus();
-    box.querySelector("#ch-back").addEventListener("click", () => stepPick(normalized, pid, searchQuery));
+    box.querySelector("#ch-back").addEventListener("click", () => stepPick(normalized, goBack, pid, searchQuery));
     box.querySelector("#ch-import").addEventListener("click", (e) => runBtn(e.currentTarget, tr("challongeImporting"), async () => {
       const tId = await store.create("tournaments", plan.tournament);
       if (plan.matches.length) {
