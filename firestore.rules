@@ -104,21 +104,6 @@ service cloud.firestore {
     function tournamentPlayerPath(code, playerUid) {
       return /databases/$(database)/documents/tournamentInvites/$(code)/players/$(playerUid);
     }
-    function chatSettingsPath(code) {
-      return /databases/$(database)/documents/tournamentInvites/$(code)/chatSettings/main;
-    }
-    function chatPostPath(code, uid) {
-      return /databases/$(database)/documents/tournamentInvites/$(code)/chatPostLimits/$(uid);
-    }
-    function chatMessagePath(code, id) {
-      return /databases/$(database)/documents/tournamentInvites/$(code)/chatMessages/$(id);
-    }
-    function chatMember(code) {
-      return signedIn() && (tournamentHost(code) || exists(tournamentPlayerPath(code, request.auth.uid)));
-    }
-    function chatMode(code) {
-      return get(chatSettingsPath(code)).data.mode;
-    }
     function entryPath(code, uid) {
       return /databases/$(database)/documents/users/$(uid)/tournamentEntries/$(code);
     }
@@ -134,21 +119,6 @@ service cloud.firestore {
     function ballotPath(code) {
       return /databases/$(database)/documents/tournamentInvites/$(code)/ballot/draw;
     }
-    function ballotPending(lobby) {
-      return lobby.get('ballotPhase', '') in ['collecting', 'closed'];
-    }
-    function canQueue(lobby) {
-      let phase = lobby.get('ballotPhase', '');
-      return lobby.open && lobby.inviteOnly
-        && !lobby.get('signupPaused', false) && lobby.get('waitlistCount', 0) < 64
-        && (phase == 'collecting' || (phase == '' && lobby.get('waitlistEnabled', false)
-          && (lobby.count >= lobby.get('capacity', 32) || lobby.get('waitlistCount', 0) > 0)));
-    }
-    function namedPlayer(data) {
-      return data.keys().hasOnly(['name', 'createdAt'])
-        && data.name is string && data.name.size() > 0 && data.name.size() <= 80
-        && data.createdAt == request.time;
-    }
     function tournamentHost(code) {
       return signedIn() && get(tournamentInvitePath(code)).data.ownerUid == request.auth.uid;
     }
@@ -161,14 +131,45 @@ service cloud.firestore {
     function staffAssignmentPath(code, uid) {
       return /databases/$(database)/documents/checkInAssignments/$(uid)/events/$(code);
     }
-    function activeCheckInStaff(code) {
-      return signedIn() && registrationOpen(code) && exists(staffPath(code, request.auth.uid));
-    }
-    function passPath(code, pass) {
-      return /databases/$(database)/documents/tournamentInvites/$(code)/checkInPasses/$(pass);
-    }
 
     match /tournamentInvites/{code} {
+      function chatSettingsPath(code) {
+        return /databases/$(database)/documents/tournamentInvites/$(code)/chatSettings/main;
+      }
+      function chatPostPath(code, uid) {
+        return /databases/$(database)/documents/tournamentInvites/$(code)/chatPostLimits/$(uid);
+      }
+      function chatMessagePath(code, id) {
+        return /databases/$(database)/documents/tournamentInvites/$(code)/chatMessages/$(id);
+      }
+      function chatMember(code) {
+        return signedIn() && (tournamentHost(code) || exists(tournamentPlayerPath(code, request.auth.uid)));
+      }
+      function chatMode(code) {
+        return get(chatSettingsPath(code)).data.mode;
+      }
+      function ballotPending(lobby) {
+        return lobby.get('ballotPhase', '') in ['collecting', 'closed'];
+      }
+      function canQueue(lobby) {
+        let phase = lobby.get('ballotPhase', '');
+        return lobby.open && lobby.inviteOnly
+          && !lobby.get('signupPaused', false) && lobby.get('waitlistCount', 0) < 64
+          && (phase == 'collecting' || (phase == '' && lobby.get('waitlistEnabled', false)
+            && (lobby.count >= lobby.get('capacity', 32) || lobby.get('waitlistCount', 0) > 0)));
+      }
+      function namedPlayer(data) {
+        return data.keys().hasOnly(['name', 'createdAt'])
+          && data.name is string && data.name.size() > 0 && data.name.size() <= 80
+          && data.createdAt == request.time;
+      }
+      function activeCheckInStaff(code) {
+        return signedIn() && registrationOpen(code) && exists(staffPath(code, request.auth.uid));
+      }
+      function passPath(code, pass) {
+        return /databases/$(database)/documents/tournamentInvites/$(code)/checkInPasses/$(pass);
+      }
+
       function feePath() {
         return /databases/$(database)/documents/tournamentInvites/$(code)/entryFees/main;
       }
