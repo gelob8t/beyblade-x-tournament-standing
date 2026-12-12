@@ -52,6 +52,9 @@ export function openHostedPlayerRecords(modal) {
         ${Object.entries(FORMATS).map(([key, label]) => `<option value="${key}">${label}</option>`).join("")}
       </select>
     </label>
+    <label class="field" data-record-from hidden>
+      <span>${t("hostRecordsSharedFrom")}</span><input type="date" max="9999-12-31">
+    </label>
     <label class="field field--check" data-title-filter hidden>
       <input type="checkbox"><span>${t("hostRecordsTitlesOnly")}</span>
     </label>
@@ -80,27 +83,32 @@ export function openHostedPlayerRecords(modal) {
   const search = searchLabel.querySelector("input");
   const formatLabel = body.querySelector("[data-record-format]");
   const formatFilter = formatLabel.querySelector("select");
+  const sharedFromLabel = body.querySelector("[data-record-from]");
+  const sharedFrom = sharedFromLabel.querySelector("input");
   const clear = body.querySelector("[data-clear-records]");
   const noMatches = body.querySelector("[data-no-record-matches]");
   function filterRecords() {
     const name = normalizeEventSearch(search.value.trim());
     const format = formatFilter.value;
+    const from = Date.parse(`${sharedFrom.value}T00:00:00`);
+    const filterDate = Number.isFinite(from);
     let visibleRecords = 0;
     for (const card of rows.children) {
       card.hidden = !card.dataset.eventName.includes(name)
         || (Boolean(format) && card.dataset.format !== format)
+        || (filterDate && !(Number(card.dataset.sharedAt) >= from))
         || (titlesOnly.checked && card.dataset.champion !== "true");
       if (!card.hidden) visibleRecords++;
     }
-    clear.hidden = !search.value && !format && !titlesOnly.checked;
-    noMatches.hidden = !name && !format && !titlesOnly.checked;
+    clear.hidden = !search.value && !format && !filterDate && !titlesOnly.checked;
+    noMatches.hidden = !name && !format && !filterDate && !titlesOnly.checked;
     noMatches.textContent = noMatches.hidden ? "" : visibleRecords
       ? t(visibleRecords === 1 ? "hostRecordsOneMatch" : "hostRecordsMatchCount", visibleRecords)
-      : t(name || format ? "hostRecordsNoMatches" : "hostRecordsNoLoadedTitles");
+      : t(name || format || filterDate ? "hostRecordsNoMatches" : "hostRecordsNoLoadedTitles");
   }
-  formatFilter.onchange = titlesOnly.onchange = search.oninput = filterRecords;
+  sharedFrom.onchange = formatFilter.onchange = titlesOnly.onchange = search.oninput = filterRecords;
   clear.querySelector("button").onclick = () => {
-    search.value = formatFilter.value = "";
+    search.value = formatFilter.value = sharedFrom.value = "";
     titlesOnly.checked = false;
     search.focus();
     filterRecords();
@@ -146,6 +154,7 @@ export function openHostedPlayerRecords(modal) {
         if (sharedAt instanceof Date && Number.isFinite(sharedAt.getTime())) {
           const date = document.createElement("time");
           date.className = "muted small";
+          card.dataset.sharedAt = sharedAt.getTime();
           date.dateTime = sharedAt.toISOString();
           date.textContent = t("hostRecordsSharedDate", dateFormat.format(sharedAt));
           content.append(date);
@@ -159,7 +168,7 @@ export function openHostedPlayerRecords(modal) {
         }
         rows.append(card);
       }
-      filterLabel.hidden = searchLabel.hidden = formatLabel.hidden = !rows.childElementCount;
+      filterLabel.hidden = searchLabel.hidden = formatLabel.hidden = sharedFromLabel.hidden = !rows.childElementCount;
       filterRecords();
       summary.hidden = !totals.tournaments;
       summary.querySelector("[data-total]").textContent = totals.tournaments;

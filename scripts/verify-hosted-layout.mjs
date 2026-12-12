@@ -1143,6 +1143,13 @@ try {
         await recordFormat.selectOption("double");
         await modal.getByText("No loaded tournament records match.", { exact: true }).waitFor();
         await recordFormat.selectOption("");
+        await recordSearch.fill("");
+        const recordsFrom = modal.getByLabel("Records shared on or after");
+        await recordsFrom.fill("2099-12-31");
+        await modal.getByText("No loaded tournament records match.", { exact: true }).waitFor();
+        await recordsFrom.fill("2027-01-15");
+        await modal.getByRole("heading", { name: "Previous event 20", exact: true }).waitFor();
+        await recordsFrom.fill("");
         await recordSearch.fill("missing event");
         await modal.getByText("No loaded tournament records match.").waitFor();
         await titlesOnly.check();
