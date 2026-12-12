@@ -1204,8 +1204,10 @@ try {
         const fees = page.getByRole("button", { name: "Entry fees", exact: true });
         await fees.click();
         await modal.getByRole("spinbutton", { name: "Fee amount (0 for free)" }).fill("150.50");
-        await modal.getByRole("button", { name: "Save entry fee" }).click();
-        await modal.getByText("Entry fee saved.").waitFor();
+        await modal.getByRole("button", { name: "Save entry fee" }).press("Enter");
+        const savedFeeStatus = modal.getByText("Entry fee saved.", { exact: true });
+        await savedFeeStatus.waitFor();
+        assert.equal(await savedFeeStatus.evaluate((status) => status === document.activeElement), true);
         const paymentSummary = modal.getByRole("region", { name: "Payment summary" });
         await paymentSummary.getByText("1 roster payment pending", { exact: true }).waitFor();
         const paymentFilter = modal.getByRole("combobox", { name: "Filter roster by payment" });
@@ -1233,7 +1235,10 @@ try {
         await modal.getByText(/^Showing 1 of [0-9]+ roster players[.]$/).waitFor();
         await modal.getByRole("button", { name: "Record payment for Casey" }).waitFor();
         page.once("dialog", (dialog) => dialog.accept());
-        await modal.getByRole("button", { name: "Record payment for Casey" }).click();
+        await modal.getByRole("button", { name: "Record payment for Casey" }).press("Enter");
+        const recordedPayment = modal.getByText("Payment recorded.", { exact: true });
+        await recordedPayment.waitFor();
+        assert.equal(await recordedPayment.evaluate((status) => status === document.activeElement), true);
         await modal.getByText("No roster players match this filter.").waitFor();
         await paymentFilter.selectOption("confirmed");
         await modal.getByText(/Payment recorded · PHP\s+150\.50/).waitFor();
