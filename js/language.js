@@ -39,6 +39,7 @@ const labels = {
   manualRosterRemoveFailed: ["Could not remove the player.", "Hindi maalis ang manlalaro."],
   manualRosterAction: ["Check in {value}", "I-check in si {value}"],
   manualRosterFilterCount: ["Showing {value} of {total} roster players.", "Ipinapakita ang {value} sa {total} manlalaro sa roster."],
+  manualRosterReviewPending: ["Review pending check-ins", "Suriin ang mga hindi pa naka-check in"],
   manualRosterCount: ["{value} of {total} account players checked in", "{value} sa {total} manlalarong may account ang naka-check in"],
   manualRosterFailed: ["Could not update check-in.", "Hindi ma-update ang pag-check in."],
   hostPaymentClearFilters: ["Clear payment filters", "I-clear ang mga filter ng bayad"],
