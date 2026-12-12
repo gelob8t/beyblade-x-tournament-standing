@@ -2246,7 +2246,8 @@ async function challongeImport() {
     box.innerHTML = `
       <p tabindex="-1" id="ch-preview-summary"><b>${esc(t.name)}</b> · ${esc(player.name)}</p>
       <p class="muted">${fmtDate(t.date)}${t.placement ? " · " + esc(ordinalMaybe(t.placement)) : ""} · ${t.wins}-${t.losses}${t.format ? " · " + esc(t.format) : ""}</p>
-      ${plan.matches.length ? `<ul class="ch-match-list">
+      ${plan.matches.length ? `<p class="muted">${tr("challongePreviewCount", plan.matches.length)}</p>
+      <ul class="ch-match-list">
         ${plan.matches.map((m) => `<li><span class="pill pill--${m.result === "W" ? "w" : "l"}">${m.result}</span> ${tr("challongeVersus")} ${esc(m.opponent)}${m.notes ? ` <span class="muted">(${esc(m.notes.replace("Challonge score: ", ""))})</span>` : ""}</li>`).join("")}
       </ul>` : `<p class="muted">${tr("challongeNoMatches")}</p>`}
       <p id="ch-error" class="form-error" hidden></p>

@@ -631,6 +631,7 @@ const labels = {
   challongeContinue: ["Continue", "Magpatuloy"],
   challongePickRequired: ["Pick your name from the list.", "Piliin ang pangalan mo sa listahan."],
   challongeNoParticipants: ["That doesn't look like Challonge tournament data (no participants found).", "Walang nakitang kalahok sa data ng torneo sa Challonge."],
+  challongePreviewCount: ["Matches to import: {value}", "Mga laban na ii-import: {value}"],
   challongeNoMatches: ["No completed matches found for this player.", "Walang natapos na laban para sa manlalarong ito."],
   challongeVersus: ["vs", "laban kay"],
   challongeImport: ["Import", "Mag-import"],

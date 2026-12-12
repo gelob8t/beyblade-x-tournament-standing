@@ -600,6 +600,16 @@ try {
         assert.equal(await participant.inputValue(), "1");
         assert.equal(await participant.evaluate((field) => field === document.activeElement), true);
         await importBack.click();
+        savedTournament.tournament.matches = [
+          { id: 1, player1_id: 1, player2_id: 2, winner_id: 1, state: "complete", scores_csv: "3-1" },
+          { id: 2, player1_id: 1, player2_id: 2, state: "open" },
+        ];
+        await savedChallonge.setInputFiles({ name: "bracket.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(savedTournament)) });
+        await participant.selectOption("1");
+        await continueImport.click();
+        await page.getByText(filipinoImport ? "Mga laban na ii-import: 1" : "Matches to import: 1", { exact: true }).waitFor();
+        await importBack.click();
+        await importBack.click();
         assert.equal(await savedChallonge.inputValue(), "");
         assert.equal(await savedChallonge.evaluate((field) => field === document.activeElement), true);
         await importBack.click();
