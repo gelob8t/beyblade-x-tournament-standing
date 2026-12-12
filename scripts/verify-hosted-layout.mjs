@@ -586,6 +586,8 @@ try {
         await page.getByText(filipinoImport ? "Walang natapos na laban para sa manlalarong ito." : "No completed matches found for this player.", { exact: true }).waitFor();
         const importBack = page.getByRole("button", { name: filipinoImport ? "Bumalik" : "Back", exact: true });
         await importBack.click();
+        assert.equal(await participantSearch.inputValue(), "Cáse");
+        assert.deepEqual(await participant.locator("option[value]:not([value=''])").allTextContents(), ["Casey"]);
         assert.equal(await participant.inputValue(), "1");
         assert.equal(await participant.evaluate((field) => field === document.activeElement), true);
         await importBack.click();

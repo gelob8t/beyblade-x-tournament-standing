@@ -2181,7 +2181,7 @@ async function challongeImport() {
     });
   };
 
-  const stepPick = (normalized, selectedPlayer = "") => {
+  const stepPick = (normalized, selectedPlayer = "", searchQuery = "") => {
     const sorted = [...normalized.participants].sort((a, b) => a.name.localeCompare(b.name));
     box.innerHTML = `
       <p><b>${esc(normalized.name)}</b>${normalized.completedAt ? ` <span class="muted">· ${fmtDate(String(normalized.completedAt).slice(0, 10))}</span>` : ""}</p>
@@ -2205,7 +2205,7 @@ async function challongeImport() {
     const empty = box.querySelector("[data-player-search-empty]");
     const [placeholder, ...options] = participant.options;
     const names = sorted.map(({ name }) => normalizeEventSearch(name));
-    search.oninput = () => {
+    const filterParticipants = () => {
       const terms = normalizeEventSearch(search.value).match(/\S+/g) ?? [];
       const matches = options.filter((_, index) => terms.every((term) => names[index].includes(term)));
       const previous = participant.value;
@@ -2213,15 +2213,18 @@ async function challongeImport() {
       participant.value = matches.some((option) => option.value === previous) ? previous : "";
       empty.hidden = Boolean(matches.length);
     };
+    search.value = searchQuery;
+    filterParticipants();
+    search.addEventListener("input", filterParticipants);
     if (selectedPlayer) participant.focus();
     box.querySelector("#ch-next").addEventListener("click", () => {
       const pid = participant.value;
       if (!pid) { showError(tr("challongePickRequired")); return; }
-      stepPreview(normalized, pid);
+      stepPreview(normalized, pid, search.value);
     });
   };
 
-  const stepPreview = (normalized, pid) => {
+  const stepPreview = (normalized, pid, searchQuery) => {
     const plan = challonge.buildImportPlan(normalized, pid);
     plan.tournament.format = CHALLONGE_FORMAT_LABEL[plan.tournament.format] || plan.tournament.format;
     const t = plan.tournament;
@@ -2236,7 +2239,7 @@ async function challongeImport() {
         <button type="button" class="btn btn-ghost" id="ch-back">${tr("challongeBack")}</button>
         <button type="button" class="btn btn-primary" id="ch-import">${tr("challongeImport")}</button>
       </div>`;
-    box.querySelector("#ch-back").addEventListener("click", () => stepPick(normalized, pid));
+    box.querySelector("#ch-back").addEventListener("click", () => stepPick(normalized, pid, searchQuery));
     box.querySelector("#ch-import").addEventListener("click", (e) => runBtn(e.currentTarget, tr("challongeImporting"), async () => {
       const tId = await store.create("tournaments", plan.tournament);
       if (plan.matches.length) {
