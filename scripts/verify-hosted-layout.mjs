@@ -2268,7 +2268,13 @@ try {
           Notification.permission = value;
           window.dispatchEvent(new Event("focus"));
         }, permission);
-        await changeAlertPermission("denied");
+        await page.evaluate(() => {
+          Notification.permission = "denied";
+          window.showTestAlertPage();
+          document.dispatchEvent(new Event("visibilitychange"));
+          window.hideTestAlertPage();
+        });
+        await modal.getByText(/Payagan ang mga notification sa site settings/).waitFor();
         await modal.getByRole("button", { name: "I-off ang mga alerto sa laban" }).click();
         assert.equal(await page.evaluate(() => localStorage.getItem("bbx.matchAlerts.test-player")), null);
         assert.equal(await modal.getByRole("button", { name: "I-on ang mga alerto sa laban" }).isDisabled(), true);
