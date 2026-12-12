@@ -2224,7 +2224,8 @@ async function challongeImport() {
       error.textContent = "";
       participant.removeAttribute("aria-invalid");
     });
-    if (selectedPlayer) participant.focus();
+    const initialField = selectedPlayer ? participant : search;
+    initialField.focus();
     box.querySelector("#ch-next").addEventListener("click", () => {
       const pid = participant.value;
       if (!pid) {
