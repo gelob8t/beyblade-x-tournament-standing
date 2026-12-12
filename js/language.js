@@ -434,6 +434,7 @@ const labels = {
   ballotEntered: ["Ballot entered", "Nakasali ka na sa bunutan"],
   ballotDrawAwaitingConfirmation: ["Draw complete. Awaiting confirmation.", "Tapos na ang bunutan. Hinihintay ang kumpirmasyon."],
   ballotReserve: ["Ballot reserve", "Reserba sa bunutan"],
+  waitlistSpotAwaitingPromotion: ["Waitlisted. A spot is open and the host can move the next player to the roster.", "Nasa waitlist. May bakanteng puwesto at maaaring ilipat ng host ang susunod na manlalaro sa roster."],
   waitlisted: ["Waitlisted", "Nasa waitlist ka"],
   withdrawBallot: ["Withdraw ballot entry", "Bawiin ang entry sa bunutan"],
   ballotWithdrawalSucceeded: ["You withdrew your ballot entry for {value}.", "Binawi mo ang entry mo sa bunutan para sa {value}."],

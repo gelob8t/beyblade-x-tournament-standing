@@ -730,7 +730,8 @@ export function openMyWaitlists(modal, selectedCode) {
       results.innerHTML = `<p class="muted" data-waitlist-count></p><div class="card-list">${entries.map(({ name, open, ballotPhase, hasOpenSpot, unavailable, fromCache: statusFromCache }, index) => {
         const status = unavailable ? "waitlistStatusUnavailable" : !open ? "waitlistRegistrationClosed" : ballotPhase === "collecting" ? "ballotEntered"
           : ballotPhase === "closed" ? "eventBallotClosed"
-          : ballotPhase === "drawn" ? (hasOpenSpot ? "ballotDrawAwaitingConfirmation" : "ballotReserve") : "waitlisted";
+          : ballotPhase === "drawn" ? (hasOpenSpot ? "ballotDrawAwaitingConfirmation" : "ballotReserve")
+          : hasOpenSpot ? "waitlistSpotAwaitingPromotion" : "waitlisted";
         const ballot = ballotPhase === "collecting";
         const typeLabel = types[index] === "ballot" ? "ballotEntryLabel" : "waitlistEntryLabel";
         return `<article class="card public-event-card"><div class="card-main"><h3>${esc(name)}</h3>
