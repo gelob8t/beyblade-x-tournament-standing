@@ -567,7 +567,12 @@ try {
         await importHeading.waitFor();
         assert.equal(await importHeading.getAttribute("lang"), filipinoImport ? "fil" : "en");
         const linkDraft = page.locator("#ch-url");
+        await page.locator("#ch-fetch").click();
+        assert.equal(await linkDraft.getAttribute("aria-invalid"), "true");
+        assert.equal(await linkDraft.evaluate((field) => field === document.activeElement), true);
         await linkDraft.fill("https://challonge.com/saved_bracket");
+        assert.equal(await linkDraft.getAttribute("aria-invalid"), null);
+        assert.equal(await page.locator("#ch-error").isHidden(), true);
         await page.locator("#ch-key").fill("fixture-key");
         await page.getByRole("button", { name: filipinoImport ? "Mag-import ng naka-save na JSON" : "Import saved JSON" }).click();
         const savedChallonge = page.getByLabel(filipinoImport ? "Naka-save na .json file" : "Saved .json file");
