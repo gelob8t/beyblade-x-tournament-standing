@@ -40,6 +40,7 @@ export function openEventChat(modal, code, name, host = false) {
   const retry = reconnect.querySelector("button");
   status.tabIndex = -1;
   const action = body.querySelector("[data-action-status]");
+  action.tabIndex = -1;
   const history = body.querySelector("[role=log]");
   const latestButton = body.querySelector("[data-chat-latest]");
   const nearBottom = () => history.scrollHeight - history.clientHeight - history.scrollTop <= 24;
@@ -112,10 +113,15 @@ export function openEventChat(modal, code, name, host = false) {
         remove.textContent = localizedText("chatRemove");
         remove.onclick = async () => {
           if (!window.confirm(localizedText("chatRemoveConfirm"))) return;
+          action.textContent = localizedText("chatRemoving", undefined, body.lang);
+          if (document.activeElement === remove) action.focus();
           remove.disabled = true;
-          try { await deleteDoc(row.ref); }
-          catch {
-            action.textContent = localizedText("chatRemoveFailed");
+          try {
+            await deleteDoc(row.ref);
+            if (active && auth.currentUser?.uid === uid) action.textContent = localizedText("chatRemoved", undefined, body.lang);
+          } catch {
+            if (active && auth.currentUser?.uid === uid) action.textContent = localizedText("chatRemoveFailed", undefined, body.lang);
+          } finally {
             remove.disabled = false;
           }
         };

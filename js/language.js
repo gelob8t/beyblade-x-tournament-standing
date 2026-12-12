@@ -473,6 +473,8 @@ const labels = {
   chatShowingRecent: ["Showing the latest 40 messages.", "Ipinapakita ang pinakahuling 40 mensahe."],
   chatNoMessages: ["No messages yet.", "Wala pang mensahe."],
   chatOrganizer: ["Host · Organizer", "Host · Tagapag-organisa"],
+  chatRemoving: ["Removing message…", "Inaalis ang mensahe…"],
+  chatRemoved: ["Message removed.", "Naalis ang mensahe."],
   chatRemove: ["Remove message", "Alisin ang mensahe"],
   chatRemoveConfirm: ["Remove this message for everyone in the chat?", "Alisin ang mensaheng ito para sa lahat ng nasa chat?"],
   chatRemoveFailed: ["Could not remove the message.", "Hindi maalis ang mensahe."],
