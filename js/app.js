@@ -2106,9 +2106,10 @@ async function challongeImport() {
     try { normalized = challonge.normalizeTournament(raw); } catch { /* stays null */ }
     if (!normalized || !normalized.participants.length) {
       showError(tr("challongeNoParticipants"));
-      return;
+      return false;
     }
     stepPick(normalized, goBack);
+    return true;
   };
 
   const stepLink = () => {
@@ -2176,7 +2177,9 @@ async function challongeImport() {
       input.disabled = true;
       try {
         const raw = JSON.parse(await file.text());
-        if (input.isConnected) openPayload(raw, () => stepFile(url));
+        if (input.isConnected && !openPayload(raw, () => stepFile(url))) {
+          input.setAttribute("aria-invalid", "true");
+        }
       } catch {
         if (input.isConnected) {
           input.setAttribute("aria-invalid", "true");

@@ -575,6 +575,10 @@ try {
         await page.getByText(filipinoImport ? "Hindi wastong JSON ang file na iyon." : "That file isn’t valid JSON.", { exact: true }).waitFor();
         assert.equal(await savedChallonge.getAttribute("aria-invalid"), "true");
         assert.equal(await savedChallonge.evaluate((field) => field === document.activeElement), true);
+        await savedChallonge.setInputFiles({ name: "empty.json", mimeType: "application/json", buffer: Buffer.from("{}") });
+        await page.locator("#ch-error").waitFor();
+        assert.equal(await savedChallonge.getAttribute("aria-invalid"), "true");
+        assert.equal(await savedChallonge.evaluate((field) => field === document.activeElement), true);
         const savedTournament = { tournament: { name: "Saved bracket", participants: [{ participant: { id: 1, name: "Casey" } }, { participant: { id: 2, name: "Avery" } }] } };
         await savedChallonge.setInputFiles({ name: "bracket.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(savedTournament)) });
         const participant = page.getByRole("combobox", { name: filipinoImport ? "Alin ang pangalan mo?" : "Which one were you?" });
