@@ -69,6 +69,7 @@ const labels = {
   streamSettingsUnavailable: ["Tournament unavailable.", "Hindi available ang torneo."],
   streamSettingsChanged: ["The overlay changed. Reopen the settings to continue.", "Nagbago ang overlay. Buksan muli ang mga setting para magpatuloy."],
   streamSettingsMissingStadium: ["That stadium is no longer available.", "Hindi na available ang stadium na iyon."],
+  streamSettingsUpdating: ["Updating the browser source…", "Ina-update ang browser source…"],
   streamSettingsReady: ["The browser source is ready.", "Handa na ang browser source."],
   streamSettingsDisabled: ["Overlay disabled. Its previous URL no longer works.", "Na-disable ang overlay. Hindi na gumagana ang dating URL nito."],
   streamSettingsFailed: ["Could not update the stream overlay.", "Hindi ma-update ang overlay ng stream."],
