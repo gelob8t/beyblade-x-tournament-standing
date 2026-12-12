@@ -264,7 +264,8 @@ const firebase = `
       .map((record, index) => ({ recordIndex: offset + index, data: () => record }));
   }
   export const getDocs = async (source) => source?.publicEvents
-    ? { metadata: { fromCache: Boolean(window.testPublicEventsCached) }, docs: publicEvent && (!source.fromDate || publicEvent.date >= source.fromDate)
+    ? window.testPublicEventsUnavailable ? Promise.reject(new Error("Events unavailable"))
+    : { metadata: { fromCache: Boolean(window.testPublicEventsCached) }, docs: publicEvent && (!source.fromDate || publicEvent.date >= source.fromDate)
         && (!source.throughDate || publicEvent.date <= source.throughDate) ? [{ id: checkInCode, data: () => publicEvent }] : [] }
     : source === "check-in-roster"
     ? { docs: rosterDocs() }
@@ -1824,7 +1825,14 @@ try {
         await modal.getByText("No public events match your search.", { exact: true }).waitFor();
         await modal.getByRole("searchbox").fill("Mánilá   check-in Saturday 2027-01-16");
         const refreshEvents = modal.getByRole("button", { name: "Refresh events", exact: true });
-        await page.evaluate(() => { window.testPublicEventsCached = true; });
+        await page.evaluate(() => { window.testPublicEventsUnavailable = true; });
+        await refreshEvents.click();
+        await modal.getByText("Could not refresh events. The displayed results may be out of date.", { exact: true }).waitFor();
+        await eventLink.waitFor();
+        await page.evaluate(() => {
+          window.testPublicEventsUnavailable = false;
+          window.testPublicEventsCached = true;
+        });
         await refreshEvents.click();
         const cachedEvents = modal.locator("[data-cached-events]");
         await cachedEvents.waitFor();
