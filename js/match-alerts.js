@@ -60,10 +60,15 @@ export function bindMatchAlertControls(button, status, uid) {
   function refreshPreference(event) {
     if (!updating && (event.key === settingKey(uid) || event.key === null)) draw();
   }
+  function refreshWhenVisible() {
+    if (document.visibilityState === "visible") refreshPermission();
+  }
   window.addEventListener("focus", refreshPermission);
+  document.addEventListener("visibilitychange", refreshWhenVisible);
   window.addEventListener("storage", refreshPreference);
   return () => {
     window.removeEventListener("focus", refreshPermission);
+    document.removeEventListener("visibilitychange", refreshWhenVisible);
     window.removeEventListener("storage", refreshPreference);
   };
 }
