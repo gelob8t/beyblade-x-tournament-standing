@@ -95,6 +95,8 @@ const labels = {
   hostRecordsClearFilters: ["Clear history filters", "I-clear ang mga filter ng rekord"],
   hostRecordsOneMatch: ["1 matching loaded record.", "1 na-load na rekord ang tumugma."],
   hostRecordsMatchCount: ["{value} matching loaded records.", "{value} na-load na rekord ang tumugma."],
+  hostRecordsSharedThrough: ["Records shared on or before", "Mga rekord na ibinahagi hanggang sa petsang ito"],
+  hostRecordsReversedDates: ["Choose an end date on or after the start date.", "Pumili ng huling petsa na kapareho o mas huli sa petsa ng pagsisimula."],
   hostRecordsSharedFrom: ["Records shared on or after", "Mga rekord na ibinahagi mula sa petsang ito"],
   hostRecordsSearch: ["Search loaded tournaments by name", "Maghanap ayon sa pangalan ng na-load na torneo"],
   hostRecordsNoMatches: ["No loaded tournament records match.", "Walang tugmang rekord sa mga na-load na torneo."],
