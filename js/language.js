@@ -529,6 +529,8 @@ const labels = {
   checkInStaffOneAssigned: ["1 check-in staff member assigned.", "1 staff ang nakatalaga sa check-in."],
   checkInStaffCount: ["{value} check-in staff members assigned.", "{value} staff ang nakatalaga sa check-in."],
   checkInStaffEmpty: ["No check-in staff assigned.", "Wala pang nakatalagang check-in staff."],
+  checkInStaffLoading: ["Loading check-in staff…", "Nilo-load ang check-in staff…"],
+  checkInStaffRetry: ["Retry loading check-in staff", "Subukang i-load muli ang check-in staff"],
   checkInStaffLoadFailed: ["Could not load check-in staff.", "Hindi ma-load ang check-in staff."],
   hostEntryFees: ["Entry fees", "Mga bayad sa pagsali"],
   hostFeeInstructions: ["Record fees collected at the venue for registered accounts. A payment record does not change their check-in or roster status.", "Itala ang mga bayad na natanggap sa venue mula sa mga nakarehistrong account. Hindi nito binabago ang check-in o roster status."],

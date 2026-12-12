@@ -272,8 +272,9 @@ export function openCheckInStaff(modal, event, getFriendCards) {
   body.lang = currentLanguage();
   body.innerHTML = `
     <p class="muted">${localizedText("checkInStaffScope")}</p>
-    <p class="muted" data-staff-count role="status" hidden></p>
+    <p class="muted" data-staff-count role="status" tabindex="-1"></p>
     <div class="card-list" data-staff></div>
+    <div class="form-actions" data-staff-retry hidden><button type="button" class="btn btn-ghost">${localizedText("checkInStaffRetry")}</button></div>
     <form class="entry-form">
       <label class="field"><span>${localizedText("checkInStaffName")}</span>
         <input name="nameSearch" minlength="2" maxlength="80" required autocomplete="off">
@@ -284,6 +285,8 @@ export function openCheckInStaff(modal, event, getFriendCards) {
     <p class="muted" data-staff-action role="status"></p>`;
   const staff = body.querySelector("[data-staff]");
   const staffCount = body.querySelector("[data-staff-count]");
+  const retryBox = body.querySelector("[data-staff-retry]");
+  const retry = retryBox.querySelector("button");
   const results = body.querySelector("[data-results]");
   const status = body.querySelector("[data-staff-action]");
   const form = body.querySelector("form");
@@ -339,18 +342,28 @@ export function openCheckInStaff(modal, event, getFriendCards) {
       search.disabled = false;
     }
   };
-  const stop = watchCheckInStaff(event.registrationCode, (players) => {
-    assigned = new Set(players.map((player) => player.uid));
-    staffCount.hidden = !players.length;
-    staffCount.textContent = players.length ? localizedText(players.length === 1 ? "checkInStaffOneAssigned" : "checkInStaffCount", players.length, body.lang) : "";
-    staff.replaceChildren(...players.map((player) => staffCard(player, false)));
-    renderCandidates();
-    if (!players.length) staff.textContent = localizedText("checkInStaffEmpty");
-  }, () => {
-    staffCount.hidden = true;
-    staff.textContent = localizedText("checkInStaffLoadFailed");
-  });
-  modal.open(localizedText("manageCheckInStaff"), body, () => { active = false; stop(); });
+  let stop;
+  function connect() {
+    stop?.();
+    staffCount.textContent = localizedText("checkInStaffLoading");
+    if (document.activeElement === retry) staffCount.focus();
+    retryBox.hidden = true;
+    stop = watchCheckInStaff(event.registrationCode, (players) => {
+      assigned = new Set(players.map((player) => player.uid));
+      staffCount.textContent = players.length
+        ? localizedText(players.length === 1 ? "checkInStaffOneAssigned" : "checkInStaffCount", players.length, body.lang)
+        : localizedText("checkInStaffEmpty");
+      staff.replaceChildren(...players.map((player) => staffCard(player, false)));
+      renderCandidates();
+    }, () => {
+      staff.replaceChildren();
+      staffCount.textContent = localizedText("checkInStaffLoadFailed");
+      retryBox.hidden = false;
+    });
+  }
+  retry.onclick = connect;
+  modal.open(localizedText("manageCheckInStaff"), body, () => { active = false; stop?.(); });
+  connect();
 }
 
 export function openCheckInAssignments(modal) {
