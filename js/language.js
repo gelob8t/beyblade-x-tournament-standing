@@ -223,6 +223,7 @@ const labels = {
   analyticsStadiumCoverage: ["Stadiums recorded for {value} of {played} played matches.", "May naitalang stadium para sa {value} sa {played} na nilarong laban."],
   analyticsUsage: ["Stadium usage", "Paggamit ng stadium"],
   analyticsNoStadium: ["No completed stadium assignments recorded yet.", "Wala pang naitalang natapos na laban sa stadium."],
+  analyticsRetry: ["Retry loading analytics", "Subukang i-load muli ang estadistika"],
   analyticsFailed: ["Could not load tournament analytics.", "Hindi ma-load ang estadistika ng torneo."],
   analyticsCoverage: ["Game logs cover {value} played matches.", "Saklaw ng mga log ang {value} na nilarong laban."],
   analyticsRatio: ["{logged} of {played}", "{logged} sa {played}"],

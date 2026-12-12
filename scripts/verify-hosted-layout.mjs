@@ -1065,8 +1065,13 @@ try {
         await page.evaluate(() => window.closeTestModal());
         await setLanguage("en");
       }
+      await page.evaluate(() => { window.failNextStatsLoad = true; });
       await page.getByRole("button", { name: "Tournament analytics", exact: true }).click();
-      await modal.getByRole("heading", { name: "Event summary" }).waitFor();
+      await modal.getByText("Could not load tournament analytics.", { exact: true }).waitFor();
+      await modal.getByRole("button", { name: "Retry loading analytics" }).press("Enter");
+      const analyticsSummary = modal.getByRole("heading", { name: "Event summary" });
+      await analyticsSummary.waitFor();
+      assert.equal(await analyticsSummary.evaluate((heading) => heading === document.activeElement), true);
       await modal.getByRole("heading", { name: "Finish breakdown" }).waitFor();
       await modal.getByRole("heading", { name: "Stadium usage" }).waitFor();
       await modal.getByText(/^Stadiums recorded for [1-9]\d* of [1-9]\d* played matches\.$/).waitFor();
