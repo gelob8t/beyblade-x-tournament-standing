@@ -2188,7 +2188,7 @@ async function challongeImport() {
       <label class="field"><span>${tr("challongeFindPlayer")}</span><input type="search" id="ch-player-search"></label>
       <p class="muted" data-player-search-empty role="status" hidden>${tr("challongeNoMatchingPlayers")}</p>
       <label class="field"><span>${tr("challongePickPlayer")}</span>
-        <select id="ch-me">
+        <select id="ch-me" aria-describedby="ch-error">
           <option value="">${tr("challongeSelectName")}</option>
           ${sorted.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}${p.finalRank ? ` — ${esc(ordinalMaybe(p.finalRank))}` : ""}</option>`).join("")}
         </select>
@@ -2216,10 +2216,22 @@ async function challongeImport() {
     search.value = searchQuery;
     filterParticipants();
     search.addEventListener("input", filterParticipants);
+    const error = box.querySelector("#ch-error");
+    participant.addEventListener("change", () => {
+      if (!participant.value) return;
+      error.hidden = true;
+      error.textContent = "";
+      participant.removeAttribute("aria-invalid");
+    });
     if (selectedPlayer) participant.focus();
     box.querySelector("#ch-next").addEventListener("click", () => {
       const pid = participant.value;
-      if (!pid) { showError(tr("challongePickRequired")); return; }
+      if (!pid) {
+        showError(tr("challongePickRequired"));
+        participant.setAttribute("aria-invalid", "true");
+        participant.focus();
+        return;
+      }
       stepPreview(normalized, pid, search.value);
     });
   };

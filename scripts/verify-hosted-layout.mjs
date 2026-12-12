@@ -581,8 +581,14 @@ try {
         await page.getByText(filipinoImport ? "Walang tumugmang kalahok." : "No matching participants.", { exact: true }).waitFor();
         await participantSearch.fill("Cáse");
         assert.deepEqual(await participant.locator("option[value]:not([value=''])").allTextContents(), ["Casey"]);
+        const continueImport = page.getByRole("button", { name: filipinoImport ? "Magpatuloy" : "Continue", exact: true });
+        await continueImport.click();
+        assert.equal(await participant.getAttribute("aria-invalid"), "true");
+        assert.equal(await participant.evaluate((field) => field === document.activeElement), true);
         await participant.selectOption("1");
-        await page.getByRole("button", { name: filipinoImport ? "Magpatuloy" : "Continue", exact: true }).click();
+        assert.equal(await participant.getAttribute("aria-invalid"), null);
+        assert.equal(await page.locator("#ch-error").isHidden(), true);
+        await continueImport.click();
         await page.getByText(filipinoImport ? "Walang natapos na laban para sa manlalarong ito." : "No completed matches found for this player.", { exact: true }).waitFor();
         const importBack = page.getByRole("button", { name: filipinoImport ? "Bumalik" : "Back", exact: true });
         await importBack.click();
