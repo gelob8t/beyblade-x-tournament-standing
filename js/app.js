@@ -2160,8 +2160,8 @@ async function challongeImport() {
         <li>${tr("challongeSaveData")}</li>
         <li>${tr("challongeUseFile")}</li>
       </ol>` : ""}
-      <label class="field"><span>${tr("challongeSavedFile")}</span><input type="file" id="ch-file" accept="application/json,.json" /></label>
-      <p id="ch-error" class="form-error" hidden></p>
+      <label class="field"><span>${tr("challongeSavedFile")}</span><input type="file" id="ch-file" aria-describedby="ch-error" accept="application/json,.json" /></label>
+      <p id="ch-error" class="form-error" role="alert" hidden></p>
       <div class="form-actions"><button type="button" class="btn btn-ghost" id="ch-back">${tr("challongeBack")}</button></div>`;
     box.querySelector("#ch-back").addEventListener("click", stepLink);
     box.querySelector("#ch-file").focus();
@@ -2169,15 +2169,23 @@ async function challongeImport() {
       const input = e.currentTarget;
       const file = input.files[0];
       if (!file) return;
+      input.removeAttribute("aria-invalid");
+      const error = box.querySelector("#ch-error");
+      error.hidden = true;
+      error.textContent = "";
       input.disabled = true;
       try {
         const raw = JSON.parse(await file.text());
         if (input.isConnected) openPayload(raw, () => stepFile(url));
       } catch {
-        if (input.isConnected) showError(tr("challongeInvalidFile"));
+        if (input.isConnected) {
+          input.setAttribute("aria-invalid", "true");
+          showError(tr("challongeInvalidFile"));
+        }
       } finally {
         input.value = "";
         input.disabled = false;
+        if (input.isConnected && input.hasAttribute("aria-invalid")) input.focus();
       }
     });
   };
