@@ -4,6 +4,11 @@ import { matchSides, matchTarget, queue, standings } from "./tournament.js";
 import { HOSTED_COLLECTION } from "./tournament-registration.js";
 
 const MAX_WAITING_MATCHES = 8;
+const STAGES = new Map([
+  ["qualifying", "venueQualifyingStage"],
+  ["cut", "venueTopCut"],
+  ["elimination", "venueEliminationStage"],
+]);
 
 function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, (char) => ({
@@ -54,7 +59,6 @@ function renderStandings(event) {
   const title = event.champion != null ? localizedText("venueFinalStandings") : localizedText("venueLiveStandings");
   return `<section class="panel">
     <h2 id="venue-standings-title">${title}</h2>
-    ${event.phase === "cut" ? `<p class="muted">${localizedText("venueTopCut")}</p>` : ""}
     <div class="table-wrap host-table-scroll" tabindex="0" role="region" aria-labelledby="venue-standings-title">
       <table class="host-table venue-standings">
         <thead><tr><th scope="col">${localizedText("venueRank")}</th><th scope="col">${localizedText("venuePlayer")}</th><th scope="col">${localizedText("venueWon")}</th>
@@ -77,6 +81,7 @@ export function mountVenueDisplay(root, owner, eventId) {
   root.innerHTML = `
     <header class="venue-header">
       <div><p class="muted">${localizedText("venueDisplay")}</p><h1 data-event-title>Beyblade X Journey</h1>
+        <p class="muted" data-stage hidden></p>
         <p class="muted" role="status">${localizedText("venueConnecting")}</p>
         <p class="muted small" data-last-sync hidden><time></time></p></div>
       <div class="head-actions">
@@ -90,6 +95,7 @@ export function mountVenueDisplay(root, owner, eventId) {
     <p class="muted" data-fullscreen-status role="status" hidden></p>
     <div id="venue-board" data-board></div>`;
   const title = root.querySelector("[data-event-title]");
+  const stage = root.querySelector("[data-stage]");
   const status = root.querySelector("[role=status]");
   status.tabIndex = -1;
   const retry = root.querySelector("[data-venue-retry]");
@@ -172,6 +178,8 @@ export function mountVenueDisplay(root, owner, eventId) {
     toggle.hidden = true;
     fullQueue.hidden = true;
     title.textContent = "Beyblade X Journey";
+    stage.hidden = true;
+    stage.textContent = "";
     board.replaceChildren();
     lastSync.hidden = true;
     syncTime.textContent = "";
@@ -196,6 +204,9 @@ export function mountVenueDisplay(root, owner, eventId) {
         return;
       }
       title.textContent = data.name || "Beyblade X Journey";
+      const stageLabel = STAGES.get(data.phase);
+      stage.hidden = !stageLabel || data.champion != null;
+      stage.textContent = stage.hidden ? "" : localizedText(stageLabel);
       status.textContent = data.champion == null ? localizedText("venueLiveUpdates") : localizedText("venueComplete");
       const syncedAt = new Date();
       syncTime.dateTime = syncedAt.toISOString();
