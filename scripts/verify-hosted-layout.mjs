@@ -441,6 +441,11 @@ const firebase = `
       return () => { registrationListener = undefined; };
     }
     if (source === "checkInStaff") {
+      if (window.failNextStaffRead) {
+        window.failNextStaffRead = false;
+        queueMicrotask(() => venueCallback());
+        return () => {};
+      }
       staffListener = () => callback({ docs: [...staff].map(([id, data]) => ({ id, data: () => data })) });
       staffListener();
       return () => { staffListener = undefined; };
@@ -1599,7 +1604,11 @@ try {
         });
         await page.getByRole("button", { name: "Alisin si Casey", exact: true }).click();
         await filipinoRow.waitFor();
+        await page.evaluate(() => { window.failNextStaffRead = true; });
         await page.getByRole("button", { name: "Pamahalaan ang check-in staff" }).click();
+        await modal.getByText("Hindi ma-load ang check-in staff.", { exact: true }).waitFor();
+        await modal.getByRole("button", { name: "Subukang i-load muli ang check-in staff" }).press("Enter");
+        await modal.getByText("Wala pang nakatalagang check-in staff.", { exact: true }).waitFor();
         await modal.getByRole("textbox", { name: "Pangalan ng blader na itatalagang staff" }).fill("Judge");
         await modal.getByRole("button", { name: "Maghanap ng staff" }).click();
         await modal.getByRole("button", { name: "Italaga si Judge Test" }).click();
@@ -1659,7 +1668,7 @@ try {
         await page.getByRole("button", { name: "Pamahalaan ang check-in staff" }).click();
         await modal.getByRole("button", { name: "Alisin si Judge Test" }).click();
         await modal.getByText("Naalis na ang access ng staff.").waitFor();
-        assert.equal(await modal.locator("[data-staff-count]").isVisible(), false);
+        await modal.getByText("Wala pang nakatalagang check-in staff.", { exact: true }).waitFor();
         await page.evaluate(() => {
           window.closeTestModal();
           window.switchTestAccount("judge-account");
