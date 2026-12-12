@@ -2338,6 +2338,8 @@ try {
       await page.evaluate((data) => window.publishTestVenue(data), venueEvent);
       const board = page.locator("main");
       await board.getByRole("heading", { name: "Arena & Circuit" }).waitFor();
+      const venueStage = board.locator("[data-stage]");
+      assert.equal(await venueStage.textContent(), venueFilipino ? "Yugto ng kwalipikasyon" : "Qualifying stage");
       const calledStadium = board.locator(".venue-stadium");
       await calledStadium.getByRole("heading", { name: "Stadium 2" }).waitFor();
       await calledStadium.getByText((venueFilipino ? "Unang maka-4" : "First to 4"), { exact: false }).waitFor();
@@ -2417,6 +2419,7 @@ try {
       const reconnect = board.locator("[data-venue-retry]");
       await reconnect.waitFor();
       assert.equal(await lastSynced.isVisible(), false);
+      assert.equal(await venueStage.isVisible(), false);
       assert.equal(await calledStadium.count(), 0);
       await reconnect.click();
       await page.evaluate((data) => window.publishTestVenue(data), venueEvent);
