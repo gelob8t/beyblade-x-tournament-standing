@@ -927,7 +927,10 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
           <div class="card-list" data-player-results aria-live="polite"></div>
         </form>
         <p role="alert" class="muted" data-error hidden></p>
-        <div class="form-actions"><button type="button" class="btn btn-primary" data-start disabled>Start tournament</button></div>
+        <div class="form-actions">
+          <button type="button" class="btn btn-ghost" data-review-check-in hidden>${localizedText("manualRosterReviewPending")}</button>
+          <button type="button" class="btn btn-primary" data-start disabled>Start tournament</button>
+        </div>
       </section>
       ${event.inviteOnly ? `<section class="panel entry-form" data-waitlist hidden><h2 data-waitlist-heading>${localizedText("hostQueueWaitlist")}</h2>
         <p class="muted" data-waitlist-status role="status" tabindex="-1">${localizedText("hostQueueLoading")}</p>
@@ -1007,6 +1010,13 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
     rosterResultCount.textContent = rosterResultCount.hidden ? "" :
       localizedText("manualRosterFilterCount", visible).replace("{total}", roster.childElementCount);
   }
+  const reviewCheckIn = main.querySelector("[data-review-check-in]");
+  reviewCheckIn.onclick = () => {
+    rosterSearch.value = "";
+    attendance.value = "pending";
+    filterRoster();
+    attendance.focus();
+  };
   rosterSearch.oninput = attendance.onchange = filterRoster;
   clearRoster.querySelector("button").onclick = () => {
     rosterSearch.value = attendance.value = "";
@@ -1223,8 +1233,10 @@ function renderRegistration(main, event, { back, modal, toast, getFriendCards })
         <button type="button" class="btn btn-ghost btn-sm" data-remove-player="${i}" aria-label="${esc(localizedText("manualRosterRemovePlayer", player.name))}">${localizedText("manualRosterRemove")}</button>
         </li>`;
       }).join("");
+    const checkedIn = players.filter(({ checkedInAt }) => checkedInAt).length;
+    reviewCheckIn.hidden = checkedIn === players.length;
     main.querySelector("[data-check-in-count]").textContent =
-      localizedText("manualRosterCount", players.filter(({ checkedInAt }) => checkedInAt).length)
+      localizedText("manualRosterCount", checkedIn)
         .replace("{total}", players.length);
     for (const input of roster.querySelectorAll("[data-check-in]")) {
       input.onchange = async () => {

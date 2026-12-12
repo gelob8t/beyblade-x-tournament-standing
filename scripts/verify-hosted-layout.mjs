@@ -1532,6 +1532,7 @@ try {
         await page.getByText("Casey is already checked in.", { exact: true }).waitFor();
         const rosterSearch = page.getByRole("searchbox", { name: "Find a player on the roster" });
         const attendanceFilter = page.getByRole("combobox", { name: "Check-in status" });
+        await page.getByRole("button", { name: "Review pending check-ins" }).waitFor({ state: "hidden" });
         await rosterSearch.fill("unknown blader");
         await page.getByText("No players match these filters.").waitFor();
         await rosterSearch.fill("cÁs");
@@ -1540,7 +1541,10 @@ try {
         assert.equal(await row.isChecked(), true);
         await row.click();
         await row.waitFor({ state: "hidden" });
-        await attendanceFilter.selectOption("pending");
+        await page.getByRole("button", { name: "Review pending check-ins" }).press("Enter");
+        assert.equal(await attendanceFilter.inputValue(), "pending");
+        assert.equal(await rosterSearch.inputValue(), "");
+        assert.equal(await attendanceFilter.evaluate((field) => field === document.activeElement), true);
         assert.equal(await row.isChecked(), false);
         await field.fill(passCode);
         await checkIn.click();
