@@ -56,6 +56,7 @@ export function openEntryFeeManager(modal, code) {
     <p class="muted" data-payment-empty role="status" hidden>${localizedText("hostPaymentFilterEmpty")}</p>`;
   const form = body.querySelector("form");
   const status = body.querySelector("[role=status]");
+  status.tabIndex = -1;
   const payments = body.querySelector("[data-payments]");
   const search = body.querySelector("[data-payment-search] input");
   const filter = body.querySelector("[data-payment-filter] select");
@@ -93,11 +94,16 @@ export function openEntryFeeManager(modal, code) {
     search.focus();
     applyPaymentFilter();
   };
-  async function save(work, success) {
+  async function save(work, success, control) {
     if (busy || refresh.disabled) return;
-    if (!navigator.onLine) { status.textContent = localizedText("hostFeeConnect"); return; }
+    if (!navigator.onLine) {
+      status.textContent = localizedText("hostFeeConnect");
+      if (control && document.activeElement === control) status.focus();
+      return;
+    }
     busy = refresh.disabled = true;
     status.textContent = localizedText("hostFeeSaving");
+    if (control && document.activeElement === control) status.focus();
     try {
       await work();
       await load(success);
@@ -191,7 +197,7 @@ export function openEntryFeeManager(modal, code) {
                 if (current && !current.voidedAt) throw new Error(localizedText("hostReceiptAlreadyRecorded"));
                 transaction.set(ref, { ...latestFee, paidAt: serverTimestamp(), voidedAt: null });
               }
-            }), paid ? localizedText("hostReceiptVoided") : localizedText("hostReceiptRecorded"));
+            }), paid ? localizedText("hostReceiptVoided") : localizedText("hostReceiptRecorded"), button);
           };
           card.append(button);
         }
@@ -207,7 +213,7 @@ export function openEntryFeeManager(modal, code) {
     e.preventDefault();
     const amount = Math.round(form.elements.amount.valueAsNumber * 100);
     const currency = form.elements.currency.value;
-    void save(() => setDoc(feeRef(code), { amount, currency }), localizedText("hostFeeSaved"));
+    void save(() => setDoc(feeRef(code), { amount, currency }), localizedText("hostFeeSaved"), e.submitter);
   };
   refresh.onclick = () => {
     status.textContent = localizedText("hostFeeLoading");
