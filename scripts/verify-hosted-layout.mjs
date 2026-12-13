@@ -702,7 +702,9 @@ try {
         for (const attempt of [1, 2]) {
           await page.locator("#ch-import").click();
           await page.waitForFunction((count) => window.testImportBatches === count, attempt);
-          await page.locator("#ch-error").waitFor();
+          await page.getByRole("alert").filter({ hasText: filipinoImport
+            ? "Na-save ang torneo. Subukan muli rito para ma-save ang mga laban nito."
+            : "The tournament was saved. Retry here to finish saving its matches." }).waitFor();
         }
         assert.equal(await page.evaluate(() => window.testImportCreates), 1);
         await page.evaluate(() => {
