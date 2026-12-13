@@ -694,14 +694,18 @@ try {
           window.testImportCreates = 0;
           window.testImportBatches = 0;
           window.testAddDoc = () => ({ id: String(++window.testImportCreates) });
-          window.testBatchCommit = () => {
+          window.testBatchCommit = () => new Promise((_, reject) => {
             window.testImportBatches++;
-            throw new Error("Test match batch failed");
-          };
+            window.rejectTestBatch = () => reject(new Error("Test match batch failed"));
+          });
         });
         for (const attempt of [1, 2]) {
           await page.locator("#ch-import").click();
           await page.waitForFunction((count) => window.testImportBatches === count, attempt);
+          if (attempt === 2) {
+            await page.getByRole("button", { name: filipinoImport ? "Sine-save ang mga laban…" : "Saving matches…" }).waitFor();
+          }
+          await page.evaluate(() => window.rejectTestBatch());
           await page.getByRole("alert").filter({ hasText: filipinoImport
             ? "Na-save ang torneo. Subukan muli rito para ma-save ang mga laban nito."
             : "The tournament was saved. Retry here to finish saving its matches." }).waitFor();
