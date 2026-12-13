@@ -565,7 +565,14 @@ function initAuthUi() {
     })
   );
 
-  $("#auth-form").addEventListener("submit", async (e) => {
+  const authForm = $("#auth-form");
+  const errEl = $("#auth-error");
+  authForm.addEventListener("input", () => {
+    errEl.hidden = true;
+    errEl.textContent = "";
+  });
+
+  authForm.addEventListener("submit", async (e) => {
     e.preventDefault();
     const btn = $("#auth-submit");
     if (btn.disabled) return;
@@ -573,7 +580,6 @@ function initAuthUi() {
     const password = passwordInput.value;
     setPasswordVisible(false);
     const name = $("#auth-name").value.trim();
-    const errEl = $("#auth-error");
     errEl.hidden = true;
     btn.disabled = true;
     authTabs.forEach((tab) => { tab.disabled = true; });

@@ -549,6 +549,8 @@ try {
         assert.equal(await signIn.locator('[data-mode="signup"]').isEnabled(), true);
         assert.equal(await passwordInput.getAttribute("type"), "password");
         assert.equal(await signInError.getAttribute("lang"), "fil");
+        await passwordInput.fill("corrected-example");
+        assert.equal(await signIn.locator("#auth-error").isHidden(), true);
         await signIn.getByRole("button", { name: "Nakalimutan ang password?" }).click();
         await page.getByRole("heading", { name: "I-reset ang password" }).waitFor();
         assert.equal(await page.getByRole("dialog").getByRole("textbox", { name: "Email", exact: true }).inputValue(), "blader@example.test");
