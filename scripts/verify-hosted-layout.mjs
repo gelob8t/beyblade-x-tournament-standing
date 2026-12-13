@@ -573,6 +573,17 @@ try {
         await linkDraft.fill("https://challonge.com/saved_bracket");
         assert.equal(await linkDraft.getAttribute("aria-invalid"), null);
         assert.equal(await page.locator("#ch-error").isHidden(), true);
+        const bracketApi = "https://api.challonge.com/**";
+        await page.route(bracketApi, (route) => route.fulfill({
+          contentType: "text/html",
+          headers: { "access-control-allow-origin": "*" },
+          body: "<html>Unavailable</html>",
+        }));
+        await linkDraft.press("Enter");
+        await page.getByText(filipinoImport
+          ? "Hindi mabasa ang tugon ng Challonge. Subukan muli o mag-import ng naka-save na JSON file."
+          : "Challonge returned an unreadable response. Try again or import a saved JSON file.", { exact: true }).waitFor();
+        await page.unroute(bracketApi);
         await page.locator("#ch-key").fill("fixture-key");
         await page.getByRole("button", { name: filipinoImport ? "Mag-import ng naka-save na JSON" : "Import saved JSON" }).click();
         const savedChallonge = page.getByLabel(filipinoImport ? "Naka-save na .json file" : "Saved .json file");

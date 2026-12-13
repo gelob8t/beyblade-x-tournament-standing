@@ -639,6 +639,7 @@ const labels = {
   challongeImported: ["Imported “{event}”. Matches added: {value}.", "Na-import ang “{event}”. Mga laban na naidagdag: {value}."],
   challongeUploadSaved: ["Import saved JSON", "Mag-import ng naka-save na JSON"],
   challongeSavedFile: ["Saved .json file", "Naka-save na .json file"],
+  challongeInvalidResponse: ["Challonge returned an unreadable response. Try again or import a saved JSON file.", "Hindi mabasa ang tugon ng Challonge. Subukan muli o mag-import ng naka-save na JSON file."],
   challongeInvalidFile: ["That file isn’t valid JSON.", "Hindi wastong JSON ang file na iyon."],
   challongeHandoff: ["Challonge handoff", "Ihanda para sa Challonge"],
   challongeBracketUrl: ["Challonge bracket URL", "URL ng bracket sa Challonge"],
