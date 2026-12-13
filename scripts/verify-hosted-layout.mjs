@@ -599,7 +599,17 @@ try {
         assert.equal(await linkDraft.getAttribute("aria-invalid"), "true");
         assert.equal(await linkDraft.evaluate((field) => field === document.activeElement), true);
         await page.unroute(bracketApi);
+        await page.route(bracketApi, (route) => route.fulfill({
+          status: 401,
+          headers: { "access-control-allow-origin": "*" },
+          body: "",
+        }));
+        await linkDraft.press("Enter");
+        await page.locator("#ch-key[aria-invalid=true]").waitFor();
+        assert.equal(await page.locator("#ch-key").evaluate((field) => field === document.activeElement), true);
+        await page.unroute(bracketApi);
         await page.getByLabel(filipinoImport ? "Key ng API" : "API key", { exact: true }).fill("fixture-key");
+        assert.equal(await page.locator("#ch-error").isHidden(), true);
         await page.getByRole("button", { name: filipinoImport ? "Mag-import ng naka-save na JSON" : "Import saved JSON" }).click();
         const savedChallonge = page.getByLabel(filipinoImport ? "Naka-save na .json file" : "Saved .json file");
         await savedChallonge.setInputFiles({ name: "broken.json", mimeType: "application/json", buffer: Buffer.from("{") });
