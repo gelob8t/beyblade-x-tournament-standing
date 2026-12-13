@@ -637,6 +637,7 @@ const labels = {
   challongeFormatDoubleElimination: ["Double elimination", "Dalawang talo, tanggal"],
   challongeFormatRoundRobin: ["Round robin", "Lahat laban sa lahat"],
   challongeFormatSwiss: ["Swiss", "Swiss"],
+  challongePlacement: ["Place {value}", "Puwesto {value}"],
   challongePreviewCount: ["Matches to import: {value}", "Mga laban na ii-import: {value}"],
   challongeNoMatches: ["No completed matches found for this player.", "Walang natapos na laban para sa manlalarong ito."],
   challongeMatchWon: ["Won", "Panalo"],
