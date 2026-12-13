@@ -647,6 +647,7 @@ const labels = {
   challongeImportTournamentOnly: ["Import tournament only", "I-import ang torneo lamang"],
   challongeImport: ["Import", "Mag-import"],
   challongeImporting: ["Importing…", "Ini-import…"],
+  challongeImportSaveFailed: ["Could not finish the import. Check your saved tournaments before trying again.", "Hindi natapos ang pag-import. Tingnan ang iyong mga naka-save na torneo bago subukang muli."],
   challongeImported: ["Imported “{event}”. Matches added: {value}.", "Na-import ang “{event}”. Mga laban na naidagdag: {value}."],
   challongeUploadSaved: ["Import saved JSON", "Mag-import ng naka-save na JSON"],
   challongeSavedFile: ["Saved .json file", "Naka-save na .json file"],
