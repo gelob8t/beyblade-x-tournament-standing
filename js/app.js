@@ -2303,7 +2303,7 @@ async function challongeImport() {
       <p id="ch-error" class="form-error" hidden></p>
       <div class="form-actions">
         <button type="button" class="btn btn-ghost" id="ch-back">${tr("challongeBack")}</button>
-        <button type="button" class="btn btn-primary" id="ch-import">${tr("challongeImport")}</button>
+        <button type="button" class="btn btn-primary" id="ch-import">${tr(plan.matches.length ? "challongeImport" : "challongeImportTournamentOnly")}</button>
       </div>`;
     box.querySelector("#ch-preview-summary").focus();
     box.querySelector("#ch-back").addEventListener("click", () => stepPick(normalized, goBack, pid, searchQuery));
