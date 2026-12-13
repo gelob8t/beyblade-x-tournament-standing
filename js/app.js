@@ -2298,7 +2298,7 @@ async function challongeImport() {
       <p class="muted">${fmtDate(t.date)}${t.placement ? " · " + esc(ordinalMaybe(t.placement)) : ""} · ${t.wins}-${t.losses}${t.format ? " · " + esc(t.format) : ""}</p>
       ${plan.matches.length ? `<p class="muted">${tr("challongePreviewCount", plan.matches.length)}</p>
       <ul class="ch-match-list">
-        ${plan.matches.map((m) => `<li><span class="pill pill--${m.result === "W" ? "w" : "l"}">${m.result}</span> ${tr("challongeVersus")} ${esc(m.opponent)}${m.notes ? ` <span class="muted">(${esc(m.notes.replace("Challonge score: ", ""))})</span>` : ""}</li>`).join("")}
+        ${plan.matches.map((m) => `<li><span class="pill pill--${m.result === "W" ? "w" : "l"}">${tr(m.result === "W" ? "challongeMatchWon" : "challongeMatchLost")}</span> ${tr("challongeVersus")} ${esc(m.opponent)}${m.notes ? ` <span class="muted">(${esc(m.notes.replace("Challonge score: ", ""))})</span>` : ""}</li>`).join("")}
       </ul>` : `<p class="muted">${tr("challongeNoMatches")}</p>`}
       <p id="ch-error" class="form-error" hidden></p>
       <div class="form-actions">
