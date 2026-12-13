@@ -552,7 +552,8 @@ function initAuthUi() {
     $("#config-warning").hidden = false;
     $("#auth-submit").disabled = true;
   }
-  $$(".auth-tab").forEach((t) =>
+  const authTabs = $$(".auth-tab");
+  authTabs.forEach((t) =>
     t.addEventListener("click", () => {
       authMode = t.dataset.mode;
       $$(".auth-tab").forEach((x) => x.classList.toggle("is-active", x === t));
@@ -566,14 +567,16 @@ function initAuthUi() {
 
   $("#auth-form").addEventListener("submit", async (e) => {
     e.preventDefault();
+    const btn = $("#auth-submit");
+    if (btn.disabled) return;
     const email = $("#auth-email").value.trim();
     const password = passwordInput.value;
     setPasswordVisible(false);
     const name = $("#auth-name").value.trim();
     const errEl = $("#auth-error");
     errEl.hidden = true;
-    const btn = $("#auth-submit");
     btn.disabled = true;
+    authTabs.forEach((tab) => { tab.disabled = true; });
     btn.classList.add("is-loading");
     updateAuthSubmit();
     try {
@@ -589,6 +592,7 @@ function initAuthUi() {
       errEl.hidden = false;
     } finally {
       btn.disabled = false;
+      authTabs.forEach((tab) => { tab.disabled = false; });
       btn.classList.remove("is-loading");
       updateAuthSubmit();
     }
@@ -666,7 +670,7 @@ function showAuth(mode) {
   if (tab && !tab.classList.contains("is-active")) tab.click();
   $("#landing").hidden = true;
   $("#auth-view").hidden = false;
-  setTimeout(() => $("#auth-email").focus(), 50);
+  $("#auth-email").focus();
 }
 
 let landingMetaDone = false;
