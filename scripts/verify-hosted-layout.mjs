@@ -629,7 +629,7 @@ try {
         await page.locator("#ch-error").waitFor();
         assert.equal(await savedChallonge.getAttribute("aria-invalid"), "true");
         assert.equal(await savedChallonge.evaluate((field) => field === document.activeElement), true);
-        const savedTournament = { tournament: { name: "Saved bracket", participants: [{ participant: { id: 1, name: "Casey" } }, { participant: { id: 2, name: "Avery" } }] } };
+        const savedTournament = { tournament: { name: "Saved bracket", tournament_type: "round robin", participants: [{ participant: { id: 1, name: "Casey" } }, { participant: { id: 2, name: "Avery" } }] } };
         await savedChallonge.setInputFiles({ name: "bracket.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(savedTournament)) });
         const participant = page.getByRole("combobox", { name: filipinoImport ? "Alin ang pangalan mo?" : "Which one were you?" });
         const participantSearch = page.getByRole("searchbox", { name: filipinoImport ? "Hanapin ang kalahok ayon sa pangalan" : "Find a participant by name" });
@@ -646,6 +646,7 @@ try {
         assert.equal(await participant.getAttribute("aria-invalid"), null);
         assert.equal(await page.locator("#ch-error").isHidden(), true);
         await continueImport.click();
+        await page.getByText(filipinoImport ? /Lahat laban sa lahat/ : /Round robin/).waitFor();
         const previewSummary = page.getByText("Saved bracket · Casey", { exact: true });
         assert.equal(await previewSummary.evaluate((summary) => summary === document.activeElement), true);
         await page.getByText(filipinoImport ? "Walang natapos na laban para sa manlalarong ito." : "No completed matches found for this player.", { exact: true }).waitFor();

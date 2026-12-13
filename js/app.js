@@ -2075,10 +2075,10 @@ function tournamentForm(existing) {
 }
 
 const CHALLONGE_FORMAT_LABEL = {
-  "single elimination": "Single elimination",
-  "double elimination": "Double elimination",
-  "round robin": "Round robin",
-  "swiss": "Swiss",
+  "single elimination": ["Single elimination", "challongeFormatSingleElimination"],
+  "double elimination": ["Double elimination", "challongeFormatDoubleElimination"],
+  "round robin": ["Round robin", "challongeFormatRoundRobin"],
+  "swiss": ["Swiss", "challongeFormatSwiss"],
 };
 
 // Pull a tournament + this player's matches in from Challonge. A direct
@@ -2290,12 +2290,15 @@ async function challongeImport() {
 
   const stepPreview = (normalized, pid, searchQuery, goBack) => {
     const plan = challonge.buildImportPlan(normalized, pid);
-    plan.tournament.format = CHALLONGE_FORMAT_LABEL[plan.tournament.format] || plan.tournament.format;
+    const format = Object.hasOwn(CHALLONGE_FORMAT_LABEL, plan.tournament.format)
+      ? CHALLONGE_FORMAT_LABEL[plan.tournament.format] : null;
+    if (format) plan.tournament.format = format[0];
+    const previewFormat = format ? tr(format[1]) : plan.tournament.format;
     const t = plan.tournament;
     const player = normalized.participants.find(({ id }) => String(id) === pid);
     box.innerHTML = `
       <p tabindex="-1" id="ch-preview-summary"><b>${esc(t.name)}</b> · ${esc(player.name)}</p>
-      <p class="muted">${fmtDate(t.date, box.lang)}${t.placement ? " · " + esc(ordinalMaybe(t.placement)) : ""} · ${t.wins}-${t.losses}${t.format ? " · " + esc(t.format) : ""}</p>
+      <p class="muted">${fmtDate(t.date, box.lang)}${t.placement ? " · " + esc(ordinalMaybe(t.placement)) : ""} · ${t.wins}-${t.losses}${previewFormat ? " · " + esc(previewFormat) : ""}</p>
       ${plan.matches.length ? `<p class="muted">${tr("challongePreviewCount", plan.matches.length)}</p>
       <ul class="ch-match-list">
         ${plan.matches.map((m) => `<li><span class="pill pill--${m.result === "W" ? "w" : "l"}">${tr(m.result === "W" ? "challongeMatchWon" : "challongeMatchLost")}</span> ${tr("challongeVersus")} ${esc(m.opponent)}${m.date ? ` <span class="muted">· ${fmtDate(m.date, box.lang)}</span>` : ""}${m.notes ? ` <span class="muted">(${esc(m.notes.replace("Challonge score: ", ""))})</span>` : ""}</li>`).join("")}
