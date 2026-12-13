@@ -2165,7 +2165,13 @@ async function challongeImport() {
           else showError(tr("challongeHttpError", res.status));
           return;
         }
-        const raw = await res.json();
+        let raw;
+        try {
+          raw = await res.json();
+        } catch {
+          if (button.isConnected) showError(tr("challongeInvalidResponse"));
+          return;
+        }
         if (button.isConnected) openPayload(raw);
       });
     });
