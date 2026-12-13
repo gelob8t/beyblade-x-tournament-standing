@@ -2314,31 +2314,37 @@ async function challongeImport() {
     let matchesSaved = false;
     const back = box.querySelector("#ch-back");
     back.addEventListener("click", () => stepPick(normalized, goBack, pid, searchQuery));
-    box.querySelector("#ch-import").addEventListener("click", (e) => runBtn(e.currentTarget, tr("challongeImporting"), async () => {
-      back.disabled = true;
-      error.hidden = true;
-      error.textContent = "";
-      try {
-        tournamentId ??= await store.create("tournaments", plan.tournament);
-        if (!matchesSaved && plan.matches.length) {
-          await store.createMany("matches", plan.matches.map((m) => ({ ...m, tournamentId })));
-          matchesSaved = true;
+    const importButton = box.querySelector("#ch-import");
+    importButton.addEventListener("click", async () => {
+      await runBtn(importButton, tr("challongeImporting"), async () => {
+        back.disabled = true;
+        error.hidden = true;
+        error.textContent = "";
+        try {
+          tournamentId ??= await store.create("tournaments", plan.tournament);
+          if (!matchesSaved && plan.matches.length) {
+            await store.createMany("matches", plan.matches.map((m) => ({ ...m, tournamentId })));
+            matchesSaved = true;
+          }
+          await refresh();
+          if (box.isConnected) {
+            modal.close();
+            render();
+          }
+          toast(tr("challongeImported", plan.matches.length).replace("{event}", () => plan.tournament.name));
+        } catch (err) {
+          if (!box.isConnected) throw err;
+          console.error(err);
+          showError(tr(tournamentId && !matchesSaved && plan.matches.length
+            ? "challongeMatchSaveFailed" : "challongeImportSaveFailed"));
+        } finally {
+          back.disabled = false;
         }
-        await refresh();
-        if (box.isConnected) {
-          modal.close();
-          render();
-        }
-        toast(tr("challongeImported", plan.matches.length).replace("{event}", () => plan.tournament.name));
-      } catch (err) {
-        if (!box.isConnected) throw err;
-        console.error(err);
-        showError(tr(tournamentId && !matchesSaved && plan.matches.length
-          ? "challongeMatchSaveFailed" : "challongeImportSaveFailed"));
-      } finally {
-        back.disabled = false;
+      });
+      if (importButton.isConnected && !error.hidden && tournamentId && !matchesSaved) {
+        importButton.textContent = tr("challongeRetryMatchSave");
       }
-    }));
+    });
   };
 
   stepLink();

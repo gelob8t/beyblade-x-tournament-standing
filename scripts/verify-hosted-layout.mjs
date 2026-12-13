@@ -705,6 +705,7 @@ try {
           await page.getByRole("alert").filter({ hasText: filipinoImport
             ? "Na-save ang torneo. Subukan muli rito para ma-save ang mga laban nito."
             : "The tournament was saved. Retry here to finish saving its matches." }).waitFor();
+          await page.getByRole("button", { name: filipinoImport ? "Subukang i-save muli ang mga laban" : "Retry saving matches" }).waitFor();
         }
         assert.equal(await page.evaluate(() => window.testImportCreates), 1);
         await page.evaluate(() => {
