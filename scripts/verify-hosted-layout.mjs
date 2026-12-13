@@ -657,7 +657,7 @@ try {
         assert.equal(await participant.evaluate((field) => field === document.activeElement), true);
         await importBack.click();
         savedTournament.tournament.matches = [
-          { id: 1, player1_id: 1, player2_id: 2, winner_id: 1, state: "complete", scores_csv: "3-1" },
+          { id: 1, player1_id: 1, player2_id: 2, winner_id: 1, state: "complete", scores_csv: "3-1", completed_at: "2026-05-08T13:00:00Z" },
           { id: 2, player1_id: 1, player2_id: 2, state: "open" },
         ];
         await savedChallonge.setInputFiles({ name: "bracket.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(savedTournament)) });
@@ -665,6 +665,8 @@ try {
         await continueImport.click();
         await page.getByText(filipinoImport ? "Mga laban na ii-import: 1" : "Matches to import: 1", { exact: true }).waitFor();
         await page.locator(".ch-match-list").getByText(filipinoImport ? "Panalo" : "Won", { exact: true }).waitFor();
+        const matchDate = await page.evaluate(() => new Date("2026-05-08T00:00:00").toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }));
+        await page.locator(".ch-match-list").getByText("· " + matchDate, { exact: true }).waitFor();
         await importBack.click();
         await importBack.click();
         assert.equal(await savedChallonge.inputValue(), "");
