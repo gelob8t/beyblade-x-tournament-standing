@@ -584,6 +584,19 @@ try {
           ? "Hindi mabasa ang tugon ng Challonge. Subukan muli o mag-import ng naka-save na JSON file."
           : "Challonge returned an unreadable response. Try again or import a saved JSON file.", { exact: true }).waitFor();
         await page.unroute(bracketApi);
+        let errorHiddenDuringRetry;
+        await page.route(bracketApi, async (route) => {
+          errorHiddenDuringRetry = await page.locator("#ch-error").isHidden();
+          await route.fulfill({
+            status: 404,
+            headers: { "access-control-allow-origin": "*" },
+            body: "",
+          });
+        });
+        await linkDraft.press("Enter");
+        await page.getByText(filipinoImport ? "Hindi makita ang torneo. Suriin ang link." : "Couldn't find that tournament — check the link.", { exact: true }).waitFor();
+        assert.equal(errorHiddenDuringRetry, true);
+        await page.unroute(bracketApi);
         await page.locator("#ch-key").fill("fixture-key");
         await page.getByRole("button", { name: filipinoImport ? "Mag-import ng naka-save na JSON" : "Import saved JSON" }).click();
         const savedChallonge = page.getByLabel(filipinoImport ? "Naka-save na .json file" : "Saved .json file");
