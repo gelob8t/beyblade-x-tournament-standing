@@ -2114,6 +2114,7 @@ async function challongeImport() {
 
   const stepLink = () => {
     box.innerHTML = `
+      <form id="ch-link-form">
       <p class="muted">${tr("challongeLinkHelp")}</p>
       <label class="field"><span>${tr("challongeLinkLabel")}</span><input id="ch-url" aria-describedby="ch-error" placeholder="https://challonge.com/abc123" autocomplete="off" /></label>
       <label class="field"><span>API key <span class="muted">— ${tr("challongeKeyHelp")}</span></span><input id="ch-key" type="password" placeholder="${tr("challongeOptional")}" autocomplete="off" /></label>
@@ -2121,8 +2122,9 @@ async function challongeImport() {
       <div class="form-actions">
         <button type="button" class="btn btn-ghost" data-cancel>${tr("challongeCancel")}</button>
         <button type="button" class="btn btn-ghost" id="ch-upload">${tr("challongeUploadSaved")}</button>
-        <button type="button" class="btn btn-primary" id="ch-fetch">${tr("challongeFetch")}</button>
-      </div>`;
+        <button type="submit" class="btn btn-primary" id="ch-fetch">${tr("challongeFetch")}</button>
+      </div>
+      </form>`;
     const linkInput = box.querySelector("#ch-url");
     linkInput.value = tournamentLink;
     const error = box.querySelector("#ch-error");
@@ -2135,34 +2137,38 @@ async function challongeImport() {
     });
     box.querySelector("[data-cancel]").addEventListener("click", modal.close);
     box.querySelector("#ch-upload").addEventListener("click", () => stepFile());
-    box.querySelector("#ch-fetch").addEventListener("click", (e) => runBtn(e.currentTarget, tr("challongeFetching"), async () => {
-      const button = box.querySelector("#ch-fetch");
-      const id = challonge.parseChallongeInput(linkInput.value);
-      if (!id) {
-        showError(tr("challongeInputRequired"));
-        linkInput.setAttribute("aria-invalid", "true");
-        linkInput.focus();
-        return;
-      }
-      const key = box.querySelector("#ch-key").value.trim();
-      const url = challonge.apiUrl(id, key);
-      let res;
-      try {
-        res = await fetch(url, { mode: "cors" });
-      } catch {
-        if (button.isConnected) stepFile(url);
-        return;
-      }
-      if (!button.isConnected) return;
-      if (!res.ok) {
-        if (res.status === 401) showError(tr("challongePrivateTournament"));
-        else if (res.status === 404) showError(tr("challongeNotFound"));
-        else showError(tr("challongeHttpError", res.status));
-        return;
-      }
-      const raw = await res.json();
-      if (button.isConnected) openPayload(raw);
-    }));
+    const button = box.querySelector("#ch-fetch");
+    box.querySelector("#ch-link-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      if (button.disabled) return;
+      runBtn(button, tr("challongeFetching"), async () => {
+        const id = challonge.parseChallongeInput(linkInput.value);
+        if (!id) {
+          showError(tr("challongeInputRequired"));
+          linkInput.setAttribute("aria-invalid", "true");
+          linkInput.focus();
+          return;
+        }
+        const key = box.querySelector("#ch-key").value.trim();
+        const url = challonge.apiUrl(id, key);
+        let res;
+        try {
+          res = await fetch(url, { mode: "cors" });
+        } catch {
+          if (button.isConnected) stepFile(url);
+          return;
+        }
+        if (!button.isConnected) return;
+        if (!res.ok) {
+          if (res.status === 401) showError(tr("challongePrivateTournament"));
+          else if (res.status === 404) showError(tr("challongeNotFound"));
+          else showError(tr("challongeHttpError", res.status));
+          return;
+        }
+        const raw = await res.json();
+        if (button.isConnected) openPayload(raw);
+      });
+    });
   };
 
   const stepFile = (url) => {
