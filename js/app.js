@@ -2333,7 +2333,8 @@ async function challongeImport() {
       } catch (err) {
         if (!box.isConnected) throw err;
         console.error(err);
-        showError(tr("challongeImportSaveFailed"));
+        showError(tr(tournamentId && !matchesSaved && plan.matches.length
+          ? "challongeMatchSaveFailed" : "challongeImportSaveFailed"));
       } finally {
         back.disabled = false;
       }
