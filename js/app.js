@@ -670,7 +670,7 @@ function showAuth(mode) {
   if (tab && !tab.classList.contains("is-active")) tab.click();
   $("#landing").hidden = true;
   $("#auth-view").hidden = false;
-  setTimeout(() => $("#auth-email").focus(), 50);
+  $("#auth-email").focus();
 }
 
 let landingMetaDone = false;
