@@ -2316,8 +2316,8 @@ async function challongeImport() {
     back.addEventListener("click", () => stepPick(normalized, goBack, pid, searchQuery));
     const importButton = box.querySelector("#ch-import");
     importButton.addEventListener("click", async () => {
-      const progress = tournamentId && !matchesSaved && plan.matches.length
-        ? "challongeSavingMatches" : "challongeImporting";
+      const progress = matchesSaved ? "challongeRefreshingImport"
+        : tournamentId ? "challongeSavingMatches" : "challongeImporting";
       await runBtn(importButton, tr(progress), async () => {
         back.disabled = true;
         error.hidden = true;
@@ -2326,8 +2326,8 @@ async function challongeImport() {
           tournamentId ??= await store.create("tournaments", plan.tournament);
           if (!matchesSaved && plan.matches.length) {
             await store.createMany("matches", plan.matches.map((m) => ({ ...m, tournamentId })));
-            matchesSaved = true;
           }
+          matchesSaved = true;
           await refresh();
           if (box.isConnected) {
             modal.close();
@@ -2337,14 +2337,16 @@ async function challongeImport() {
         } catch (err) {
           if (!box.isConnected) throw err;
           console.error(err);
-          showError(tr(tournamentId && !matchesSaved && plan.matches.length
-            ? "challongeMatchSaveFailed" : "challongeImportSaveFailed"));
+          const message = matchesSaved ? "challongeImportRefreshFailed"
+            : tournamentId ? "challongeMatchSaveFailed" : "challongeImportSaveFailed";
+          showError(tr(message));
         } finally {
           back.disabled = false;
         }
       });
       if (importButton.isConnected && !error.hidden) {
-        if (tournamentId && !matchesSaved) importButton.textContent = tr("challongeRetryMatchSave");
+        if (matchesSaved) importButton.textContent = tr("challongeRetryImportRefresh");
+        else if (tournamentId) importButton.textContent = tr("challongeRetryMatchSave");
         error.focus();
       }
     });

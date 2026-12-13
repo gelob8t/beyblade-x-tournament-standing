@@ -263,7 +263,9 @@ const firebase = `
     return (records ? [].concat(records) : []).slice(offset, offset + 20)
       .map((record, index) => ({ recordIndex: offset + index, data: () => record }));
   }
-  export const getDocs = async (source) => source?.publicEvents
+  export const getDocs = async (source) => window.testImportRefreshFailure
+    ? Promise.reject(new Error("Test refresh failed"))
+    : source?.publicEvents
     ? window.testPublicEventsUnavailable ? Promise.reject(new Error("Events unavailable"))
     : { metadata: { fromCache: Boolean(window.testPublicEventsCached) }, docs: publicEvent && (!source.fromDate || publicEvent.date >= source.fromDate)
         && (!source.throughDate || publicEvent.date <= source.throughDate) ? [{ id: checkInCode, data: () => publicEvent }] : [] }
@@ -712,10 +714,23 @@ try {
             : "The tournament was saved. Retry here to finish saving its matches." }).waitFor();
           await page.getByRole("button", { name: filipinoImport ? "Subukang i-save muli ang mga laban" : "Retry saving matches" }).waitFor();
         }
+        await page.evaluate(() => {
+          window.testBatchCommit = () => { window.testImportBatches++; };
+          window.testImportRefreshFailure = true;
+        });
+        await page.locator("#ch-import").click();
+        const refreshImport = page.getByRole("button", {
+          name: filipinoImport ? "I-refresh ang listahan ng mga torneo" : "Refresh tournament list",
+        });
+        await refreshImport.waitFor();
+        await refreshImport.click();
+        await refreshImport.waitFor();
+        assert.equal(await page.evaluate(() => window.testImportBatches), 3);
         assert.equal(await page.evaluate(() => window.testImportCreates), 1);
         await page.evaluate(() => {
           delete window.testAddDoc;
           delete window.testBatchCommit;
+          delete window.testImportRefreshFailure;
         });
         await importBack.click();
         await importBack.click();
