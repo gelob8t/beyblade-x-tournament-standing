@@ -597,7 +597,7 @@ try {
         await page.getByText(filipinoImport ? "Hindi makita ang torneo. Suriin ang link." : "Couldn't find that tournament — check the link.", { exact: true }).waitFor();
         assert.equal(errorHiddenDuringRetry, true);
         await page.unroute(bracketApi);
-        await page.locator("#ch-key").fill("fixture-key");
+        await page.getByLabel(filipinoImport ? "Key ng API" : "API key", { exact: true }).fill("fixture-key");
         await page.getByRole("button", { name: filipinoImport ? "Mag-import ng naka-save na JSON" : "Import saved JSON" }).click();
         const savedChallonge = page.getByLabel(filipinoImport ? "Naka-save na .json file" : "Saved .json file");
         await savedChallonge.setInputFiles({ name: "broken.json", mimeType: "application/json", buffer: Buffer.from("{") });
