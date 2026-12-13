@@ -2176,6 +2176,7 @@ async function challongeImport() {
         if (!res.ok) {
           if (res.status === 401) showFieldError(keyInput, tr("challongePrivateTournament"));
           else if (res.status === 404) showFieldError(linkInput, tr("challongeNotFound"));
+          else if (res.status === 429) showError(tr("challongeRateLimited"));
           else showError(tr("challongeHttpError", res.status));
           return;
         }

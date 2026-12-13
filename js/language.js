@@ -618,6 +618,7 @@ const labels = {
   challongeInputRequired: ["Paste a Challonge tournament link or slug.", "I-paste ang link o slug ng torneo sa Challonge."],
   challongePrivateTournament: ["That tournament is private — paste your Challonge API key above and try again.", "Pribado ang torneo. Ilagay ang API key ng Challonge at subukan muli."],
   challongeNotFound: ["Couldn't find that tournament — check the link.", "Hindi makita ang torneo. Suriin ang link."],
+  challongeRateLimited: ["Challonge is limiting requests. Try again later or import a saved JSON file.", "Nililimitahan ng Challonge ang mga request. Subukan muli mamaya o mag-import ng naka-save na JSON file."],
   challongeHttpError: ["Challonge returned an error ({value}).", "Nagbalik ng error ang Challonge ({value})."],
   challongeFileFallback: ["Browsers block this site from reading Challonge's data directly. Instead:", "Hinaharang ng browser ang direktang pagbasa ng data mula sa Challonge. Sundin ang mga hakbang na ito."],
   challongeOpenData: ["Open your tournament data", "Buksan ang data ng torneo"],
