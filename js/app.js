@@ -2118,7 +2118,7 @@ async function challongeImport() {
       <p class="muted">${tr("challongeLinkHelp")}</p>
       <label class="field"><span>${tr("challongeLinkLabel")}</span><input id="ch-url" aria-describedby="ch-error" placeholder="https://challonge.com/abc123" autocomplete="off" /></label>
       <label class="field"><span>API key <span class="muted">— ${tr("challongeKeyHelp")}</span></span><input id="ch-key" type="password" placeholder="${tr("challongeOptional")}" autocomplete="off" /></label>
-      <p id="ch-error" class="form-error" hidden></p>
+      <p id="ch-error" class="form-error" role="alert" hidden></p>
       <div class="form-actions">
         <button type="button" class="btn btn-ghost" data-cancel>${tr("challongeCancel")}</button>
         <button type="button" class="btn btn-ghost" id="ch-upload">${tr("challongeUploadSaved")}</button>
@@ -2141,6 +2141,8 @@ async function challongeImport() {
     box.querySelector("#ch-link-form").addEventListener("submit", (e) => {
       e.preventDefault();
       if (button.disabled) return;
+      error.hidden = true;
+      error.textContent = "";
       runBtn(button, tr("challongeFetching"), async () => {
         const id = challonge.parseChallongeInput(linkInput.value);
         if (!id) {
