@@ -2117,7 +2117,7 @@ async function challongeImport() {
       <form id="ch-link-form">
       <p class="muted">${tr("challongeLinkHelp")}</p>
       <label class="field"><span>${tr("challongeLinkLabel")}</span><input id="ch-url" aria-describedby="ch-error" placeholder="https://challonge.com/abc123" autocomplete="off" /></label>
-      <label class="field"><span>API key <span class="muted">— ${tr("challongeKeyHelp")}</span></span><input id="ch-key" type="password" placeholder="${tr("challongeOptional")}" autocomplete="off" /></label>
+      <label class="field"><span><span id="ch-key-label">${tr("challongeKeyLabel")}</span> <span class="muted" id="ch-key-help">— ${tr("challongeKeyHelp")}</span></span><input id="ch-key" aria-labelledby="ch-key-label" aria-describedby="ch-key-help" type="password" placeholder="${tr("challongeOptional")}" autocomplete="off" /></label>
       <p id="ch-error" class="form-error" role="alert" hidden></p>
       <div class="form-actions">
         <button type="button" class="btn btn-ghost" data-cancel>${tr("challongeCancel")}</button>

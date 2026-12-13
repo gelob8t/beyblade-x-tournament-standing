@@ -609,6 +609,7 @@ const labels = {
   challongeImportTitle: ["Import from Challonge", "Mag-import mula sa Challonge"],
   challongeLinkHelp: ["Paste your Challonge tournament link (or just its slug, e.g. abc123).", "I-paste ang link ng torneo sa Challonge o ang slug nito, gaya ng abc123."],
   challongeLinkLabel: ["Challonge link", "Link ng Challonge"],
+  challongeKeyLabel: ["API key", "Key ng API"],
   challongeKeyHelp: ["only needed for a private tournament", "kailangan lang para sa pribadong torneo"],
   challongeOptional: ["optional", "opsyonal"],
   challongeCancel: ["Cancel", "Kanselahin"],
