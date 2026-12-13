@@ -683,7 +683,9 @@ try {
         await page.locator("#ch-import").click();
         assert.equal(await importBack.isDisabled(), true);
         await page.evaluate(() => window.rejectTestImport());
-        await page.getByText("Test import failed", { exact: true }).waitFor();
+        await page.getByRole("alert").filter({ hasText: filipinoImport
+          ? "Hindi natapos ang pag-import. Tingnan ang iyong mga naka-save na torneo bago subukang muli."
+          : "Could not finish the import. Check your saved tournaments before trying again." }).waitFor();
         assert.equal(await importBack.isDisabled(), false);
         await importBack.click();
         await importBack.click();

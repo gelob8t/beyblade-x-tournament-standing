@@ -2303,16 +2303,19 @@ async function challongeImport() {
       <ul class="ch-match-list">
         ${plan.matches.map((m) => `<li><span class="pill pill--${m.result === "W" ? "w" : "l"}">${tr(m.result === "W" ? "challongeMatchWon" : "challongeMatchLost")}</span> ${tr("challongeVersus")} ${esc(m.opponent)}${m.date ? ` <span class="muted">· ${fmtDate(m.date, box.lang)}</span>` : ""}${m.notes ? ` <span class="muted">(${esc(m.notes.replace("Challonge score: ", ""))})</span>` : ""}</li>`).join("")}
       </ul>` : `<p class="muted">${tr("challongeNoMatches")}</p>`}
-      <p id="ch-error" class="form-error" hidden></p>
+      <p id="ch-error" class="form-error" role="alert" hidden></p>
       <div class="form-actions">
         <button type="button" class="btn btn-ghost" id="ch-back">${tr("challongeBack")}</button>
         <button type="button" class="btn btn-primary" id="ch-import">${tr(plan.matches.length ? "challongeImport" : "challongeImportTournamentOnly")}</button>
       </div>`;
     box.querySelector("#ch-preview-summary").focus();
+    const error = box.querySelector("#ch-error");
     const back = box.querySelector("#ch-back");
     back.addEventListener("click", () => stepPick(normalized, goBack, pid, searchQuery));
     box.querySelector("#ch-import").addEventListener("click", (e) => runBtn(e.currentTarget, tr("challongeImporting"), async () => {
       back.disabled = true;
+      error.hidden = true;
+      error.textContent = "";
       try {
         const tId = await store.create("tournaments", plan.tournament);
         if (plan.matches.length) {
@@ -2324,6 +2327,10 @@ async function challongeImport() {
           render();
         }
         toast(tr("challongeImported", plan.matches.length).replace("{event}", () => plan.tournament.name));
+      } catch (err) {
+        if (!box.isConnected) throw err;
+        console.error(err);
+        showError(tr("challongeSaveFailed"));
       } finally {
         back.disabled = false;
       }
