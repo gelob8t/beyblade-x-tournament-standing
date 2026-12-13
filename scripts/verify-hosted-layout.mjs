@@ -690,6 +690,7 @@ try {
           ? "Hindi natapos ang pag-import. Tingnan ang iyong mga naka-save na torneo bago subukang muli."
           : "Could not finish the import. Check your saved tournaments before trying again." }).waitFor();
         assert.equal(await importBack.isDisabled(), false);
+        assert.equal(await page.locator("#ch-error").evaluate((error) => error === document.activeElement), true);
         await page.evaluate(() => {
           window.testImportCreates = 0;
           window.testImportBatches = 0;

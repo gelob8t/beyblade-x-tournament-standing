@@ -2303,7 +2303,7 @@ async function challongeImport() {
       <ul class="ch-match-list">
         ${plan.matches.map((m) => `<li><span class="pill pill--${m.result === "W" ? "w" : "l"}">${tr(m.result === "W" ? "challongeMatchWon" : "challongeMatchLost")}</span> ${tr("challongeVersus")} ${esc(m.opponent)}${m.date ? ` <span class="muted">· ${fmtDate(m.date, box.lang)}</span>` : ""}${m.notes ? ` <span class="muted">(${esc(m.notes.replace("Challonge score: ", ""))})</span>` : ""}</li>`).join("")}
       </ul>` : `<p class="muted">${tr("challongeNoMatches")}</p>`}
-      <p id="ch-error" class="form-error" role="alert" hidden></p>
+      <p id="ch-error" class="form-error" role="alert" tabindex="-1" hidden></p>
       <div class="form-actions">
         <button type="button" class="btn btn-ghost" id="ch-back">${tr("challongeBack")}</button>
         <button type="button" class="btn btn-primary" id="ch-import">${tr(plan.matches.length ? "challongeImport" : "challongeImportTournamentOnly")}</button>
@@ -2343,8 +2343,9 @@ async function challongeImport() {
           back.disabled = false;
         }
       });
-      if (importButton.isConnected && !error.hidden && tournamentId && !matchesSaved) {
-        importButton.textContent = tr("challongeRetryMatchSave");
+      if (importButton.isConnected && !error.hidden) {
+        if (tournamentId && !matchesSaved) importButton.textContent = tr("challongeRetryMatchSave");
+        error.focus();
       }
     });
   };
