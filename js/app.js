@@ -48,11 +48,11 @@ function esc(s) {
   }[c]));
 }
 
-function fmtDate(s) {
+function fmtDate(s, locale) {
   if (!s) return "—";
   const d = new Date(s + (s.length === 10 ? "T00:00:00" : ""));
   if (isNaN(d)) return esc(s);
-  return d.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+  return d.toLocaleDateString(locale, { year: "numeric", month: "short", day: "numeric" });
 }
 
 function toast(msg, kind = "ok") {
@@ -2235,7 +2235,7 @@ async function challongeImport() {
   const stepPick = (normalized, goBack, selectedPlayer = "", searchQuery = "") => {
     const sorted = [...normalized.participants].sort((a, b) => a.name.localeCompare(b.name));
     box.innerHTML = `
-      <p><b>${esc(normalized.name)}</b>${normalized.completedAt ? ` <span class="muted">· ${fmtDate(String(normalized.completedAt).slice(0, 10))}</span>` : ""}</p>
+      <p><b>${esc(normalized.name)}</b>${normalized.completedAt ? ` <span class="muted">· ${fmtDate(String(normalized.completedAt).slice(0, 10), box.lang)}</span>` : ""}</p>
       <label class="field"><span>${tr("challongeFindPlayer")}</span><input type="search" id="ch-player-search"></label>
       <p class="muted" data-player-search-empty role="status" hidden>${tr("challongeNoMatchingPlayers")}</p>
       <label class="field"><span>${tr("challongePickPlayer")}</span>
@@ -2295,10 +2295,10 @@ async function challongeImport() {
     const player = normalized.participants.find(({ id }) => String(id) === pid);
     box.innerHTML = `
       <p tabindex="-1" id="ch-preview-summary"><b>${esc(t.name)}</b> · ${esc(player.name)}</p>
-      <p class="muted">${fmtDate(t.date)}${t.placement ? " · " + esc(ordinalMaybe(t.placement)) : ""} · ${t.wins}-${t.losses}${t.format ? " · " + esc(t.format) : ""}</p>
+      <p class="muted">${fmtDate(t.date, box.lang)}${t.placement ? " · " + esc(ordinalMaybe(t.placement)) : ""} · ${t.wins}-${t.losses}${t.format ? " · " + esc(t.format) : ""}</p>
       ${plan.matches.length ? `<p class="muted">${tr("challongePreviewCount", plan.matches.length)}</p>
       <ul class="ch-match-list">
-        ${plan.matches.map((m) => `<li><span class="pill pill--${m.result === "W" ? "w" : "l"}">${tr(m.result === "W" ? "challongeMatchWon" : "challongeMatchLost")}</span> ${tr("challongeVersus")} ${esc(m.opponent)}${m.date ? ` <span class="muted">· ${fmtDate(m.date)}</span>` : ""}${m.notes ? ` <span class="muted">(${esc(m.notes.replace("Challonge score: ", ""))})</span>` : ""}</li>`).join("")}
+        ${plan.matches.map((m) => `<li><span class="pill pill--${m.result === "W" ? "w" : "l"}">${tr(m.result === "W" ? "challongeMatchWon" : "challongeMatchLost")}</span> ${tr("challongeVersus")} ${esc(m.opponent)}${m.date ? ` <span class="muted">· ${fmtDate(m.date, box.lang)}</span>` : ""}${m.notes ? ` <span class="muted">(${esc(m.notes.replace("Challonge score: ", ""))})</span>` : ""}</li>`).join("")}
       </ul>` : `<p class="muted">${tr("challongeNoMatches")}</p>`}
       <p id="ch-error" class="form-error" hidden></p>
       <div class="form-actions">
