@@ -2310,6 +2310,8 @@ async function challongeImport() {
       </div>`;
     box.querySelector("#ch-preview-summary").focus();
     const error = box.querySelector("#ch-error");
+    let tournamentId;
+    let matchesSaved = false;
     const back = box.querySelector("#ch-back");
     back.addEventListener("click", () => stepPick(normalized, goBack, pid, searchQuery));
     box.querySelector("#ch-import").addEventListener("click", (e) => runBtn(e.currentTarget, tr("challongeImporting"), async () => {
@@ -2317,9 +2319,10 @@ async function challongeImport() {
       error.hidden = true;
       error.textContent = "";
       try {
-        const tId = await store.create("tournaments", plan.tournament);
-        if (plan.matches.length) {
-          await store.createMany("matches", plan.matches.map((m) => ({ ...m, tournamentId: tId })));
+        tournamentId ??= await store.create("tournaments", plan.tournament);
+        if (!matchesSaved && plan.matches.length) {
+          await store.createMany("matches", plan.matches.map((m) => ({ ...m, tournamentId })));
+          matchesSaved = true;
         }
         await refresh();
         if (box.isConnected) {
