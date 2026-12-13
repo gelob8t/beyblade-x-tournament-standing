@@ -2316,7 +2316,9 @@ async function challongeImport() {
     back.addEventListener("click", () => stepPick(normalized, goBack, pid, searchQuery));
     const importButton = box.querySelector("#ch-import");
     importButton.addEventListener("click", async () => {
-      await runBtn(importButton, tr("challongeImporting"), async () => {
+      const progress = tournamentId && !matchesSaved && plan.matches.length
+        ? "challongeSavingMatches" : "challongeImporting";
+      await runBtn(importButton, tr(progress), async () => {
         back.disabled = true;
         error.hidden = true;
         error.textContent = "";
