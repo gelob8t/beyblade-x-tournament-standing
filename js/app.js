@@ -2117,7 +2117,7 @@ async function challongeImport() {
       <form id="ch-link-form">
       <p class="muted">${tr("challongeLinkHelp")}</p>
       <label class="field"><span>${tr("challongeLinkLabel")}</span><input id="ch-url" aria-describedby="ch-error" placeholder="https://challonge.com/abc123" autocomplete="off" /></label>
-      <label class="field"><span><span id="ch-key-label">${tr("challongeKeyLabel")}</span> <span class="muted" id="ch-key-help">— ${tr("challongeKeyHelp")}</span></span><input id="ch-key" aria-labelledby="ch-key-label" aria-describedby="ch-key-help" type="password" placeholder="${tr("challongeOptional")}" autocomplete="off" /></label>
+      <label class="field"><span><span id="ch-key-label">${tr("challongeKeyLabel")}</span> <span class="muted" id="ch-key-help">— ${tr("challongeKeyHelp")}</span></span><input id="ch-key" aria-labelledby="ch-key-label" aria-describedby="ch-key-help ch-error" type="password" placeholder="${tr("challongeOptional")}" autocomplete="off" /></label>
       <p id="ch-error" class="form-error" role="alert" hidden></p>
       <div class="form-actions">
         <button type="button" class="btn btn-ghost" data-cancel>${tr("challongeCancel")}</button>
@@ -2128,11 +2128,18 @@ async function challongeImport() {
     const linkInput = box.querySelector("#ch-url");
     linkInput.value = tournamentLink;
     const error = box.querySelector("#ch-error");
-    const showLinkError = (message) => {
+    const keyInput = box.querySelector("#ch-key");
+    const showFieldError = (field, message) => {
       showError(message);
-      linkInput.setAttribute("aria-invalid", "true");
-      linkInput.focus();
+      field.setAttribute("aria-invalid", "true");
+      field.focus();
     };
+    keyInput.addEventListener("input", () => {
+      if (!keyInput.hasAttribute("aria-invalid")) return;
+      keyInput.removeAttribute("aria-invalid");
+      error.hidden = true;
+      error.textContent = "";
+    });
     linkInput.addEventListener("input", () => {
       tournamentLink = linkInput.value;
       if (!linkInput.hasAttribute("aria-invalid")) return;
@@ -2148,13 +2155,15 @@ async function challongeImport() {
       if (button.disabled) return;
       error.hidden = true;
       error.textContent = "";
+      keyInput.removeAttribute("aria-invalid");
+      linkInput.removeAttribute("aria-invalid");
       runBtn(button, tr("challongeFetching"), async () => {
         const id = challonge.parseChallongeInput(linkInput.value);
         if (!id) {
-          showLinkError(tr("challongeInputRequired"));
+          showFieldError(linkInput, tr("challongeInputRequired"));
           return;
         }
-        const key = box.querySelector("#ch-key").value.trim();
+        const key = keyInput.value.trim();
         const url = challonge.apiUrl(id, key);
         let res;
         try {
@@ -2165,8 +2174,8 @@ async function challongeImport() {
         }
         if (!button.isConnected) return;
         if (!res.ok) {
-          if (res.status === 401) showError(tr("challongePrivateTournament"));
-          else if (res.status === 404) showLinkError(tr("challongeNotFound"));
+          if (res.status === 401) showFieldError(keyInput, tr("challongePrivateTournament"));
+          else if (res.status === 404) showFieldError(linkInput, tr("challongeNotFound"));
           else showError(tr("challongeHttpError", res.status));
           return;
         }
