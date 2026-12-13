@@ -468,7 +468,7 @@ const firebase = `
     return () => {};
   }
   export const onAuthStateChanged = (_, callback) => queueMicrotask(() => callback(null));
-  export const addDoc = () => {};
+  export const addDoc = (...args) => window.testAddDoc?.(...args);
   export const arrayUnion = () => {};
   export const arrayRemove = () => {};
   export const createUserWithEmailAndPassword = () => {};
@@ -672,6 +672,19 @@ try {
         await page.getByText(filipinoImport ? /1 panalo, 0 talo/ : /1 won, 0 lost/).waitFor();
         const matchDate = await page.evaluate((locale) => new Date("2026-05-08T00:00:00").toLocaleDateString(locale, { year: "numeric", month: "short", day: "numeric" }), filipinoImport ? "fil" : "en");
         await page.locator(".ch-match-list").getByText("· " + matchDate, { exact: true }).waitFor();
+        await page.evaluate(() => {
+          window.testAddDoc = () => new Promise((_, reject) => {
+            window.rejectTestImport = () => {
+              delete window.testAddDoc;
+              reject(new Error("Test import failed"));
+            };
+          });
+        });
+        await page.locator("#ch-import").click();
+        assert.equal(await importBack.isDisabled(), true);
+        await page.evaluate(() => window.rejectTestImport());
+        await page.getByText("Test import failed", { exact: true }).waitFor();
+        assert.equal(await importBack.isDisabled(), false);
         await importBack.click();
         await importBack.click();
         assert.equal(await savedChallonge.inputValue(), "");

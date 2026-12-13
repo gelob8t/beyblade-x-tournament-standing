@@ -2309,16 +2309,24 @@ async function challongeImport() {
         <button type="button" class="btn btn-primary" id="ch-import">${tr(plan.matches.length ? "challongeImport" : "challongeImportTournamentOnly")}</button>
       </div>`;
     box.querySelector("#ch-preview-summary").focus();
-    box.querySelector("#ch-back").addEventListener("click", () => stepPick(normalized, goBack, pid, searchQuery));
+    const back = box.querySelector("#ch-back");
+    back.addEventListener("click", () => stepPick(normalized, goBack, pid, searchQuery));
     box.querySelector("#ch-import").addEventListener("click", (e) => runBtn(e.currentTarget, tr("challongeImporting"), async () => {
-      const tId = await store.create("tournaments", plan.tournament);
-      if (plan.matches.length) {
-        await store.createMany("matches", plan.matches.map((m) => ({ ...m, tournamentId: tId })));
+      back.disabled = true;
+      try {
+        const tId = await store.create("tournaments", plan.tournament);
+        if (plan.matches.length) {
+          await store.createMany("matches", plan.matches.map((m) => ({ ...m, tournamentId: tId })));
+        }
+        await refresh();
+        if (box.isConnected) {
+          modal.close();
+          render();
+        }
+        toast(tr("challongeImported", plan.matches.length).replace("{event}", () => plan.tournament.name));
+      } finally {
+        back.disabled = false;
       }
-      await refresh();
-      modal.close();
-      render();
-      toast(tr("challongeImported", plan.matches.length).replace("{event}", () => plan.tournament.name));
     }));
   };
 
