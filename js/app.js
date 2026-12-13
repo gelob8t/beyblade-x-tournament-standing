@@ -2330,7 +2330,7 @@ async function challongeImport() {
       } catch (err) {
         if (!box.isConnected) throw err;
         console.error(err);
-        showError(tr("challongeSaveFailed"));
+        showError(tr("challongeImportSaveFailed"));
       } finally {
         back.disabled = false;
       }
