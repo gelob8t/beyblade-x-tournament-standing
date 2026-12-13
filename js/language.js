@@ -647,6 +647,7 @@ const labels = {
   challongeImportTournamentOnly: ["Import tournament only", "I-import ang torneo lamang"],
   challongeImport: ["Import", "Mag-import"],
   challongeImporting: ["Importing…", "Ini-import…"],
+  challongeRetryMatchSave: ["Retry saving matches", "Subukang i-save muli ang mga laban"],
   challongeMatchSaveFailed: ["The tournament was saved. Retry here to finish saving its matches.", "Na-save ang torneo. Subukan muli rito para ma-save ang mga laban nito."],
   challongeImportSaveFailed: ["Could not finish the import. Check your saved tournaments before trying again.", "Hindi natapos ang pag-import. Tingnan ang iyong mga naka-save na torneo bago subukang muli."],
   challongeImported: ["Imported “{event}”. Matches added: {value}.", "Na-import ang “{event}”. Mga laban na naidagdag: {value}."],
