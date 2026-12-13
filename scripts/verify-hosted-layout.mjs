@@ -478,6 +478,7 @@ const firebase = `
   export const arrayRemove = () => {};
   export const createUserWithEmailAndPassword = () => {};
   export const signInWithEmailAndPassword = async () => {
+    await window.testSignInPause;
     throw Object.assign(new Error("Invalid credentials"), { code: "auth/invalid-credential" });
   };
   export const signOut = () => {};
@@ -537,9 +538,15 @@ try {
         assert.equal(await passwordInput.inputValue(), "example-password");
         await signIn.getByRole("button", { name: "Ipakita ang password" }).press("Enter");
 
+        await page.evaluate(() => {
+          window.testSignInPause = new Promise((resolve) => { window.finishTestSignIn = resolve; });
+        });
         await signIn.locator("#auth-submit").click();
+        assert.equal(await signIn.locator('[data-mode="signup"]').isDisabled(), true);
+        await page.evaluate(() => window.finishTestSignIn());
         const signInError = signIn.getByText("Mali ang email o password.", { exact: true });
         await signInError.waitFor();
+        assert.equal(await signIn.locator('[data-mode="signup"]').isEnabled(), true);
         assert.equal(await passwordInput.getAttribute("type"), "password");
         assert.equal(await signInError.getAttribute("lang"), "fil");
         await signIn.getByRole("button", { name: "Nakalimutan ang password?" }).click();
