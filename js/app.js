@@ -2128,6 +2128,11 @@ async function challongeImport() {
     const linkInput = box.querySelector("#ch-url");
     linkInput.value = tournamentLink;
     const error = box.querySelector("#ch-error");
+    const showLinkError = (message) => {
+      showError(message);
+      linkInput.setAttribute("aria-invalid", "true");
+      linkInput.focus();
+    };
     linkInput.addEventListener("input", () => {
       tournamentLink = linkInput.value;
       if (!linkInput.hasAttribute("aria-invalid")) return;
@@ -2146,9 +2151,7 @@ async function challongeImport() {
       runBtn(button, tr("challongeFetching"), async () => {
         const id = challonge.parseChallongeInput(linkInput.value);
         if (!id) {
-          showError(tr("challongeInputRequired"));
-          linkInput.setAttribute("aria-invalid", "true");
-          linkInput.focus();
+          showLinkError(tr("challongeInputRequired"));
           return;
         }
         const key = box.querySelector("#ch-key").value.trim();
@@ -2163,7 +2166,7 @@ async function challongeImport() {
         if (!button.isConnected) return;
         if (!res.ok) {
           if (res.status === 401) showError(tr("challongePrivateTournament"));
-          else if (res.status === 404) showError(tr("challongeNotFound"));
+          else if (res.status === 404) showLinkError(tr("challongeNotFound"));
           else showError(tr("challongeHttpError", res.status));
           return;
         }

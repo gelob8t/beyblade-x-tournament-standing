@@ -596,6 +596,8 @@ try {
         await linkDraft.press("Enter");
         await page.getByText(filipinoImport ? "Hindi makita ang torneo. Suriin ang link." : "Couldn't find that tournament — check the link.", { exact: true }).waitFor();
         assert.equal(errorHiddenDuringRetry, true);
+        assert.equal(await linkDraft.getAttribute("aria-invalid"), "true");
+        assert.equal(await linkDraft.evaluate((field) => field === document.activeElement), true);
         await page.unroute(bracketApi);
         await page.getByLabel(filipinoImport ? "Key ng API" : "API key", { exact: true }).fill("fixture-key");
         await page.getByRole("button", { name: filipinoImport ? "Mag-import ng naka-save na JSON" : "Import saved JSON" }).click();
