@@ -669,6 +669,7 @@ try {
         await page.getByText(filipinoImport ? "Mga laban na ii-import: 1" : "Matches to import: 1", { exact: true }).waitFor();
         await page.locator(".ch-match-list").getByText(filipinoImport ? "Panalo" : "Won", { exact: true }).waitFor();
         await page.getByText(filipinoImport ? /Puwesto 1/ : /Place 1/).waitFor();
+        await page.getByText(filipinoImport ? /1 panalo, 0 talo/ : /1 won, 0 lost/).waitFor();
         const matchDate = await page.evaluate((locale) => new Date("2026-05-08T00:00:00").toLocaleDateString(locale, { year: "numeric", month: "short", day: "numeric" }), filipinoImport ? "fil" : "en");
         await page.locator(".ch-match-list").getByText("· " + matchDate, { exact: true }).waitFor();
         await importBack.click();
