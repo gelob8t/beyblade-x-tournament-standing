@@ -390,7 +390,10 @@ const firebase = `
       if (ref.staff) staff.delete(ref.staff);
       if (ref.staffInboxFor) staffInbox.delete(ref.staffInboxFor);
     },
-    async commit() { staffListener?.(); },
+    async commit() {
+      if (window.testBatchCommit) await window.testBatchCommit();
+      staffListener?.();
+    },
   });
   export function onSnapshot(source, callback, venueCallback, onError) {
     if (source?.chatSettings) {
@@ -687,6 +690,25 @@ try {
           ? "Hindi natapos ang pag-import. Tingnan ang iyong mga naka-save na torneo bago subukang muli."
           : "Could not finish the import. Check your saved tournaments before trying again." }).waitFor();
         assert.equal(await importBack.isDisabled(), false);
+        await page.evaluate(() => {
+          window.testImportCreates = 0;
+          window.testImportBatches = 0;
+          window.testAddDoc = () => ({ id: String(++window.testImportCreates) });
+          window.testBatchCommit = () => {
+            window.testImportBatches++;
+            throw new Error("Test match batch failed");
+          };
+        });
+        for (const attempt of [1, 2]) {
+          await page.locator("#ch-import").click();
+          await page.waitForFunction((count) => window.testImportBatches === count, attempt);
+          await page.locator("#ch-error").waitFor();
+        }
+        assert.equal(await page.evaluate(() => window.testImportCreates), 1);
+        await page.evaluate(() => {
+          delete window.testAddDoc;
+          delete window.testBatchCommit;
+        });
         await importBack.click();
         await importBack.click();
         assert.equal(await savedChallonge.inputValue(), "");
