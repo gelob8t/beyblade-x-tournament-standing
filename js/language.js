@@ -638,6 +638,7 @@ const labels = {
   challongeMatchWon: ["Won", "Panalo"],
   challongeMatchLost: ["Lost", "Talo"],
   challongeVersus: ["vs", "laban kay"],
+  challongeImportTournamentOnly: ["Import tournament only", "I-import ang torneo lamang"],
   challongeImport: ["Import", "Mag-import"],
   challongeImporting: ["Importing…", "Ini-import…"],
   challongeImported: ["Imported “{event}”. Matches added: {value}.", "Na-import ang “{event}”. Mga laban na naidagdag: {value}."],
