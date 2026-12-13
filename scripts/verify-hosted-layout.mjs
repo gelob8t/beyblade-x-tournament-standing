@@ -664,6 +664,7 @@ try {
         await participant.selectOption("1");
         await continueImport.click();
         await page.getByText(filipinoImport ? "Mga laban na ii-import: 1" : "Matches to import: 1", { exact: true }).waitFor();
+        await page.locator(".ch-match-list").getByText(filipinoImport ? "Panalo" : "Won", { exact: true }).waitFor();
         await importBack.click();
         await importBack.click();
         assert.equal(await savedChallonge.inputValue(), "");
