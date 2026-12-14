@@ -195,7 +195,7 @@ async function runBtn(btn, label, fn) {
 // Wire a form's submit to an async handler, showing a spinner on the primary
 // button while it runs and re-enabling it if the handler throws / leaves the
 // form on screen.
-function bindSubmit(form, handler) {
+function bindSubmit(form, handler, pendingLabel = "Saving…") {
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     const btn =
@@ -206,7 +206,7 @@ function bindSubmit(form, handler) {
       restore = btn.innerHTML;
       btn.disabled = true;
       btn.classList.add("is-loading");
-      btn.innerHTML = `<span class="btn-spinner" aria-hidden="true"></span><span>Saving…</span>`;
+      btn.innerHTML = `<span class="btn-spinner" aria-hidden="true"></span><span>${esc(pendingLabel)}</span>`;
     }
     try {
       await handler();
@@ -665,7 +665,7 @@ function resetPasswordForm() {
       $("#auth-password").focus();
     });
     modal.open(t("resetPasswordCheckEmail"), done);
-  });
+  }, t("resetPasswordSending"));
   modal.open(t("resetPasswordTitle"), form);
   emailInput.focus();
 }
