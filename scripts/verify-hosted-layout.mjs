@@ -484,6 +484,7 @@ const firebase = `
   export const signOut = () => {};
   export const updateProfile = () => {};
   export const sendPasswordResetEmail = async () => {
+    await window.testResetPause;
     if (window.testResetFailure) {
       window.testResetFailure = false;
       throw Object.assign(new Error("Reset network failure"), { code: "auth/network-request-failed" });
@@ -572,6 +573,18 @@ try {
         await page.getByText(/Kung may account para sa blader@example.test/).waitFor();
         await page.getByRole("button", { name: "Bumalik sa pag-sign in" }).click();
         assert.equal(await page.evaluate(() => document.activeElement.id), "auth-password");
+        await signIn.getByRole("button", { name: "Nakalimutan ang password?" }).click();
+        await page.evaluate(() => {
+          window.testResetPause = new Promise((resolve) => { window.finishTestReset = resolve; });
+        });
+        const resetSubmit = page.getByRole("button", { name: "Ipadala ang link sa pag-reset" });
+        const resetForm = page.locator("#modal-body form");
+        await resetSubmit.click();
+        await page.keyboard.press("Escape");
+        await page.evaluate(() => window.finishTestReset());
+        await page.waitForFunction(() => !document.querySelector("#modal-body form button[type=submit]")?.disabled);
+        assert.equal(await resetForm.count(), 1);
+        assert.equal(await page.locator("#modal").isHidden(), true);
         assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
         await page.reload();
         await landing.getByRole("button", { name: "Mag-sign in", exact: true }).waitFor();
