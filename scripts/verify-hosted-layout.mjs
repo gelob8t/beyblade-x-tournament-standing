@@ -483,7 +483,12 @@ const firebase = `
   };
   export const signOut = () => {};
   export const updateProfile = () => {};
-  export const sendPasswordResetEmail = () => {};
+  export const sendPasswordResetEmail = async () => {
+    if (window.testResetFailure) {
+      window.testResetFailure = false;
+      throw Object.assign(new Error("Reset network failure"), { code: "auth/network-request-failed" });
+    }
+  };
   export const waitForPendingWrites = () => {};
   `;
 
@@ -554,6 +559,14 @@ try {
         await signIn.getByRole("button", { name: "Nakalimutan ang password?" }).click();
         await page.getByRole("heading", { name: "I-reset ang password" }).waitFor();
         assert.equal(await page.getByRole("dialog").getByRole("textbox", { name: "Email", exact: true }).inputValue(), "blader@example.test");
+        await page.evaluate(() => { window.testResetFailure = true; });
+        await page.getByRole("button", { name: "Ipadala ang link sa pag-reset" }).click();
+        const resetDialog = page.getByRole("dialog");
+        const resetError = resetDialog.getByRole("alert");
+        await resetError.waitFor();
+        await resetDialog.getByRole("textbox", { name: "Email", exact: true }).fill("blader@other.test");
+        assert.equal(await resetError.isHidden(), true);
+        await resetDialog.getByRole("textbox", { name: "Email", exact: true }).fill("blader@example.test");
         await page.getByRole("button", { name: "Ipadala ang link sa pag-reset" }).click();
         await page.getByRole("heading", { name: "Tingnan ang email mo" }).waitFor();
         await page.getByText(/Kung may account para sa blader@example.test/).waitFor();

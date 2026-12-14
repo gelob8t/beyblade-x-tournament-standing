@@ -633,6 +633,11 @@ function resetPasswordForm() {
   err.setAttribute("role", "alert");
   err.hidden = true;
   form.querySelector(".form-actions").before(err);
+  const emailInput = form.elements.namedItem("email");
+  emailInput.addEventListener("input", () => {
+    err.hidden = true;
+    err.textContent = "";
+  });
   form.querySelector(".form-actions .btn-primary").textContent = t("resetPasswordSend");
 
   bindSubmit(form, async () => {
@@ -641,10 +646,12 @@ function resetPasswordForm() {
     try {
       await sendPasswordResetEmail(auth, email);
     } catch (e) {
+      if (!form.isConnected) return;
       err.textContent = friendlyAuthError(e);
       err.hidden = false;
       return;
     }
+    if (!form.isConnected) return;
     $("#auth-email").value = email;
     const done = document.createElement("div");
     done.lang = language;
