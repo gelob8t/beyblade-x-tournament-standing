@@ -667,7 +667,11 @@ function resetPasswordForm() {
     modal.open(t("resetPasswordCheckEmail"), done);
     done.querySelector("p").focus();
   }, t("resetPasswordSending"));
-  modal.open(t("resetPasswordTitle"), form);
+  modal.open(t("resetPasswordTitle"), form, () => {
+    queueMicrotask(() => {
+      if ($("#modal").hidden) $("#auth-reset").focus();
+    });
+  });
   emailInput.focus();
 }
 

@@ -584,6 +584,7 @@ try {
         const pendingReset = page.getByRole("button", { name: "Ipinapadala ang link sa pag-reset…" });
         assert.equal(await pendingReset.isDisabled(), true);
         await page.keyboard.press("Escape");
+        assert.equal(await page.evaluate(() => document.activeElement.id), "auth-reset");
         await page.evaluate(() => window.finishTestReset());
         await page.waitForFunction(() => !document.querySelector("#modal-body form button[type=submit]")?.disabled);
         assert.equal(await resetForm.count(), 1);
