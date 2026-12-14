@@ -570,7 +570,8 @@ try {
         await resetDialog.getByRole("textbox", { name: "Email", exact: true }).fill("blader@example.test");
         await page.getByRole("button", { name: "Ipadala ang link sa pag-reset" }).click();
         await page.getByRole("heading", { name: "Tingnan ang email mo" }).waitFor();
-        await page.getByText(/Kung may account para sa blader@example.test/).waitFor();
+        const resetConfirmation = page.getByText(/Kung may account para sa blader@example.test/);
+        assert.equal(await resetConfirmation.evaluate((message) => message === document.activeElement), true);
         await page.getByRole("button", { name: "Bumalik sa pag-sign in" }).click();
         assert.equal(await page.evaluate(() => document.activeElement.id), "auth-password");
         await signIn.getByRole("button", { name: "Nakalimutan ang password?" }).click();
