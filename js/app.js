@@ -646,12 +646,12 @@ function resetPasswordForm() {
     try {
       await sendPasswordResetEmail(auth, email);
     } catch (e) {
-      if (!form.isConnected) return;
+      if (!form.isConnected || $("#modal").hidden) return;
       err.textContent = friendlyAuthError(e);
       err.hidden = false;
       return;
     }
-    if (!form.isConnected) return;
+    if (!form.isConnected || $("#modal").hidden) return;
     $("#auth-email").value = email;
     const done = document.createElement("div");
     done.lang = language;
@@ -667,7 +667,7 @@ function resetPasswordForm() {
     modal.open(t("resetPasswordCheckEmail"), done);
   });
   modal.open(t("resetPasswordTitle"), form);
-  setTimeout(() => form.querySelector("input").focus(), 50);
+  emailInput.focus();
 }
 
 function showLanding() {
