@@ -565,6 +565,7 @@ try {
         const resetDialog = page.getByRole("dialog");
         const resetError = resetDialog.getByRole("alert");
         await resetError.waitFor();
+        assert.equal(await resetError.evaluate((error) => error === document.activeElement), true);
         await resetDialog.getByRole("textbox", { name: "Email", exact: true }).fill("blader@other.test");
         assert.equal(await resetError.isHidden(), true);
         await resetDialog.getByRole("textbox", { name: "Email", exact: true }).fill("blader@example.test");
