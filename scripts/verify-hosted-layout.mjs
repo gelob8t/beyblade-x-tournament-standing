@@ -580,6 +580,8 @@ try {
         const resetSubmit = page.getByRole("button", { name: "Ipadala ang link sa pag-reset" });
         const resetForm = page.locator("#modal-body form");
         await resetSubmit.click();
+        const pendingReset = page.getByRole("button", { name: "Ipinapadala ang link sa pag-reset…" });
+        assert.equal(await pendingReset.isDisabled(), true);
         await page.keyboard.press("Escape");
         await page.evaluate(() => window.finishTestReset());
         await page.waitForFunction(() => !document.querySelector("#modal-body form button[type=submit]")?.disabled);

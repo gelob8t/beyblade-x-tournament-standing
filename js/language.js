@@ -753,6 +753,7 @@ const labels = {
   password: ["Password", "Password"],
   resetPasswordCancel: ["Cancel", "Kanselahin"],
   resetPasswordHint: ["We'll email you a link to set a new password.", "Magpapadala kami sa email mo ng link para makagawa ka ng bagong password."],
+  resetPasswordSending: ["Sending reset link…", "Ipinapadala ang link sa pag-reset…"],
   resetPasswordSend: ["Send reset link", "Ipadala ang link sa pag-reset"],
   resetPasswordSent: ["If an account exists for {value}, a password reset link is on its way.", "Kung may account para sa {value}, makakatanggap ito ng link para i-reset ang password."],
   resetPasswordSpam: ["Don't see it within a few minutes? Check your spam or junk folder.", "Kung wala pa ito makalipas ang ilang minuto, tingnan ang spam o junk folder."],
