@@ -630,6 +630,7 @@ function resetPasswordForm() {
   form.prepend(hint);
   const err = document.createElement("p");
   err.className = "form-error";
+  err.tabIndex = -1;
   err.setAttribute("role", "alert");
   err.hidden = true;
   form.querySelector(".form-actions").before(err);
@@ -649,6 +650,7 @@ function resetPasswordForm() {
       if (!form.isConnected || $("#modal").hidden) return;
       err.textContent = friendlyAuthError(e);
       err.hidden = false;
+      err.focus();
       return;
     }
     if (!form.isConnected || $("#modal").hidden) return;
